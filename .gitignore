@@ -4,3 +4,8 @@ tsconfig.tsbuildinfo
 .DS_Store
 test-results/
 playwright-report/
+
+# Android build outputs and local SDK paths
+android/.gradle/
+android/**/build/
+android/local.properties

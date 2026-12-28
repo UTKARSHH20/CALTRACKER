@@ -1,91 +1,64 @@
-<p align="center">
-  <img src="public/icon.svg" width="72" height="72" alt="OpenMyCalTracker icon" />
-</p>
+# CALTRACKER
 
-<h1 align="center">OpenMyCalTracker — Offline Indian &amp; South Indian Calorie &amp; Macro Tracker</h1>
-
-<p align="center">
-  An open-source, privacy-first, offline-first calorie counter, macro tracker, and adaptive TDEE calculator built for Indian and South Indian home cooking — available as a Web PWA and a native Android app.
-</p>
-
-<p align="center">
-  <a href="https://openmycaltracker.onlynaren.workers.dev/"><strong>Live Web PWA</strong></a> ·
-  <a href="https://github.com/onlynaren/OpenMyCalTracker/releases"><strong>Android APK Releases</strong></a> ·
-  <a href="https://github.com/onlynaren/OpenMyCalTracker/actions"><strong>CI Builds</strong></a>
-</p>
-
----
-
-## Screenshots
-
-<p align="center">
-  <img src="docs/screenshots/dashboard.png" width="180" alt="Dashboard" />
-  <img src="docs/screenshots/log.png" width="180" alt="Daily Log" />
-  <img src="docs/screenshots/quick-log.png" width="180" alt="Quick Food Search" />
-  <img src="docs/screenshots/plan.png" width="180" alt="Plan & Profile" />
-  <img src="docs/screenshots/settings.png" width="180" alt="Settings & Privacy" />
-</p>
+An offline-first Indian food and nutrition tracker for everyday meals and mess menus.
 
 ## Features
 
-- **100% Local & Private:** Zero telemetry, zero external API calls (`connect-src 'self'` CSP on web; zero permissions in Android), and all data stays on your device (`IndexedDB` on web, app-private storage on Android).
-- **Indian & South Indian Food Library:** Built-in entries across Breakfast, Sides, Rice/Meals, Pan-Indian, Fast Food, Snacks, and Protein, with `Home / Light`, `Standard`, and `Hotel / Ghee` preparation modifiers.
-- **Adaptive Expenditure (TDEE) & EWMA Weight Trend:** Estimates daily burn from normal logged intake and smoothed weight trends, excluding partially logged days.
-- **Fast Logging:** Hourly timeline with per-hour macro subtotals, `Add & more` multi-item logging, 1-tap combo meals, `Copy yesterday`, water tracking, and configurable fasting timer (`14h`–`20h`).
-- **Full Customization:** Dark/Light themes, 4 accent colors (`Amber`, `Sage`, `Copper`, `Slate`), Roomy/Compact density, Focused/Wide desktop width, starting weight & date tracking, and section visibility toggles.
-- **Encrypted & Portable Backups:** Export/import dated JSON backups (with optional AES-GCM passphrase encryption on web), export CSV logs, and weekly/monthly backup reminders.
+- 240 food entries, including Indian dishes and the supplied branded and Odia food table
+- Portion-based calorie and macro logging
+- Editable weekday mess menus and one-tap logging of selected portions on the web
+- Protein cost rankings using editable local prices
+- Weight trends, adaptive TDEE check-ins, and local data export
+- Installable web app and a native Android app
 
-## Install as PWA on iPhone (iOS)
+## Run the web app
 
-1. Open [openmycaltracker.onlynaren.workers.dev](https://openmycaltracker.onlynaren.workers.dev/) in **Safari** (iOS requires Safari to install Home Screen PWAs).
-2. Tap the **Share** button (square with an upward arrow at the bottom/top bar).
-3. Scroll down and tap **Add to Home Screen**, then tap **Add**.
-4. Launch **OpenMyCalTracker** from your Home Screen icon for full-screen, offline-ready tracking.
+Install Node.js and npm, then run
 
-> **iOS storage note:** On iPhone, a Home Screen PWA has separate local storage from regular Safari tabs—if you already logged data in a Safari tab, export a JSON backup first and import it inside the Home Screen app.
-
-## Native Android App (`android/`)
-
-A native **Kotlin + Jetpack Compose + Material 3** Android app lives in `android/`:
-
-- System `NavHost` back stack, Material 3 `NavigationBar` tabs, and draggable `ModalBottomSheet` food logger.
-- `48dp` minimum touch targets and `HapticFeedbackConstants` (`CONFIRM` / `REJECT`) triggered only on real state changes.
-- Zero Android permissions requested; bundles the same built-in food dataset offline.
-- **Download APK:**
-  - Latest CI build: Open [**Actions → Build Android APK**](https://github.com/onlynaren/OpenMyCalTracker/actions) and download the `OpenMyCalTracker-debug-apk` artifact (`app-debug.apk`).
-  - Tagged releases: [**Releases**](https://github.com/onlynaren/OpenMyCalTracker/releases) (attach `app-debug.apk` or signed `.apk` when publishing a release).
-
-## Tech Stack
-
-- **Web PWA:** Preact + TypeScript + Tailwind CSS v4 + Vite + IndexedDB + Web Crypto API + Vitest
-- **Native Android:** Kotlin + Jetpack Compose + Material 3 + Navigation Compose
-
-## Local Development (Web PWA)
-
-```bash
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-### Validate, Test & Build
+Create and check a production build with
 
-```bash
-npm test
+```sh
 npm run build
+npm test
 npm run test:e2e
 ```
 
-### Engineering & Quality Verification
+Browser tests require Playwright's Chromium browser. The production web build is in `dist/`.
 
-- **Offline PWA Case Study & Regression Test:** [docs/offline-case-study.md](docs/offline-case-study.md) · [e2e/offline.spec.ts](e2e/offline.spec.ts)
-- **Frontend Quality Checks (Food Logging, Keyboard Navigation, Zoom Lock):** [e2e/frontend-quality.spec.ts](e2e/frontend-quality.spec.ts)
-- **Web CI Workflow:** [.github/workflows/web-ci.yml](.github/workflows/web-ci.yml)
+## Build the Android APK
 
-## Deploying the Web PWA
+Open the `android/` folder in Android Studio. Use JDK 17 and install Android SDK Platform 35 and the Android build tools when prompted. The Gradle wrapper is included.
 
-1. Run `npm run build` to output the static bundle to `dist/`.
-2. Deploy `dist/` to any static HTTPS host (Cloudflare Workers/Pages, GitHub Pages, Vercel, or Netlify). HTTPS is required on iOS/mobile for Service Worker offline caching and AES-GCM encrypted backups.
+From PowerShell in `android/` run
 
-## License
+```powershell
+.\gradlew.bat :app:assembleDebug
+```
 
-[MIT](LICENSE) — Copyright (c) 2026 [onlynaren](https://github.com/onlynaren)
+The test APK is generated at `android/app/build/outputs/apk/debug/app-debug.apk`. You can also build an APK from Android Studio's Build menu. The Android application is named CALTRACKER and uses the application ID `com.utkarshh20.caltracker`.
+
+The native app has its own interface and feature implementation. The web mess-menu and price-ranking screens are currently web features.
+
+## Food data
+
+The web dataset is in `src/data/indianFoods.json`. The Android asset mirrors it at `android/app/src/main/assets/indianFoods.json`. The original supplied CSV is preserved in `src/data/food-macro-table.csv`.
+
+Imported values and notes are retained. The build reports calorie and macro discrepancies for the supplied granola and blueberry shake rows, which still need verification.
+
+## Project layout
+
+- `src/` ? web interface, food data, and nutrition calculations
+- `android/` ? native Android app
+- `public/` ? web app assets
+- `scripts/` ? dataset validation
+- `e2e/` ? browser tests
+- `docs/` ? project documentation
+
+## Attribution and license
+
+CALTRACKER is based on [OpenMyCalTracker](https://github.com/onlynaren/OpenMyCalTracker) by onlynaren. The original MIT license and copyright notice are retained in [LICENSE](LICENSE).
