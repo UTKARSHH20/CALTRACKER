@@ -76,6 +76,17 @@ fun DashboardScreen(
     }
     val todayKcal = kcalByDate[todayKey] ?: 0
     val remaining = plan.targetCalories - todayKcal
+    val todayMacros = remember(logs, todayKey) {
+        val todayLogs = logs.filter { it.date == todayKey }
+        Triple(
+            todayLogs.sumOf { it.protein }.toInt(),
+            todayLogs.sumOf { it.fat }.toInt(),
+            todayLogs.sumOf { it.carbs }.toInt()
+        )
+    }
+    val todayProtein = todayMacros.first
+    val todayFat = todayMacros.second
+    val todayCarbs = todayMacros.third
 
     val weekDays = remember(today) {
         (6 downTo 0).map { offset -> today.minusDays(offset.toLong()) }
@@ -375,6 +386,55 @@ fun DashboardScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    listOf(
+                        Triple("Protein", todayProtein, plan.targetProtein),
+                        Triple("Fat", todayFat, plan.targetFat),
+                        Triple("Carbs", todayCarbs, plan.targetCarbs)
+                    ).forEach { (label, value, target) ->
+                        val pct = if (target > 0) min(1f, max(0f, value.toFloat() / target)) else 0f
+                        Column(modifier = Modifier.weight(1f)) {
+                            val barColor = MaterialTheme.colorScheme.primary
+                            val trackColor = MaterialTheme.colorScheme.outline
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "$value / ${target}g",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                            ) {
+                                val radius = CornerRadius(size.height / 2f, size.height / 2f)
+                                drawRoundRect(color = trackColor, cornerRadius = radius)
+                                drawRoundRect(
+                                    color = barColor,
+                                    size = Size(size.width * pct, size.height),
+                                    cornerRadius = radius
+                                )
+                            }
+                        }
                     }
                 }
             }

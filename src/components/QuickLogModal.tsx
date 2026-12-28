@@ -37,7 +37,7 @@ export function QuickLogModal({
   onAddCustomFood,
   onDeleteRecipe
 }: Props) {
-  const [tab, setTab] = useState<'search' | 'quick' | 'library' | 'mess' | 'prices'>('search');
+  const [tab, setTab] = useState<'search' | 'quick' | 'library' | 'mess'>('search');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'all' | FoodCategory>('all');
   const [hour, setHour] = useState(initialHour);
@@ -627,12 +627,11 @@ export function QuickLogModal({
               </div>
             )}
             <div class="px-4 pt-3">
-              <div class="grid grid-cols-3 gap-1 bg-[var(--surface)] p-1 rounded-xl border border-[var(--border)]">
+              <div class="grid grid-cols-2 gap-1 bg-[var(--surface)] p-1 rounded-xl border border-[var(--border)]">
                 {(
                   [
                     ['search', 'Search'],
                     ['mess', 'Mess menu'],
-                    ['prices', 'Cheapest protein'],
                     ['library', 'Combos'],
                     ['quick', 'Quick add']
                   ] as const
@@ -652,8 +651,8 @@ export function QuickLogModal({
               </div>
             </div>
 
-            {(tab === 'mess' || tab === 'prices') && (
-              <MessTools mode={tab} foods={allFoods} settings={settings} onUpdateSettings={onUpdateSettings} selectedDate={selectedDate} hour={hour} onLogItems={onLogItems} onClose={onClose} />
+            {tab === 'mess' && (
+              <MessTools foods={allFoods} settings={settings} onUpdateSettings={onUpdateSettings} selectedDate={selectedDate} hour={hour} onLogItems={onLogItems} onClose={onClose} />
             )}
             {tab === 'search' && (
               <div class="flex-1 flex flex-col min-h-0">

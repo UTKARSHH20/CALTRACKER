@@ -7,7 +7,6 @@ An offline-first Indian food and nutrition tracker for everyday meals and mess m
 - 240 food entries, including Indian dishes and the supplied branded and Odia food table
 - Portion-based calorie and macro logging
 - Editable weekday mess menus and one-tap logging of selected portions on the web
-- Protein cost rankings using editable local prices
 - Weight trends, adaptive TDEE check-ins, and local data export
 - Installable web app and a native Android app
 

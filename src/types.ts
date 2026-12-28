@@ -28,7 +28,6 @@ export interface FoodItem {
   notes?: string;
   source?: string;
   imported?: Record<string, string>;
-  defaultPricePer100g?: number;
 }
 
 export interface LogEntry {
@@ -127,7 +126,6 @@ export type LayoutDensity = 'comfortable' | 'compact';
 export type DesktopWidth = 'focused' | 'wide';
 
 export interface AppSettings {
-  foodPricesPer100g?: Record<string, number | null>;
   messMenu?: Record<string, string[]>;
   lastBackupAt?: number;
   storagePersisted?: boolean;
