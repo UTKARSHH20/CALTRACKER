@@ -225,7 +225,7 @@ fun SettingsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = {
-                                exportLauncher.launch("openmycaltracker-backup-${LocalDate.now()}.json")
+                                exportLauncher.launch("caltracker-backup-${LocalDate.now()}.json")
                             },
                             modifier = Modifier
                                 .weight(1f)

@@ -9,7 +9,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.onlynaren.openmycaltracker"
+        applicationId = "com.utkarshh20.caltracker"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

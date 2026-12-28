@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OpenMyCalTracker"
+rootProject.name = "CALTRACKER"
 include(":app")

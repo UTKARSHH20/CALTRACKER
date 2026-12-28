@@ -1,11 +1,11 @@
 {
-  "name": "OpenMyCalTracker",
-  "short_name": "CalTracker",
+  "name": "CALTRACKER",
+  "short_name": "CALTRACKER",
   "description": "Zero-telemetry, offline-first Indian & South Indian calorie and macro tracker.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#121210",
-  "theme_color": "#121210",
+  "background_color": "#172b38",
+  "theme_color": "#172b38",
   "icons": [
     {
       "src": "/icon-192.png",
