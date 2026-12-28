@@ -12,7 +12,7 @@ import { decryptBackupJson, encryptBackupJson, type EncryptedBackupEnvelope } fr
 import { computeMacroTargets } from '../engine/analytics';
 import { toDateKey } from '../engine/date';
 import { parseNutritionText } from '../engine/nutritionParser';
-import { IconClose } from './Icons';
+import { IconClose, IconDownload } from './Icons';
 import { Switch } from './Switch';
 
 interface Props {
@@ -517,6 +517,40 @@ export function MoreTab({
           </button>
         </div>
       </form>
+
+      {/* Android APK Download */}
+      <div class="card-surface rounded-2xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-medium">Android app (APK)</div>
+            <div class="text-[11px] text-[var(--text-muted)]">
+              Install CALTRACKER on Android. Your logs, weights, custom foods, and plans save locally on your device.
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <a
+            href="https://github.com/UTKARSHH20/CALTRACKER/releases/latest/download/CALTRACKER-debug.apk"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="h-10 px-4 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium inline-flex items-center gap-1.5 transition-opacity duration-150 hover:opacity-90"
+          >
+            <IconDownload size={14} />
+            <span>Download APK</span>
+          </a>
+          <a
+            href="https://github.com/UTKARSHH20/CALTRACKER/releases/latest"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="h-10 px-3.5 rounded-[10px] bg-[var(--surface-raised)] border border-[var(--border)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center transition-colors duration-150 hover:border-[var(--border-strong)]"
+          >
+            All releases
+          </a>
+        </div>
+        <p class="text-[11px] text-[var(--text-muted)]">
+          Use Export JSON below to back up your web data and Import JSON inside the Android app to transfer it.
+        </p>
+      </div>
 
       {/* Where Data Stores & Privacy */}
       <div class="card-surface rounded-2xl p-4 space-y-2.5">

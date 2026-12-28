@@ -30,6 +30,15 @@ npm run test:e2e
 
 Browser tests require Playwright's Chromium browser. The production web build is in `dist/`.
 
+## Download Android APK
+
+Download the latest built Android APK directly from the **Releases** section on the right side of this repository:
+
+- [Latest Release (CALTRACKER-debug.apk)](https://github.com/UTKARSHH20/CALTRACKER/releases/latest)
+- Direct download: `https://github.com/UTKARSHH20/CALTRACKER/releases/latest/download/CALTRACKER-debug.apk`
+
+All food logs, weights, custom foods, plans, and settings are saved locally on your device (`SharedPreferences` with Android auto-backup enabled). You can also use **Export JSON / Import JSON** in Settings to back up or transfer your data between the web app and Android app.
+
 ## Build the Android APK
 
 Open the `android/` folder in Android Studio. Use JDK 17 and install Android SDK Platform 35 and the Android build tools when prompted. The Gradle wrapper is included.

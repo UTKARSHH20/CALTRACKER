@@ -23,7 +23,7 @@ import { LogTab } from './components/LogTab';
 import { QuickLogModal } from './components/QuickLogModal';
 import { PlanTab } from './components/PlanTab';
 import { MoreTab } from './components/MoreTab';
-import { IconDashboard, IconLog, IconMore, IconPlan, IconPlus } from './components/Icons';
+import { IconDashboard, IconDownload, IconLog, IconMore, IconPlan, IconPlus } from './components/Icons';
 
 type Tab = 'dashboard' | 'log' | 'plan' | 'more';
 
@@ -355,13 +355,25 @@ export function App() {
               </button>
             ))}
           </nav>
-          <button
-            onClick={() => setQuickLogHour(new Date().getHours())}
-            class="h-10 px-3.5 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium flex items-center gap-1.5 transition-opacity duration-150 hover:opacity-90 active:scale-[0.98]"
-          >
-            <IconPlus size={15} />
-            <span>Log food</span>
-          </button>
+          <div class="flex items-center gap-2">
+            <a
+              href="https://github.com/UTKARSHH20/CALTRACKER/releases/latest/download/CALTRACKER-debug.apk"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="h-10 px-3 rounded-[10px] border border-[var(--border)] text-[var(--text-primary)] text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]"
+              title="Download Android APK"
+            >
+              <IconDownload size={14} />
+              <span>APK</span>
+            </a>
+            <button
+              onClick={() => setQuickLogHour(new Date().getHours())}
+              class="h-10 px-3.5 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium flex items-center gap-1.5 transition-opacity duration-150 hover:opacity-90 active:scale-[0.98]"
+            >
+              <IconPlus size={15} />
+              <span>Log food</span>
+            </button>
+          </div>
         </div>
       </header>
 

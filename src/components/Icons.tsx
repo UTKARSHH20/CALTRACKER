@@ -159,3 +159,13 @@ export function IconTimer({ size = 14, class: className }: IconProps) {
     </Svg>
   );
 }
+
+export function IconDownload({ size = 14, class: className }: IconProps) {
+  return (
+    <Svg size={size} class={className}>
+      <path d="M12 3v12" />
+      <path d="M7 10l5 5 5-5" />
+      <path d="M5 20h14" />
+    </Svg>
+  );
+}
