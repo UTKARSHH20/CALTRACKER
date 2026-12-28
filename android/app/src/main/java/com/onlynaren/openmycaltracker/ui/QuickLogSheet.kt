@@ -419,12 +419,24 @@ fun QuickLogSheet(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        val tag = if (item.isCustom) " · Local" else ""
-                                        Text(
-                                            "${item.name}$tag",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            val tag = if (item.isCustom) " · Local" else ""
+                                            Text(
+                                                "${item.name}$tag",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            if (item.estimated) {
+                                                Text(
+                                                    "est.",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
                                         Text(
                                             "${item.unitLabel} · ${item.protein}P ${item.fat}F ${item.carbs}C",
                                             style = MaterialTheme.typography.bodySmall,

@@ -14,6 +14,7 @@ import { toDateKey } from '../engine/date';
 import { parseNutritionText } from '../engine/nutritionParser';
 import { IconClose, IconDownload } from './Icons';
 import { Switch } from './Switch';
+import { ProfileSetup } from './ProfileSetup';
 
 interface Props {
   weights: WeightEntry[];
@@ -54,6 +55,7 @@ export function MoreTab({
   const [passphrase, setPassphrase] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const [storageUsage, setStorageUsage] = useState<string | null>(null);
+  const [showEditProfile, setShowEditProfile] = useState(false);
 
   // Starting state & goal drafts
   const [startWeightInput, setStartWeightInput] = useState(
@@ -331,6 +333,23 @@ export function MoreTab({
       )}
 
       {/* Appearance & Layout */}
+      {showEditProfile && (
+        <ProfileSetup
+          plan={plan}
+          initialWeightKg={latestWeight ?? settings.startWeightKg}
+          isModal
+          onCancel={() => setShowEditProfile(false)}
+          onSave={(_profile, weightKg, _goalType, nextPlan) => {
+            onSaveWeight({ date: toDateKey(), weightKg });
+            onUpdatePlan(nextPlan);
+            onUpdateSettings({
+              profileCompletedAt: settings.profileCompletedAt ?? Date.now()
+            });
+            setShowEditProfile(false);
+            setStatusMsg('Profile updated');
+          }}
+        />
+      )}
       <div class="bg-[var(--surface)] rounded-2xl p-4 border border-[var(--border)] space-y-4">
         <div class="text-sm font-medium">Appearance and layout</div>
 
@@ -440,15 +459,24 @@ export function MoreTab({
         onSubmit={saveStartingState}
         class="card-surface rounded-2xl p-4 space-y-3"
       >
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <div class="text-sm font-medium">Starting state and goals</div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('plan')}
-            class="min-h-[36px] px-2 -mr-2 text-xs text-[var(--accent)] font-medium hover:underline"
-          >
-            Edit full plan
-          </button>
+          <div class="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowEditProfile(true)}
+              class="min-h-[36px] px-2 text-xs text-[var(--accent)] font-medium hover:underline"
+            >
+              Edit profile
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('plan')}
+              class="min-h-[36px] px-2 -mr-2 text-xs text-[var(--accent)] font-medium hover:underline"
+            >
+              Edit full plan
+            </button>
+          </div>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">

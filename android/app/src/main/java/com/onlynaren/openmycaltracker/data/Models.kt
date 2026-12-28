@@ -13,7 +13,8 @@ data class FoodItem(
     val fat: Double,
     val fiber: Double = 0.0,
     val prepScalable: Boolean = false,
-    val isCustom: Boolean = false
+    val isCustom: Boolean = false,
+    val estimated: Boolean = false
 )
 
 data class LogEntry(
@@ -40,7 +41,8 @@ data class DayMeta(
     val waterMl: Int = 0,
     val activeBurnedKcal: Int = 0,
     val totalBurnedKcal: Int = 0,
-    val steps: Int = 0
+    val steps: Int = 0,
+    val manualActivity: Boolean = false
 )
 
 data class WeightEntry(
@@ -78,7 +80,11 @@ data class AppSettings(
     val startDate: String? = null,
     val fastingStartAt: Long? = null,
     val fastingGoalHours: Int = 16,
-    val lastBackupAt: Long? = null
+    val lastBackupAt: Long? = null,
+    val profileCompletedAt: Long? = null,
+    val messMenu: Map<Int, List<String>> = emptyMap(),
+    val lastHealthSyncAt: Long? = null,
+    val dismissedUpdateAt: String? = null
 )
 
 data class TrendPoint(

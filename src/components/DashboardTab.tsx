@@ -300,62 +300,6 @@ export function DashboardTab({
 
   return (
     <div class="space-y-4">
-      {/* Calories Burned / Activity Card */}
-      <div class="card-surface rounded-2xl p-4 space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <div class="text-sm font-medium">Activity / Burned (Google Health)</div>
-            <div class="text-[11px] text-[var(--text-muted)]">
-              {todayActiveBurn > 0 || todaySteps > 0
-                ? `Burned: ${todayActiveBurn} kcal · Steps: ${todaySteps.toLocaleString()}`
-                : 'Log active kcal & steps manually here, or auto-sync via Health Connect in the Android APK.'}
-            </div>
-          </div>
-          <div class="text-right shrink-0">
-            <div class="text-sm font-semibold tabular-nums text-[var(--accent)]">
-              {todayNetKcal >= 0 ? `+${todayNetKcal}` : todayNetKcal} net
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setBurnInput(todayActiveBurn > 0 ? String(todayActiveBurn) : '');
-                setStepsInput(todaySteps > 0 ? String(todaySteps) : '');
-                setShowBurnForm((v) => !v);
-              }}
-              class="text-[11px] font-medium text-[var(--accent)] hover:underline"
-            >
-              {showBurnForm ? 'Cancel' : todayActiveBurn > 0 ? 'Edit' : 'Log burn'}
-            </button>
-          </div>
-        </div>
-        {showBurnForm && (
-          <form onSubmit={handleBurnSubmit} class="flex flex-wrap items-center gap-2 pt-1">
-            <input
-              type="number"
-              min="0"
-              placeholder="Burned kcal"
-              value={burnInput}
-              onInput={(e) => setBurnInput((e.target as HTMLInputElement).value)}
-              class="flex-1 min-w-[110px] h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-xs tabular-nums"
-            />
-            <input
-              type="number"
-              min="0"
-              placeholder="Steps"
-              value={stepsInput}
-              onInput={(e) => setStepsInput((e.target as HTMLInputElement).value)}
-              class="flex-1 min-w-[110px] h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-xs tabular-nums"
-            />
-            <button
-              type="submit"
-              class="h-10 px-4 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium shrink-0"
-            >
-              Save
-            </button>
-          </form>
-        )}
-      </div>
-
       <div class="flex items-center justify-between gap-2">
         <h1 class="text-2xl font-semibold tracking-tight">{formatShortDate(today)}</h1>
         <button
@@ -511,18 +455,19 @@ export function DashboardTab({
               Target {todayTargets.targetCalories} kcal
             </div>
           </div>
-          <WeekBarChart days={weekBars} target={todayTargets.targetCalories} />
-          {weekBars.every((b) => b.kcal === 0) && (
-            <div class="flex items-center justify-center gap-2 mt-3 pt-2 border-t border-[var(--border)]">
-              <span class="text-[11px] text-[var(--text-muted)]">No meals logged this week</span>
-              <button
-                type="button"
-                onClick={onOpenQuickLog}
-                class="text-[11px] font-medium text-[var(--accent)] hover:underline"
-              >
-                Log your first meal
-              </button>
-            </div>
+          {weekBars.every((b) => b.kcal === 0) ? (
+            <button
+              type="button"
+              onClick={onOpenQuickLog}
+              class="w-full py-5 px-4 rounded-xl border border-dashed border-[var(--border-strong)] hover:border-[var(--accent)]/60 flex items-center justify-between gap-3 text-left transition-colors duration-150"
+            >
+              <span class="text-xs text-[var(--text-secondary)]">
+                Nothing logged this week yet. Target is {todayTargets.targetCalories} kcal a day.
+              </span>
+              <span class="text-xs font-medium text-[var(--accent)] shrink-0">Log a meal</span>
+            </button>
+          ) : (
+            <WeekBarChart days={weekBars} target={todayTargets.targetCalories} />
           )}
         </div>
       )}
@@ -583,6 +528,62 @@ export function DashboardTab({
           {loggedDays7 > 0 ? `${targetPct}% of calorie target` : 'No recent logs'} · Protein{' '}
           {avgProtein7} / {plan.targetProtein} g
         </span>
+      </div>
+
+      {/* Calories Burned / Activity Card */}
+      <div class="card-surface rounded-2xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-medium">Activity / Burned (Google Health)</div>
+            <div class="text-[11px] text-[var(--text-muted)]">
+              {todayActiveBurn > 0 || todaySteps > 0
+                ? `Burned: ${todayActiveBurn} kcal · Steps: ${todaySteps.toLocaleString()}`
+                : 'Log active kcal & steps manually here, or auto-sync via Health Connect in the Android APK.'}
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-sm font-semibold tabular-nums text-[var(--accent)]">
+              {todayNetKcal >= 0 ? `+${todayNetKcal}` : todayNetKcal} net
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setBurnInput(todayActiveBurn > 0 ? String(todayActiveBurn) : '');
+                setStepsInput(todaySteps > 0 ? String(todaySteps) : '');
+                setShowBurnForm((v) => !v);
+              }}
+              class="text-[11px] font-medium text-[var(--accent)] hover:underline"
+            >
+              {showBurnForm ? 'Cancel' : todayActiveBurn > 0 ? 'Edit' : 'Log burn'}
+            </button>
+          </div>
+        </div>
+        {showBurnForm && (
+          <form onSubmit={handleBurnSubmit} class="flex flex-wrap items-center gap-2 pt-1">
+            <input
+              type="number"
+              min="0"
+              placeholder="Burned kcal"
+              value={burnInput}
+              onInput={(e) => setBurnInput((e.target as HTMLInputElement).value)}
+              class="flex-1 min-w-[110px] h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-xs tabular-nums"
+            />
+            <input
+              type="number"
+              min="0"
+              placeholder="Steps"
+              value={stepsInput}
+              onInput={(e) => setStepsInput((e.target as HTMLInputElement).value)}
+              class="flex-1 min-w-[110px] h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-xs tabular-nums"
+            />
+            <button
+              type="submit"
+              class="h-10 px-4 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium shrink-0"
+            >
+              Save
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.onlynaren.openmycaltracker.data.AppSettings
 import com.onlynaren.openmycaltracker.data.DayMeta
+import com.onlynaren.openmycaltracker.data.FoodItem
 import com.onlynaren.openmycaltracker.data.LogEntry
 import com.onlynaren.openmycaltracker.data.PlanConfig
 import com.onlynaren.openmycaltracker.data.WeightEntry
@@ -57,6 +58,7 @@ fun DashboardScreen(
     logs: List<LogEntry>,
     dayMeta: List<DayMeta>,
     weights: List<WeightEntry>,
+    foods: List<FoodItem>,
     plan: PlanConfig,
     settings: AppSettings,
     onSaveWeight: (Double) -> Unit,
@@ -65,6 +67,7 @@ fun DashboardScreen(
     healthStatusText: String?,
     onRunCheckIn: () -> Unit,
     onOpenLog: () -> Unit,
+    onOpenMess: (startOnToday: Boolean) -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val view = LocalView.current
@@ -103,6 +106,19 @@ fun DashboardScreen(
     val todaySteps = todayMeta?.steps ?: 0
     val effectiveBurn = if (todayTotalBurn > 0) todayTotalBurn else todayActiveBurn
     val netCalories = todayKcal - effectiveBurn
+    val todayWeekday = today.dayOfWeek.value - 1
+    val foodsById = remember(foods) { foods.associateBy { it.id } }
+    val todayMessFoods = remember(settings.messMenu, foodsById, todayWeekday) {
+        settings.messMenu[todayWeekday].orEmpty().mapNotNull { foodsById[it] }
+    }
+    val relativeSyncText = settings.lastHealthSyncAt?.let { syncedAt ->
+        val diffMin = max(0L, (System.currentTimeMillis() - syncedAt) / 60_000L)
+        when {
+            diffMin < 1L -> "Synced just now"
+            diffMin < 60L -> "Synced $diffMin min ago"
+            else -> "Synced ${diffMin / 60L} h ago"
+        }
+    }
 
     var showWeighInDialog by remember { mutableStateOf(false) }
     var weightInput by remember { mutableStateOf("") }
@@ -293,6 +309,13 @@ fun DashboardScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (relativeSyncText != null) {
+                                Text(
+                                    text = relativeSyncText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         Text(
                             text = "${if (netCalories >= 0) "+" else ""}$netCalories net",
@@ -432,6 +455,47 @@ fun DashboardScreen(
                                     color = barColor,
                                     size = Size(size.width * pct, size.height),
                                     cornerRadius = radius
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                onClick = { onOpenMess(todayMessFoods.isNotEmpty()) },
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Today's mess", style = MaterialTheme.typography.titleSmall)
+                    if (todayMessFoods.isEmpty()) {
+                        Text(
+                            text = "No menu for today yet. Set it up",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        todayMessFoods.forEach { food ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = food.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "${food.kcal} kcal · ${food.protein.roundToInt()}P",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }

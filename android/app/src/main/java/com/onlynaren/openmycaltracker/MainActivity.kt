@@ -1,18 +1,22 @@
 package com.onlynaren.openmycaltracker
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.health.connect.client.PermissionController
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.FormatListBulleted
+import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -23,6 +27,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +37,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -44,13 +55,26 @@ import com.onlynaren.openmycaltracker.engine.computeMacroTargets
 import com.onlynaren.openmycaltracker.engine.computeTrendWeights
 import com.onlynaren.openmycaltracker.ui.DashboardScreen
 import com.onlynaren.openmycaltracker.ui.LogScreen
+import com.onlynaren.openmycaltracker.ui.MessScreen
 import com.onlynaren.openmycaltracker.ui.OpenMyCalTrackerTheme
 import com.onlynaren.openmycaltracker.ui.PlanScreen
+import com.onlynaren.openmycaltracker.ui.ProfileSetupScreen
 import com.onlynaren.openmycaltracker.ui.QuickLogSheet
 import com.onlynaren.openmycaltracker.ui.SettingsScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+
+private const val RELEASE_API_URL = "https://api.github.com/repos/UTKARSHH20/CALTRACKER/releases/latest"
+private const val APK_DOWNLOAD_URL = "https://github.com/UTKARSHH20/CALTRACKER/releases/latest/download/CALTRACKER-debug.apk"
+private const val APK_ASSET_NAME = "CALTRACKER-debug.apk"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,37 +95,65 @@ class MainActivity : ComponentActivity() {
             var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
             var quickLogHour by remember { mutableIntStateOf(-1) }
             var healthStatusText by remember { mutableStateOf<String?>(null) }
+            var showEditProfile by remember { mutableStateOf(false) }
+            var messStartOnToday by remember { mutableStateOf(false) }
+            var availableUpdateAt by remember { mutableStateOf<String?>(null) }
 
             val navController = rememberNavController()
             val snackbarHostState = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
+            val lifecycleOwner = LocalLifecycleOwner.current
 
-            fun saveActivity(date: String, active: Int, total: Int, steps: Int) {
+            fun saveActivity(date: String, active: Int, total: Int, steps: Int, manual: Boolean) {
                 val existing = dayMeta.find { it.date == date } ?: DayMeta(date)
                 val updated = dayMeta.filterNot { it.date == date } +
                     existing.copy(
                         activeBurnedKcal = active,
                         totalBurnedKcal = total,
-                        steps = steps
+                        steps = steps,
+                        manualActivity = manual
                     )
                 dayMeta = updated
                 store.saveDayMeta(updated)
             }
 
-            fun syncTodayHealth() {
+            fun syncTodayHealth(isAutomatic: Boolean) {
                 scope.launch {
                     runCatching {
                         val today = LocalDate.now()
+                        val todayStr = today.toString()
+                        val existing = dayMeta.find { it.date == todayStr }
+                        if (isAutomatic && existing?.manualActivity == true) {
+                            return@launch
+                        }
                         val summary = HealthConnectManager.readDailySummary(applicationContext, today)
                         if (summary != null) {
-                            saveActivity(today.toString(), summary.activeBurnedKcal, summary.totalBurnedKcal, summary.steps)
+                            saveActivity(todayStr, summary.activeBurnedKcal, summary.totalBurnedKcal, summary.steps, manual = false)
+                            val now = System.currentTimeMillis()
+                            val nextSettings = settings.copy(lastHealthSyncAt = now)
+                            settings = nextSettings
+                            store.saveSettings(nextSettings)
                             val shownBurn = if (summary.totalBurnedKcal > 0) summary.totalBurnedKcal else summary.activeBurnedKcal
                             healthStatusText = "Synced from Health Connect: $shownBurn kcal, ${summary.steps} steps"
-                        } else {
+                        } else if (!isAutomatic) {
                             healthStatusText = "Health Connect is not installed on this device"
                         }
                     }.onFailure {
-                        healthStatusText = "Health Connect sync failed — try Manual entry"
+                        if (!isAutomatic) {
+                            healthStatusText = "Health Connect sync failed — try Manual entry"
+                        }
+                    }
+                }
+            }
+
+            fun tryAutoSyncHealth() {
+                if (!HealthConnectManager.isAvailable(applicationContext)) return
+                scope.launch {
+                    val granted = runCatching {
+                        HealthConnectManager.hasPermissions(applicationContext)
+                    }.getOrDefault(false)
+                    if (granted) {
+                        syncTodayHealth(isAutomatic = true)
                     }
                 }
             }
@@ -110,9 +162,63 @@ class MainActivity : ComponentActivity() {
                 contract = PermissionController.createRequestPermissionResultContract()
             ) { granted ->
                 if (granted.containsAll(HealthConnectManager.permissions)) {
-                    syncTodayHealth()
+                    syncTodayHealth(isAutomatic = false)
                 } else {
                     healthStatusText = "Permission not granted — grant access in Health Connect or use Manual entry"
+                }
+            }
+
+            // Auto-sync once on launch if permissions are already granted (never prompt automatically)
+            LaunchedEffect(Unit) {
+                tryAutoSyncHealth()
+            }
+
+            // Auto-sync on ON_RESUME
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        tryAutoSyncHealth()
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+
+            // In-app update check once per launch on IO dispatcher
+            LaunchedEffect(Unit) {
+                val updatedAt = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val conn = (URL(RELEASE_API_URL).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            connectTimeout = 5000
+                            readTimeout = 5000
+                            setRequestProperty("Accept", "application/vnd.github+json")
+                        }
+                        try {
+                            if (conn.responseCode != HttpURLConnection.HTTP_OK) return@runCatching null
+                            val body = conn.inputStream.bufferedReader().use { it.readText() }
+                            val json = JSONObject(body)
+                            val assets = json.optJSONArray("assets") ?: return@runCatching null
+                            for (i in 0 until assets.length()) {
+                                val asset = assets.getJSONObject(i)
+                                if (asset.optString("name") == APK_ASSET_NAME) {
+                                    return@runCatching asset.optString("updated_at").ifEmpty { null }
+                                }
+                            }
+                            null
+                        } finally {
+                            conn.disconnect()
+                        }
+                    }.getOrNull()
+                }
+                if (updatedAt != null && updatedAt != settings.dismissedUpdateAt) {
+                    val assetEpochMs = runCatching { Instant.parse(updatedAt).toEpochMilli() }.getOrNull()
+                    val lastUpdateMs = runCatching {
+                        packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+                    }.getOrNull()
+                    if (assetEpochMs != null && lastUpdateMs != null && assetEpochMs > lastUpdateMs + 60_000L) {
+                        availableUpdateAt = updatedAt
+                    }
                 }
             }
 
@@ -130,8 +236,85 @@ class MainActivity : ComponentActivity() {
                 themeMode = settings.themeMode,
                 accentColor = settings.accentColor
             ) {
+                if (availableUpdateAt != null) {
+                    val ts = availableUpdateAt!!
+                    AlertDialog(
+                        onDismissRequest = {
+                            val next = settings.copy(dismissedUpdateAt = ts)
+                            settings = next
+                            store.saveSettings(next)
+                            availableUpdateAt = null
+                        },
+                        title = { Text("Update available") },
+                        text = { Text("A newer version of CALTRACKER is ready. Install it over this one and your data stays.") },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(APK_DOWNLOAD_URL))
+                                    runCatching { startActivity(intent) }
+                                    availableUpdateAt = null
+                                }
+                            ) {
+                                Text("Download")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    val next = settings.copy(dismissedUpdateAt = ts)
+                                    settings = next
+                                    store.saveSettings(next)
+                                    availableUpdateAt = null
+                                }
+                            ) {
+                                Text("Later")
+                            }
+                        }
+                    )
+                }
+
+                if (settings.profileCompletedAt == null || showEditProfile) {
+                    val latestWeight = weights.maxByOrNull { it.date }?.weightKg ?: settings.startWeightKg
+                    ProfileSetupScreen(
+                        plan = plan,
+                        initialWeightKg = latestWeight,
+                        isEditing = showEditProfile,
+                        onCancel = if (showEditProfile) ({ showEditProfile = false }) else null,
+                        onSave = { _, weightKg, nextPlan ->
+                            val today = LocalDate.now().toString()
+                            val nextWeights = weights.filterNot { it.date == today } + WeightEntry(today, weightKg)
+                            weights = nextWeights
+                            store.saveWeights(nextWeights)
+
+                            plan = nextPlan
+                            store.savePlan(nextPlan)
+
+                            val nextSettings = settings.copy(
+                                profileCompletedAt = settings.profileCompletedAt ?: System.currentTimeMillis(),
+                                startWeightKg = settings.startWeightKg ?: weightKg,
+                                startDate = settings.startDate ?: today
+                            )
+                            settings = nextSettings
+                            store.saveSettings(nextSettings)
+                            showEditProfile = false
+                        }
+                    )
+                    return@OpenMyCalTrackerTheme
+                }
+
                 val backStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = backStackEntry?.destination?.route ?: "dashboard"
+
+                // Re-read Health Connect every 60s ONLY while Dashboard is visible in the foreground
+                LaunchedEffect(currentRoute, lifecycleOwner) {
+                    if (currentRoute != "dashboard") return@LaunchedEffect
+                    while (true) {
+                        delay(60_000L)
+                        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                            tryAutoSyncHealth()
+                        }
+                    }
+                }
 
                 Scaffold(
                     snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -147,6 +330,7 @@ class MainActivity : ComponentActivity() {
                             val tabs = listOf(
                                 Triple("dashboard", "Dashboard", Icons.Outlined.Dashboard),
                                 Triple("log", "Log", Icons.Outlined.FormatListBulleted),
+                                Triple("mess", "Mess", Icons.Outlined.Restaurant),
                                 Triple("plan", "Plan", Icons.Outlined.TrackChanges),
                                 Triple("settings", "Settings", Icons.Outlined.Settings)
                             )
@@ -154,6 +338,7 @@ class MainActivity : ComponentActivity() {
                                 NavigationBarItem(
                                     selected = currentRoute == route,
                                     onClick = {
+                                        if (route == "mess") messStartOnToday = false
                                         navController.navigate(route) {
                                             popUpTo(navController.graph.findStartDestination().id) {
                                                 saveState = true
@@ -179,6 +364,7 @@ class MainActivity : ComponentActivity() {
                                 logs = logs,
                                 dayMeta = dayMeta,
                                 weights = weights,
+                                foods = allFoods,
                                 plan = plan,
                                 settings = settings,
                                 onSaveWeight = { kg ->
@@ -188,7 +374,7 @@ class MainActivity : ComponentActivity() {
                                     store.saveWeights(updated)
                                 },
                                 onSaveActivity = { active, total, steps ->
-                                    saveActivity(LocalDate.now().toString(), active, total, steps)
+                                    saveActivity(LocalDate.now().toString(), active, total, steps, manual = true)
                                     healthStatusText = "Saved manually"
                                 },
                                 onSyncHealthConnect = {
@@ -200,7 +386,7 @@ class MainActivity : ComponentActivity() {
                                                 HealthConnectManager.hasPermissions(applicationContext)
                                             }.getOrDefault(false)
                                             if (granted) {
-                                                syncTodayHealth()
+                                                syncTodayHealth(isAutomatic = false)
                                             } else {
                                                 healthPermissionLauncher.launch(HealthConnectManager.permissions)
                                             }
@@ -213,6 +399,10 @@ class MainActivity : ComponentActivity() {
                                     navController.navigate("plan")
                                 },
                                 onOpenLog = { navController.navigate("log") },
+                                onOpenMess = { startOnToday ->
+                                    messStartOnToday = startOnToday
+                                    navController.navigate("mess")
+                                },
                                 onOpenSettings = { navController.navigate("settings") }
                             )
                         }
@@ -261,6 +451,21 @@ class MainActivity : ComponentActivity() {
                                 onOpenQuickLog = { hr -> quickLogHour = hr }
                             )
                         }
+                        composable("mess") {
+                            MessScreen(
+                                foods = allFoods,
+                                settings = settings,
+                                onUpdateSettings = { next ->
+                                    settings = next
+                                    store.saveSettings(next)
+                                },
+                                onLogEntries = { entries ->
+                                    logs = logs + entries
+                                    store.saveLogs(logs)
+                                },
+                                startOnToday = messStartOnToday
+                            )
+                        }
                         composable("plan") {
                             PlanScreen(
                                 plan = plan,
@@ -295,6 +500,7 @@ class MainActivity : ComponentActivity() {
                                     plan = next
                                     store.savePlan(next)
                                 },
+                                onEditProfile = { showEditProfile = true },
                                 onExportJson = { store.exportBackupJson() },
                                 onImportJson = { raw ->
                                     runCatching {

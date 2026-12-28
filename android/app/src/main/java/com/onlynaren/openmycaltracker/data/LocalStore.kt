@@ -30,7 +30,8 @@ class LocalStore(private val context: Context) {
                         carbs = o.optDouble("carbs", 0.0),
                         fat = o.optDouble("fat", 0.0),
                         fiber = o.optDouble("fiber", 0.0),
-                        prepScalable = o.optBoolean("prepScalable", false)
+                        prepScalable = o.optBoolean("prepScalable", false),
+                        estimated = o.optBoolean("estimated", false)
                     )
                 )
             }
@@ -98,7 +99,8 @@ class LocalStore(private val context: Context) {
                 waterMl = o.optInt("waterMl", 0),
                 activeBurnedKcal = o.optInt("activeBurnedKcal", 0),
                 totalBurnedKcal = o.optInt("totalBurnedKcal", 0),
-                steps = o.optInt("steps", 0)
+                steps = o.optInt("steps", 0),
+                manualActivity = o.optBoolean("manualActivity", false)
             )
         }
     }
@@ -115,6 +117,7 @@ class LocalStore(private val context: Context) {
                     if (m.activeBurnedKcal > 0) put("activeBurnedKcal", m.activeBurnedKcal)
                     if (m.totalBurnedKcal > 0) put("totalBurnedKcal", m.totalBurnedKcal)
                     if (m.steps > 0) put("steps", m.steps)
+                    if (m.manualActivity) put("manualActivity", true)
                 }
             )
         }
@@ -197,6 +200,18 @@ class LocalStore(private val context: Context) {
     fun loadSettings(): AppSettings {
         val raw = prefs.getString("settings", null) ?: return AppSettings()
         val o = JSONObject(raw)
+        val messMenuObj = o.optJSONObject("messMenu")
+        val messMenu = if (messMenuObj != null) {
+            buildMap<Int, List<String>> {
+                val keys = messMenuObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val dayIdx = k.toIntOrNull() ?: continue
+                    val arr = messMenuObj.optJSONArray(k) ?: continue
+                    put(dayIdx, List(arr.length()) { idx -> arr.getString(idx) })
+                }
+            }
+        } else emptyMap()
         return AppSettings(
             themeMode = o.optString("themeMode", "dark"),
             accentColor = o.optString("accentColor", "amber"),
@@ -204,7 +219,11 @@ class LocalStore(private val context: Context) {
             startDate = if (o.isNull("startDate")) null else o.optString("startDate", "").ifEmpty { null },
             fastingStartAt = if (!o.isNull("fastingStartAt")) o.optLong("fastingStartAt") else null,
             fastingGoalHours = o.optInt("fastingGoalHours", 16),
-            lastBackupAt = if (!o.isNull("lastBackupAt")) o.optLong("lastBackupAt") else null
+            lastBackupAt = if (!o.isNull("lastBackupAt")) o.optLong("lastBackupAt") else null,
+            profileCompletedAt = if (!o.isNull("profileCompletedAt")) o.optLong("profileCompletedAt") else null,
+            messMenu = messMenu,
+            lastHealthSyncAt = if (!o.isNull("lastHealthSyncAt")) o.optLong("lastHealthSyncAt") else null,
+            dismissedUpdateAt = if (o.isNull("dismissedUpdateAt")) null else o.optString("dismissedUpdateAt", "").ifEmpty { null }
         )
     }
 
@@ -217,6 +236,16 @@ class LocalStore(private val context: Context) {
             if (settings.fastingStartAt != null) put("fastingStartAt", settings.fastingStartAt)
             put("fastingGoalHours", settings.fastingGoalHours)
             if (settings.lastBackupAt != null) put("lastBackupAt", settings.lastBackupAt)
+            if (settings.profileCompletedAt != null) put("profileCompletedAt", settings.profileCompletedAt)
+            if (settings.messMenu.isNotEmpty()) {
+                val menuJson = JSONObject()
+                settings.messMenu.forEach { (day, ids) ->
+                    menuJson.put(day.toString(), JSONArray(ids))
+                }
+                put("messMenu", menuJson)
+            }
+            if (settings.lastHealthSyncAt != null) put("lastHealthSyncAt", settings.lastHealthSyncAt)
+            if (settings.dismissedUpdateAt != null) put("dismissedUpdateAt", settings.dismissedUpdateAt)
         }
         prefs.edit().putString("settings", o.toString()).apply()
     }

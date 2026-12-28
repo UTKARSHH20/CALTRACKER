@@ -711,9 +711,20 @@ export function QuickLogModal({
                         class="w-full text-left bg-[var(--surface)] hover:bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl px-3 py-2.5 flex items-center justify-between transition-colors duration-150"
                       >
                         <div class="min-w-0 pr-2">
-                          <div class="text-sm font-medium truncate">{f.name}</div>
+                          <div class="text-sm font-medium truncate flex items-center gap-1.5">
+                            <span class="truncate">{f.name}</span>
+                            {f.estimated && (
+                              <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-raised)] text-[var(--text-muted)] border border-[var(--border)] shrink-0">
+                                est.
+                              </span>
+                            )}
+                          </div>
                           <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                            {f.unitLabel} Â· {f.protein}P {f.fat}F {f.carbs}C
+                            {f.unitLabel}
+                            <span class="mx-1.5 text-[var(--text-muted)]">·</span>
+                            <span class="text-[var(--accent)] font-medium">{f.protein}P</span>
+                            <span class="mx-1">{f.fat}F</span>
+                            <span>{f.carbs}C</span>
                           </div>
                         </div>
                         <span class="text-sm font-medium tabular-nums shrink-0">{f.kcal} kcal</span>
@@ -737,6 +748,11 @@ export function QuickLogModal({
                         <div class="min-w-0 pr-2">
                           <div class="text-sm font-medium truncate flex items-center gap-1.5">
                             <span class="truncate">{f.name}</span>
+                            {f.estimated && (
+                              <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-raised)] text-[var(--text-muted)] border border-[var(--border)] shrink-0">
+                                est.
+                              </span>
+                            )}
                             {f.isCustom && (
                               <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--accent)]/15 text-[var(--accent)] shrink-0">
                                 Local
@@ -744,7 +760,11 @@ export function QuickLogModal({
                             )}
                           </div>
                           <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                            {f.unitLabel} Â· {f.protein}P {f.fat}F {f.carbs}C
+                            {f.unitLabel}
+                            <span class="mx-1.5 text-[var(--text-muted)]">·</span>
+                            <span class="text-[var(--accent)] font-medium">{f.protein}P</span>
+                            <span class="mx-1">{f.fat}F</span>
+                            <span>{f.carbs}C</span>
                           </div>
                         </div>
                         <span class="text-sm font-medium tabular-nums shrink-0">{f.kcal} kcal</span>

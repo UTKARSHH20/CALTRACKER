@@ -28,6 +28,7 @@ export interface FoodItem {
   notes?: string;
   source?: string;
   imported?: Record<string, string>;
+  estimated?: boolean;
 }
 
 export interface LogEntry {
@@ -127,6 +128,7 @@ export type DesktopWidth = 'focused' | 'wide';
 
 export interface AppSettings {
   messMenu?: Record<string, string[]>;
+  profileCompletedAt?: number | null;
   lastBackupAt?: number;
   storagePersisted?: boolean;
   fastingStartAt?: number | null;

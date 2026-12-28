@@ -54,6 +54,7 @@ fun SettingsScreen(
     onDeleteCustomFood: (String) -> Unit,
     onUpdateSettings: (AppSettings) -> Unit,
     onUpdatePlan: (PlanConfig) -> Unit,
+    onEditProfile: () -> Unit,
     onExportJson: () -> String,
     onImportJson: (String) -> Boolean
 ) {
@@ -191,23 +192,31 @@ fun SettingsScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Button(
-                        onClick = {
-                            val sw = startWeightText.toDoubleOrNull()
-                            if (sw != null && sw in 25.0..300.0) {
-                                onUpdateSettings(
-                                    settings.copy(
-                                        startWeightKg = sw,
-                                        startDate = settings.startDate ?: LocalDate.now().toString()
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                val sw = startWeightText.toDoubleOrNull()
+                                if (sw != null && sw in 25.0..300.0) {
+                                    onUpdateSettings(
+                                        settings.copy(
+                                            startWeightKg = sw,
+                                            startDate = settings.startDate ?: LocalDate.now().toString()
+                                        )
                                     )
-                                )
-                                performActionHaptic(view)
-                                statusText = "Saved starting weight"
-                            }
-                        },
-                        modifier = Modifier.minTouchTarget()
-                    ) {
-                        Text("Save starting weight")
+                                    performActionHaptic(view)
+                                    statusText = "Saved starting weight"
+                                }
+                            },
+                            modifier = Modifier.minTouchTarget()
+                        ) {
+                            Text("Save starting weight")
+                        }
+                        OutlinedButton(
+                            onClick = onEditProfile,
+                            modifier = Modifier.minTouchTarget()
+                        ) {
+                            Text("Edit profile")
+                        }
                     }
                 }
             }

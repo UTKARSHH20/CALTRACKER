@@ -23,6 +23,7 @@ import { LogTab } from './components/LogTab';
 import { QuickLogModal } from './components/QuickLogModal';
 import { PlanTab } from './components/PlanTab';
 import { MoreTab } from './components/MoreTab';
+import { ProfileSetup } from './components/ProfileSetup';
 import { IconDashboard, IconDownload, IconLog, IconMore, IconPlan, IconPlus } from './components/Icons';
 
 type Tab = 'dashboard' | 'log' | 'plan' | 'more';
@@ -312,6 +313,27 @@ export function App() {
     );
   }
 
+  if (!settings.profileCompletedAt) {
+    const latestWeight = weights.length > 0
+      ? [...weights].sort((a, b) => b.date.localeCompare(a.date))[0].weightKg
+      : settings.startWeightKg;
+    return (
+      <ProfileSetup
+        plan={plan}
+        initialWeightKg={latestWeight}
+        onSave={async (_profile, weightKg, _goalType, nextPlan) => {
+          await handleSaveWeight({ date: toDateKey(), weightKg });
+          await handleUpdatePlan(nextPlan);
+          await handleUpdateSettings({
+            profileCompletedAt: Date.now(),
+            startWeightKg: settings.startWeightKg ?? weightKg,
+            startDate: settings.startDate ?? toDateKey()
+          });
+        }}
+      />
+    );
+  }
+
   const navItems = [
     ['dashboard', 'Dashboard', IconDashboard],
     ['log', 'Log', IconLog],
@@ -332,7 +354,7 @@ export function App() {
           <div class="flex items-center gap-2.5">
             <img src="/icon.svg" alt="" class="w-6 h-6 rounded-md" />
             <span class="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
-              Mess Tracker
+              CALTRACKER
             </span>
           </div>
           <nav class="flex items-center gap-1">
