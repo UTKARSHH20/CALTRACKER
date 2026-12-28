@@ -23,6 +23,10 @@ export interface FoodItem {
   fiber?: number;
   prepScalable?: boolean;
   isCustom?: boolean;
+  saturatedFat?: number;
+  sugar?: number;
+  notes?: string;
+  source?: string;
 }
 
 export interface LogEntry {
@@ -118,6 +122,8 @@ export type LayoutDensity = 'comfortable' | 'compact';
 export type DesktopWidth = 'focused' | 'wide';
 
 export interface AppSettings {
+  foodPricesPer100g?: Record<string, number>;
+  messMenu?: Record<string, string[]>;
   lastBackupAt?: number;
   storagePersisted?: boolean;
   fastingStartAt?: number | null;

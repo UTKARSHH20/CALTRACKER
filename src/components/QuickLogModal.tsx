@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { FoodCategory, FoodItem, LogEntry, PrepStyle, SavedRecipe } from '../types';
+import type { AppSettings, FoodCategory, FoodItem, LogEntry, PrepStyle, SavedRecipe } from '../types';
+import { MessTools } from './MessTools';
 import { COMBO_PRESETS } from '../data/combos';
 import { getFrequentFoods, scaleMacros, searchFoods } from '../engine/search';
 import { parseNutritionText } from '../engine/nutritionParser';
@@ -8,6 +9,8 @@ import { IconArrowLeft, IconClose } from './Icons';
 import { Switch } from './Switch';
 
 interface Props {
+  settings: AppSettings;
+  onUpdateSettings: (patch: Partial<AppSettings>) => void;
   isOpen: boolean;
   onClose: () => void;
   allFoods: FoodItem[];
@@ -21,6 +24,8 @@ interface Props {
 }
 
 export function QuickLogModal({
+  settings,
+  onUpdateSettings,
   isOpen,
   onClose,
   allFoods,
@@ -32,7 +37,7 @@ export function QuickLogModal({
   onAddCustomFood,
   onDeleteRecipe
 }: Props) {
-  const [tab, setTab] = useState<'search' | 'quick' | 'library'>('search');
+  const [tab, setTab] = useState<'search' | 'quick' | 'library' | 'mess' | 'prices'>('search');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'all' | FoodCategory>('all');
   const [hour, setHour] = useState(initialHour);
@@ -624,6 +629,8 @@ export function QuickLogModal({
                 {(
                   [
                     ['search', 'Search'],
+                    ['mess', 'Mess menu'],
+                    ['prices', 'Cheapest protein'],
                     ['library', 'Combos'],
                     ['quick', 'Quick add']
                   ] as const
@@ -643,6 +650,9 @@ export function QuickLogModal({
               </div>
             </div>
 
+            {(tab === 'mess' || tab === 'prices') && (
+              <MessTools mode={tab} foods={allFoods} settings={settings} onUpdateSettings={onUpdateSettings} selectedDate={selectedDate} hour={hour} onLogItems={onLogItems} onClose={onClose} />
+            )}
             {tab === 'search' && (
               <div class="flex-1 flex flex-col min-h-0">
                 <div class="px-4 pt-3 pb-2 space-y-2.5 shrink-0 border-b border-[var(--border)]/60">

@@ -332,7 +332,7 @@ export function App() {
           <div class="flex items-center gap-2.5">
             <img src="/icon.svg" alt="" class="w-6 h-6 rounded-md" />
             <span class="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
-              OpenMyCalTracker
+              Mess Tracker
             </span>
           </div>
           <nav class="flex items-center gap-1">
@@ -492,6 +492,8 @@ export function App() {
         selectedDate={selectedDate}
         initialHour={quickLogHour ?? new Date().getHours()}
         onLogItems={handleLogItems}
+        settings={settings}
+        onUpdateSettings={handleUpdateSettings}
         onAddCustomFood={handleAddCustomFood}
         onDeleteRecipe={handleDeleteRecipe}
       />
