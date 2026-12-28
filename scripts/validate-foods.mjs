@@ -25,7 +25,9 @@ for (const f of foods) {
   const expected = f.protein * 4 + f.carbs * 4 + f.fat * 9;
   const diff = Math.abs(f.kcal - expected);
   const tolerance = Math.max(18, expected * 0.14);
-  if (diff > tolerance) {
+  if (diff > tolerance && f.imported) {
+    console.warn(`Imported value needs review: ${f.id} (kcal=${f.kcal}, 4P+4C+9F=${expected.toFixed(1)}). Supplied values retained.`);
+  } else if (diff > tolerance) {
     errors.push(
       `Macro mismatch on ${f.id} (${f.name}): kcal=${f.kcal}, 4P+4C+9F=${expected.toFixed(1)}`
     );

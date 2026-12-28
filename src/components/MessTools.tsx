@@ -10,7 +10,7 @@ interface Props {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   selectedDate: string;
   hour: number;
-  onLogItems: (entries: Omit<LogEntry, 'id' | 'createdAt'>[]) => void;
+  onLogItems: (entries: Omit<LogEntry, 'id' | 'createdAt'>[]) => Promise<void>;
   onClose: () => void;
 }
 
@@ -21,7 +21,10 @@ export function MessTools({ mode, foods, settings, onUpdateSettings, selectedDat
   const [checked, setChecked] = useState<string[]>([]);
   const weekday = new Date(date + 'T12:00:00').getDay();
   const menu = settings.messMenu?.[String(weekday)] ?? [];
-  const prices = settings.foodPricesPer100g ?? {};
+  const prices = useMemo(() => ({
+    ...Object.fromEntries(foods.filter(f => f.defaultPricePer100g !== undefined).map(f => [f.id, f.defaultPricePer100g!])),
+    ...settings.foodPricesPer100g
+  }), [foods, settings.foodPricesPer100g]);
   const byId = useMemo(() => new Map(foods.map(f => [f.id, f])), [foods]);
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -31,18 +34,18 @@ export function MessTools({ mode, foods, settings, onUpdateSettings, selectedDat
     (proteinCost(a, prices[a.id]) ?? Infinity) - (proteinCost(b, prices[b.id]) ?? Infinity) || a.name.localeCompare(b.name)
   ), [matches, prices]);
   const saveMenu = (ids: string[]) => onUpdateSettings({ messMenu: { ...settings.messMenu, [String(weekday)]: ids } });
-  const logSelected = () => {
+  const logSelected = async () => {
     const entries = menu.filter(id => checked.includes(id)).flatMap(id => {
       const f = byId.get(id);
       if (!f) return [];
       return [{ date, hour, foodId: f.id, name: f.name, unitLabel: f.unitLabel, quantity: 1,
         prepStyle: 'standard' as const, ...scaleMacros(f, 1, 'standard') }];
     });
-    if (entries.length) { onLogItems(entries); onClose(); }
+    if (entries.length) { await onLogItems(entries); onClose(); }
   };
   const savePrice = (id: string, value: string) => {
-    const next = { ...prices };
-    if (!value.trim()) delete next[id];
+    const next = { ...settings.foodPricesPer100g };
+    if (!value.trim()) next[id] = null;
     else {
       const n = Number(value);
       if (!Number.isFinite(n) || n < 0) return;
@@ -53,7 +56,7 @@ export function MessTools({ mode, foods, settings, onUpdateSettings, selectedDat
   if (mode === 'prices') return (
     <section class="mess-tools p-4 overflow-y-auto space-y-3">
       <h2>Cheapest protein</h2>
-      <p>Enter your local price in ? per 100 g. Foods with prices are ranked by ? per gram of protein.</p>
+      <p>Edit the supplied prices or enter your local price in ? per 100 g. Foods with prices are ranked by ? per gram of protein. For liquid pack prices, the imported ranking uses the CSV?s volume as an approximate weight.</p>
       <input aria-label="Search prices" placeholder="Find a food" value={query} onInput={e => setQuery(e.currentTarget.value)} />
       <div class="space-y-2">
         {ranked.map(f => {

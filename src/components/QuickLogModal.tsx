@@ -18,7 +18,7 @@ interface Props {
   recipes: SavedRecipe[];
   selectedDate: string;
   initialHour: number;
-  onLogItems: (entries: Omit<LogEntry, 'id' | 'createdAt'>[]) => void;
+  onLogItems: (entries: Omit<LogEntry, 'id' | 'createdAt'>[]) => Promise<void>;
   onAddCustomFood: (food: FoodItem) => void;
   onDeleteRecipe: (id: string) => void;
 }
@@ -194,13 +194,13 @@ export function QuickLogModal({
       ? grams / (selectedFood.gramsPerUnit || 100)
       : quantity;
 
-  const handleAddSelected = (keepOpen = false) => {
+  const handleAddSelected = async (keepOpen = false) => {
     if (!selectedFood) return;
     const m = scaleMacros(selectedFood, effectiveQuantity, prepStyle);
     const displayLabel =
       portionMode === 'grams' ? `${grams}g` : selectedFood.unitLabel;
     const displayQty = portionMode === 'grams' ? 1 : quantity;
-    onLogItems([
+    await onLogItems([
       {
         date: selectedDate,
         hour,
@@ -244,7 +244,7 @@ export function QuickLogModal({
     ]);
   };
 
-  const handleLogCombo = (
+  const handleLogCombo = async (
     name: string,
     items: Array<{ foodId: string; quantity: number; prepStyle: PrepStyle }>
   ) => {
@@ -268,7 +268,7 @@ export function QuickLogModal({
       });
     }
     if (entries.length > 0) {
-      onLogItems(entries);
+      await onLogItems(entries);
       onClose();
     }
   };
@@ -328,7 +328,7 @@ export function QuickLogModal({
     return food;
   };
 
-  const handleQuickAddSubmit = (e: Event) => {
+  const handleQuickAddSubmit = async (e: Event) => {
     e.preventDefault();
     const vals = buildQuickValues();
     if (!vals.hasValues) {
@@ -337,7 +337,7 @@ export function QuickLogModal({
     }
     setQaError(null);
     const savedFood = saveToLibrary && qaName.trim() ? saveQuickToLibrary(vals) : null;
-    onLogItems([
+    await onLogItems([
       {
         date: selectedDate,
         hour,
@@ -434,6 +434,8 @@ export function QuickLogModal({
             <div>
               <h2 class="text-lg font-medium">{selectedFood.name}</h2>
               <p class="text-xs text-[var(--text-secondary)]">Base serving: {selectedFood.unitLabel}</p>
+              {selectedFood.source && <p class="text-xs text-[var(--text-secondary)] mt-2">Source: {selectedFood.source}</p>}
+              {selectedFood.notes && <p class="text-xs text-[var(--text-secondary)] mt-2">{selectedFood.notes}</p>}
             </div>
 
             {/* Portion */}
@@ -488,7 +490,7 @@ export function QuickLogModal({
                             : 'bg-[var(--surface-raised)] text-[var(--text-secondary)]'
                         }`}
                       >
-                        {q}×
+                        {q}Ã—
                       </button>
                     ))}
                   </div>
@@ -712,7 +714,7 @@ export function QuickLogModal({
                         <div class="min-w-0 pr-2">
                           <div class="text-sm font-medium truncate">{f.name}</div>
                           <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                            {f.unitLabel} · {f.protein}P {f.fat}F {f.carbs}C
+                            {f.unitLabel} Â· {f.protein}P {f.fat}F {f.carbs}C
                           </div>
                         </div>
                         <span class="text-sm font-medium tabular-nums shrink-0">{f.kcal} kcal</span>
@@ -743,7 +745,7 @@ export function QuickLogModal({
                             )}
                           </div>
                           <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                            {f.unitLabel} · {f.protein}P {f.fat}F {f.carbs}C
+                            {f.unitLabel} Â· {f.protein}P {f.fat}F {f.carbs}C
                           </div>
                         </div>
                         <span class="text-sm font-medium tabular-nums shrink-0">{f.kcal} kcal</span>
@@ -856,7 +858,7 @@ export function QuickLogModal({
                     rows={2}
                     value={qaWords}
                     onInput={(e) => handleQaWordsInput((e.target as HTMLTextAreaElement).value)}
-                    placeholder="e.g. 165 calories, 31 g of protein, 3.6–4 g of fat, and 0 g of carbs"
+                    placeholder="e.g. 165 calories, 31 g of protein, 3.6â€“4 g of fat, and 0 g of carbs"
                     class="w-full bg-[var(--surface)] border border-[var(--border)] rounded-[10px] px-3 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] resize-none"
                   />
                 </div>
