@@ -200,14 +200,19 @@ class MainActivity : ComponentActivity() {
                             val body = conn.inputStream.bufferedReader().use { it.readText() }
                             val json = JSONObject(body)
                             val assets = json.optJSONArray("assets") ?: return@runCatching null
+                            var fallbackUpdatedAt: String? = null
                             for (i in 0 until assets.length()) {
                                 val asset = assets.getJSONObject(i)
                                 val name = asset.optString("name")
-                                if (name == APK_ASSET_NAME || name == LEGACY_APK_ASSET_NAME) {
-                                    return@runCatching asset.optString("updated_at").ifEmpty { null }
+                                val updatedAt = asset.optString("updated_at").ifEmpty { null }
+                                if (name == APK_ASSET_NAME && updatedAt != null) {
+                                    return@runCatching updatedAt
+                                }
+                                if (name == LEGACY_APK_ASSET_NAME && updatedAt != null) {
+                                    fallbackUpdatedAt = updatedAt
                                 }
                             }
-                            null
+                            fallbackUpdatedAt
                         } finally {
                             conn.disconnect()
                         }
