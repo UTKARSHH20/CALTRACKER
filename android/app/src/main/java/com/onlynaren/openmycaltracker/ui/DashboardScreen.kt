@@ -220,7 +220,7 @@ fun DashboardScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -274,83 +274,6 @@ fun DashboardScreen(
                         modifier = Modifier.minTouchTarget()
                     ) {
                         Text("Check in")
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Google Health / Burned",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = if (effectiveBurn > 0 || todaySteps > 0) {
-                                    "Burned: $effectiveBurn kcal · Steps: $todaySteps"
-                                } else {
-                                    "Sync active kcal & steps via Health Connect"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (relativeSyncText != null) {
-                                Text(
-                                    text = relativeSyncText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Text(
-                            text = "${if (netCalories >= 0) "+" else ""}$netCalories net",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    if (!healthStatusText.isNullOrBlank()) {
-                        Text(
-                            text = healthStatusText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {
-                                onSyncHealthConnect()
-                                performActionHaptic(view)
-                            },
-                            modifier = Modifier.minTouchTarget()
-                        ) {
-                            Text("Sync Health Connect")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                burnInput = if (todayActiveBurn > 0) todayActiveBurn.toString() else ""
-                                stepsInput = if (todaySteps > 0) todaySteps.toString() else ""
-                                showBurnDialog = true
-                            },
-                            modifier = Modifier.minTouchTarget()
-                        ) {
-                            Text("Manual")
-                        }
                     }
                 }
             }
@@ -605,6 +528,83 @@ fun DashboardScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Medium
                         )
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Health Connect",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = if (effectiveBurn > 0 || todaySteps > 0) {
+                                    "Active $todayActiveBurn kcal · Total $todayTotalBurn kcal · $todaySteps steps"
+                                } else {
+                                    "Sync active kcal & steps via Health Connect"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (relativeSyncText != null) {
+                                Text(
+                                    text = relativeSyncText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (netCalories >= 0) "$netCalories kcal surplus" else "${-netCalories} kcal deficit",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    if (!healthStatusText.isNullOrBlank() && !healthStatusText.startsWith("Synced from Health Connect")) {
+                        Text(
+                            text = healthStatusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                onSyncHealthConnect()
+                                performActionHaptic(view)
+                            },
+                            modifier = Modifier.minTouchTarget()
+                        ) {
+                            Text("Sync now")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                burnInput = if (todayActiveBurn > 0) todayActiveBurn.toString() else ""
+                                stepsInput = if (todaySteps > 0) todaySteps.toString() else ""
+                                showBurnDialog = true
+                            },
+                            modifier = Modifier.minTouchTarget()
+                        ) {
+                            Text("Enter manually")
+                        }
                     }
                 }
             }

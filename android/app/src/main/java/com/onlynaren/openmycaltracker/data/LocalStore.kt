@@ -6,6 +6,7 @@ import org.json.JSONObject
 
 class LocalStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("openmycaltracker_store", Context.MODE_PRIVATE)
+    private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     fun loadFoods(): List<FoodItem> {
         val text = context.assets.open("indianFoods.json").bufferedReader().use { it.readText() }
@@ -63,28 +64,30 @@ class LocalStore(private val context: Context) {
     }
 
     fun saveLogs(logs: List<LogEntry>) {
-        val arr = JSONArray()
-        for (l in logs) {
-            arr.put(
-                JSONObject().apply {
-                    put("id", l.id)
-                    put("date", l.date)
-                    put("hour", l.hour)
-                    put("foodId", l.foodId)
-                    put("name", l.name)
-                    put("unitLabel", l.unitLabel)
-                    put("quantity", l.quantity)
-                    put("prepStyle", l.prepStyle)
-                    put("kcal", l.kcal)
-                    put("protein", l.protein)
-                    put("carbs", l.carbs)
-                    put("fat", l.fat)
-                    put("fiber", l.fiber)
-                    put("createdAt", l.createdAt)
-                }
-            )
+        io.execute {
+            val arr = JSONArray()
+            for (l in logs) {
+                arr.put(
+                    JSONObject().apply {
+                        put("id", l.id)
+                        put("date", l.date)
+                        put("hour", l.hour)
+                        put("foodId", l.foodId)
+                        put("name", l.name)
+                        put("unitLabel", l.unitLabel)
+                        put("quantity", l.quantity)
+                        put("prepStyle", l.prepStyle)
+                        put("kcal", l.kcal)
+                        put("protein", l.protein)
+                        put("carbs", l.carbs)
+                        put("fat", l.fat)
+                        put("fiber", l.fiber)
+                        put("createdAt", l.createdAt)
+                    }
+                )
+            }
+            prefs.edit().putString("logs", arr.toString()).apply()
         }
-        prefs.edit().putString("logs", arr.toString()).apply()
     }
 
     fun loadDayMeta(): List<DayMeta> {
@@ -106,22 +109,24 @@ class LocalStore(private val context: Context) {
     }
 
     fun saveDayMeta(meta: List<DayMeta>) {
-        val arr = JSONArray()
-        for (m in meta) {
-            arr.put(
-                JSONObject().apply {
-                    put("date", m.date)
-                    put("status", m.status)
-                    put("dayType", m.dayType)
-                    put("waterMl", m.waterMl)
-                    if (m.activeBurnedKcal > 0) put("activeBurnedKcal", m.activeBurnedKcal)
-                    if (m.totalBurnedKcal > 0) put("totalBurnedKcal", m.totalBurnedKcal)
-                    if (m.steps > 0) put("steps", m.steps)
-                    if (m.manualActivity) put("manualActivity", true)
-                }
-            )
+        io.execute {
+            val arr = JSONArray()
+            for (m in meta) {
+                arr.put(
+                    JSONObject().apply {
+                        put("date", m.date)
+                        put("status", m.status)
+                        put("dayType", m.dayType)
+                        put("waterMl", m.waterMl)
+                        if (m.activeBurnedKcal > 0) put("activeBurnedKcal", m.activeBurnedKcal)
+                        if (m.totalBurnedKcal > 0) put("totalBurnedKcal", m.totalBurnedKcal)
+                        if (m.steps > 0) put("steps", m.steps)
+                        if (m.manualActivity) put("manualActivity", true)
+                    }
+                )
+            }
+            prefs.edit().putString("day_meta", arr.toString()).apply()
         }
-        prefs.edit().putString("day_meta", arr.toString()).apply()
     }
 
     fun loadWeights(): List<WeightEntry> {
@@ -134,14 +139,16 @@ class LocalStore(private val context: Context) {
     }
 
     fun saveWeights(weights: List<WeightEntry>) {
-        val arr = JSONArray()
-        for (w in weights) {
-            arr.put(JSONObject().apply {
-                put("date", w.date)
-                put("weightKg", w.weightKg)
-            })
+        io.execute {
+            val arr = JSONArray()
+            for (w in weights) {
+                arr.put(JSONObject().apply {
+                    put("date", w.date)
+                    put("weightKg", w.weightKg)
+                })
+            }
+            prefs.edit().putString("weights", arr.toString()).apply()
         }
-        prefs.edit().putString("weights", arr.toString()).apply()
     }
 
     fun loadPlan(): PlanConfig {
@@ -174,27 +181,29 @@ class LocalStore(private val context: Context) {
     }
 
     fun savePlan(plan: PlanConfig) {
-        val o = JSONObject().apply {
-            put("goalType", plan.goalType)
-            put("goalWeightKg", plan.goalWeightKg)
-            put("rateKgPerWeek", plan.rateKgPerWeek)
-            put("proteinLevel", plan.proteinLevel)
-            put("targetCalories", plan.targetCalories)
-            put("targetProtein", plan.targetProtein)
-            put("targetFat", plan.targetFat)
-            put("targetCarbs", plan.targetCarbs)
-            put("estimatedExpenditure", plan.estimatedExpenditure)
-            put("carbCycling", plan.carbCycling)
-            if (plan.lastCheckInDate != null) put("lastCheckInDate", plan.lastCheckInDate)
-            put("profile", JSONObject().apply {
-                put("sex", plan.profile.sex)
-                put("age", plan.profile.age)
-                put("heightCm", plan.profile.heightCm)
-                put("activityLevel", plan.profile.activityLevel)
-                put("workoutType", plan.profile.workoutType)
-            })
+        io.execute {
+            val o = JSONObject().apply {
+                put("goalType", plan.goalType)
+                put("goalWeightKg", plan.goalWeightKg)
+                put("rateKgPerWeek", plan.rateKgPerWeek)
+                put("proteinLevel", plan.proteinLevel)
+                put("targetCalories", plan.targetCalories)
+                put("targetProtein", plan.targetProtein)
+                put("targetFat", plan.targetFat)
+                put("targetCarbs", plan.targetCarbs)
+                put("estimatedExpenditure", plan.estimatedExpenditure)
+                put("carbCycling", plan.carbCycling)
+                if (plan.lastCheckInDate != null) put("lastCheckInDate", plan.lastCheckInDate)
+                put("profile", JSONObject().apply {
+                    put("sex", plan.profile.sex)
+                    put("age", plan.profile.age)
+                    put("heightCm", plan.profile.heightCm)
+                    put("activityLevel", plan.profile.activityLevel)
+                    put("workoutType", plan.profile.workoutType)
+                })
+            }
+            prefs.edit().putString("plan", o.toString()).apply()
         }
-        prefs.edit().putString("plan", o.toString()).apply()
     }
 
     fun loadSettings(): AppSettings {
@@ -228,26 +237,28 @@ class LocalStore(private val context: Context) {
     }
 
     fun saveSettings(settings: AppSettings) {
-        val o = JSONObject().apply {
-            put("themeMode", settings.themeMode)
-            put("accentColor", settings.accentColor)
-            if (settings.startWeightKg != null) put("startWeightKg", settings.startWeightKg)
-            if (settings.startDate != null) put("startDate", settings.startDate)
-            if (settings.fastingStartAt != null) put("fastingStartAt", settings.fastingStartAt)
-            put("fastingGoalHours", settings.fastingGoalHours)
-            if (settings.lastBackupAt != null) put("lastBackupAt", settings.lastBackupAt)
-            if (settings.profileCompletedAt != null) put("profileCompletedAt", settings.profileCompletedAt)
-            if (settings.messMenu.isNotEmpty()) {
-                val menuJson = JSONObject()
-                settings.messMenu.forEach { (day, ids) ->
-                    menuJson.put(day.toString(), JSONArray(ids))
+        io.execute {
+            val o = JSONObject().apply {
+                put("themeMode", settings.themeMode)
+                put("accentColor", settings.accentColor)
+                if (settings.startWeightKg != null) put("startWeightKg", settings.startWeightKg)
+                if (settings.startDate != null) put("startDate", settings.startDate)
+                if (settings.fastingStartAt != null) put("fastingStartAt", settings.fastingStartAt)
+                put("fastingGoalHours", settings.fastingGoalHours)
+                if (settings.lastBackupAt != null) put("lastBackupAt", settings.lastBackupAt)
+                if (settings.profileCompletedAt != null) put("profileCompletedAt", settings.profileCompletedAt)
+                if (settings.messMenu.isNotEmpty()) {
+                    val menuJson = JSONObject()
+                    settings.messMenu.forEach { (day, ids) ->
+                        menuJson.put(day.toString(), JSONArray(ids))
+                    }
+                    put("messMenu", menuJson)
                 }
-                put("messMenu", menuJson)
+                if (settings.lastHealthSyncAt != null) put("lastHealthSyncAt", settings.lastHealthSyncAt)
+                if (settings.dismissedUpdateAt != null) put("dismissedUpdateAt", settings.dismissedUpdateAt)
             }
-            if (settings.lastHealthSyncAt != null) put("lastHealthSyncAt", settings.lastHealthSyncAt)
-            if (settings.dismissedUpdateAt != null) put("dismissedUpdateAt", settings.dismissedUpdateAt)
+            prefs.edit().putString("settings", o.toString()).apply()
         }
-        prefs.edit().putString("settings", o.toString()).apply()
     }
 
     fun loadCustomFoods(): List<FoodItem> {
@@ -278,27 +289,29 @@ class LocalStore(private val context: Context) {
     }
 
     fun saveCustomFoods(foods: List<FoodItem>) {
-        val arr = JSONArray()
-        for (f in foods) {
-            arr.put(
-                JSONObject().apply {
-                    put("id", f.id)
-                    put("name", f.name)
-                    put("aliases", JSONArray(f.aliases))
-                    put("category", f.category)
-                    put("unitLabel", f.unitLabel)
-                    put("gramsPerUnit", f.gramsPerUnit)
-                    put("kcal", f.kcal)
-                    put("protein", f.protein)
-                    put("carbs", f.carbs)
-                    put("fat", f.fat)
-                    put("fiber", f.fiber)
-                    put("prepScalable", f.prepScalable)
-                    put("isCustom", true)
-                }
-            )
+        io.execute {
+            val arr = JSONArray()
+            for (f in foods) {
+                arr.put(
+                    JSONObject().apply {
+                        put("id", f.id)
+                        put("name", f.name)
+                        put("aliases", JSONArray(f.aliases))
+                        put("category", f.category)
+                        put("unitLabel", f.unitLabel)
+                        put("gramsPerUnit", f.gramsPerUnit)
+                        put("kcal", f.kcal)
+                        put("protein", f.protein)
+                        put("carbs", f.carbs)
+                        put("fat", f.fat)
+                        put("fiber", f.fiber)
+                        put("prepScalable", f.prepScalable)
+                        put("isCustom", true)
+                    }
+                )
+            }
+            prefs.edit().putString("custom_foods", arr.toString()).apply()
         }
-        prefs.edit().putString("custom_foods", arr.toString()).apply()
     }
 
     fun exportBackupJson(): String {

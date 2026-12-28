@@ -73,8 +73,9 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 private const val RELEASE_API_URL = "https://api.github.com/repos/UTKARSHH20/CALTRACKER/releases/latest"
-private const val APK_DOWNLOAD_URL = "https://github.com/UTKARSHH20/CALTRACKER/releases/latest/download/CALTRACKER-debug.apk"
-private const val APK_ASSET_NAME = "CALTRACKER-debug.apk"
+private const val APK_DOWNLOAD_URL = "https://github.com/UTKARSHH20/CALTRACKER/releases/latest/download/CALTRACKER-release.apk"
+private const val APK_ASSET_NAME = "CALTRACKER-release.apk"
+private const val LEGACY_APK_ASSET_NAME = "CALTRACKER-debug.apk"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -201,7 +202,8 @@ class MainActivity : ComponentActivity() {
                             val assets = json.optJSONArray("assets") ?: return@runCatching null
                             for (i in 0 until assets.length()) {
                                 val asset = assets.getJSONObject(i)
-                                if (asset.optString("name") == APK_ASSET_NAME) {
+                                val name = asset.optString("name")
+                                if (name == APK_ASSET_NAME || name == LEGACY_APK_ASSET_NAME) {
                                     return@runCatching asset.optString("updated_at").ifEmpty { null }
                                 }
                             }

@@ -31,21 +31,21 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Debug APK
+      - name: Build Release APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon
+          ./gradlew :app:assembleRelease --no-daemon
 
       - name: Copy APK with friendly name
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk CALTRACKER-debug.apk
+          cp android/app/build/outputs/apk/release/app-release.apk CALTRACKER-release.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: CALTRACKER-APK
-          path: CALTRACKER-debug.apk
+          path: CALTRACKER-release.apk
           retention-days: 90
 
       - name: Publish APK to GitHub Releases
@@ -55,12 +55,12 @@ jobs:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.1.0' }}
           name: CALTRACKER Android APK (${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.1.0' }})
           body: |
-            Download `CALTRACKER-debug.apk` below to install CALTRACKER on your Android device.
+            Download `CALTRACKER-release.apk` below to install CALTRACKER on your Android device.
 
             - All food logs, weights, custom foods, plans, and settings are saved locally on your device.
             - Includes built-in JSON backup export and import (compatible with the web app).
             - Android auto-backup is enabled.
-          files: CALTRACKER-debug.apk
+          files: CALTRACKER-release.apk
           make_latest: 'true'
           draft: false
           prerelease: false
