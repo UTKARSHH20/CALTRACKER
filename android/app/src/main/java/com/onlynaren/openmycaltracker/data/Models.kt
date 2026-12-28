@@ -37,7 +37,10 @@ data class DayMeta(
     val date: String,
     val status: String = "normal", // normal | partial | fasted
     val dayType: String = "rest",  // workout | rest
-    val waterMl: Int = 0
+    val waterMl: Int = 0,
+    val activeBurnedKcal: Int = 0,
+    val totalBurnedKcal: Int = 0,
+    val steps: Int = 0
 )
 
 data class WeightEntry(

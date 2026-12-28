@@ -58,6 +58,9 @@ export interface DayMeta {
   status: DayStatus;
   dayType?: DayType;
   waterMl?: number;
+  activeBurnedKcal?: number;
+  totalBurnedKcal?: number;
+  steps?: number;
 }
 
 export interface WeightEntry {

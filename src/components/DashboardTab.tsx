@@ -17,6 +17,7 @@ interface Props {
   plan: PlanConfig;
   settings: AppSettings;
   onSaveWeight: (entry: WeightEntry) => Promise<void> | void;
+  onUpdateDayMeta: (date: string, patch: Partial<DayMeta>) => Promise<void> | void;
   onRunCheckIn: () => void;
   onNavigateTab: (tab: 'dashboard' | 'log' | 'plan' | 'more') => void;
   onOpenQuickLog: () => void;
@@ -30,6 +31,7 @@ export function DashboardTab({
   plan,
   settings,
   onSaveWeight,
+  onUpdateDayMeta,
   onRunCheckIn,
   onNavigateTab,
   onOpenQuickLog,
@@ -43,11 +45,17 @@ export function DashboardTab({
   const [showWeighIn, setShowWeighIn] = useState(false);
   const [weightInput, setWeightInput] = useState('');
   const [weightMsg, setWeightMsg] = useState<string | null>(null);
+  const [showBurnForm, setShowBurnForm] = useState(false);
+  const [burnInput, setBurnInput] = useState('');
+  const [stepsInput, setStepsInput] = useState('');
   const [backupDismissed, setBackupDismissed] = useState(false);
 
   const today = toDateKey();
   const weekDates = getWeekDates(today);
-  const todayDayType = dayMeta.find((m) => m.date === today)?.dayType ?? 'rest';
+  const todayMeta = dayMeta.find((m) => m.date === today);
+  const todayDayType = todayMeta?.dayType ?? 'rest';
+  const todayActiveBurn = todayMeta?.activeBurnedKcal ?? 0;
+  const todaySteps = todayMeta?.steps ?? 0;
   const todayTargets = getCycledDayTargets(plan, todayDayType);
 
   const kcalByDate = new Map<string, number>();
@@ -280,8 +288,74 @@ export function DashboardTab({
     );
   }
 
+  const handleBurnSubmit = async (e: Event) => {
+    e.preventDefault();
+    const kcal = Math.max(0, Math.round(Number(burnInput) || 0));
+    const steps = Math.max(0, Math.round(Number(stepsInput) || 0));
+    await onUpdateDayMeta(today, { activeBurnedKcal: kcal, totalBurnedKcal: kcal, steps });
+    setShowBurnForm(false);
+  };
+
+  const todayNetKcal = todayKcal - todayActiveBurn;
+
   return (
     <div class="space-y-4">
+      {/* Calories Burned / Activity Card */}
+      <div class="card-surface rounded-2xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-medium">Activity / Burned (Google Health)</div>
+            <div class="text-[11px] text-[var(--text-muted)]">
+              {todayActiveBurn > 0 || todaySteps > 0
+                ? `Burned: ${todayActiveBurn} kcal · Steps: ${todaySteps.toLocaleString()}`
+                : 'Log active kcal & steps manually here, or auto-sync via Health Connect in the Android APK.'}
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-sm font-semibold tabular-nums text-[var(--accent)]">
+              {todayNetKcal >= 0 ? `+${todayNetKcal}` : todayNetKcal} net
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setBurnInput(todayActiveBurn > 0 ? String(todayActiveBurn) : '');
+                setStepsInput(todaySteps > 0 ? String(todaySteps) : '');
+                setShowBurnForm((v) => !v);
+              }}
+              class="text-[11px] font-medium text-[var(--accent)] hover:underline"
+            >
+              {showBurnForm ? 'Cancel' : todayActiveBurn > 0 ? 'Edit' : 'Log burn'}
+            </button>
+          </div>
+        </div>
+        {showBurnForm && (
+          <form onSubmit={handleBurnSubmit} class="flex flex-wrap items-center gap-2 pt-1">
+            <input
+              type="number"
+              min="0"
+              placeholder="Burned kcal"
+              value={burnInput}
+              onInput={(e) => setBurnInput((e.target as HTMLInputElement).value)}
+              class="flex-1 min-w-[110px] h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-xs tabular-nums"
+            />
+            <input
+              type="number"
+              min="0"
+              placeholder="Steps"
+              value={stepsInput}
+              onInput={(e) => setStepsInput((e.target as HTMLInputElement).value)}
+              class="flex-1 min-w-[110px] h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-xs tabular-nums"
+            />
+            <button
+              type="submit"
+              class="h-10 px-4 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium shrink-0"
+            >
+              Save
+            </button>
+          </form>
+        )}
+      </div>
+
       <div class="flex items-center justify-between gap-2">
         <h1 class="text-2xl font-semibold tracking-tight">{formatShortDate(today)}</h1>
         <button

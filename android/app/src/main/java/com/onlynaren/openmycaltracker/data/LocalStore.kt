@@ -95,7 +95,10 @@ class LocalStore(private val context: Context) {
                 date = o.getString("date"),
                 status = o.optString("status", "normal"),
                 dayType = o.optString("dayType", "rest"),
-                waterMl = o.optInt("waterMl", 0)
+                waterMl = o.optInt("waterMl", 0),
+                activeBurnedKcal = o.optInt("activeBurnedKcal", 0),
+                totalBurnedKcal = o.optInt("totalBurnedKcal", 0),
+                steps = o.optInt("steps", 0)
             )
         }
     }
@@ -109,6 +112,9 @@ class LocalStore(private val context: Context) {
                     put("status", m.status)
                     put("dayType", m.dayType)
                     put("waterMl", m.waterMl)
+                    if (m.activeBurnedKcal > 0) put("activeBurnedKcal", m.activeBurnedKcal)
+                    if (m.totalBurnedKcal > 0) put("totalBurnedKcal", m.totalBurnedKcal)
+                    if (m.steps > 0) put("steps", m.steps)
                 }
             )
         }
@@ -159,7 +165,7 @@ class LocalStore(private val context: Context) {
             targetCarbs = o.optInt("targetCarbs", 224),
             estimatedExpenditure = o.optInt("estimatedExpenditure", 2536),
             carbCycling = o.optBoolean("carbCycling", true),
-            lastCheckInDate = o.optString("lastCheckInDate", "").ifEmpty { null },
+            lastCheckInDate = if (o.isNull("lastCheckInDate")) null else o.optString("lastCheckInDate", "").ifEmpty { null },
             profile = profile
         )
     }
@@ -194,11 +200,11 @@ class LocalStore(private val context: Context) {
         return AppSettings(
             themeMode = o.optString("themeMode", "dark"),
             accentColor = o.optString("accentColor", "amber"),
-            startWeightKg = if (o.has("startWeightKg")) o.getDouble("startWeightKg") else null,
-            startDate = o.optString("startDate", "").ifEmpty { null },
-            fastingStartAt = if (o.has("fastingStartAt")) o.getLong("fastingStartAt") else null,
+            startWeightKg = if (!o.isNull("startWeightKg")) o.optDouble("startWeightKg").takeIf { !it.isNaN() } else null,
+            startDate = if (o.isNull("startDate")) null else o.optString("startDate", "").ifEmpty { null },
+            fastingStartAt = if (!o.isNull("fastingStartAt")) o.optLong("fastingStartAt") else null,
             fastingGoalHours = o.optInt("fastingGoalHours", 16),
-            lastBackupAt = if (o.has("lastBackupAt")) o.getLong("lastBackupAt") else null
+            lastBackupAt = if (!o.isNull("lastBackupAt")) o.optLong("lastBackupAt") else null
         )
     }
 
@@ -281,16 +287,49 @@ class LocalStore(private val context: Context) {
 
     fun importBackupJson(json: String) {
         val o = JSONObject(json)
-        prefs.edit().apply {
-            if (o.has("logs")) putString("logs", o.getJSONArray("logs").toString())
-            if (o.has("dayMeta")) putString("day_meta", o.getJSONArray("dayMeta").toString())
-            if (o.has("weights")) putString("weights", o.getJSONArray("weights").toString())
-            if (o.has("customFoods")) putString("custom_foods", o.getJSONArray("customFoods").toString())
-            if (o.has("plan") && o.getJSONObject("plan").length() > 0) {
-                putString("plan", o.getJSONObject("plan").toString())
+        // Validate top-level arrays/objects before modifying SharedPreferences so a bad
+        // backup file can never leave corrupt data behind or crash on next launch.
+        val logsJson = if (o.has("logs") && !o.isNull("logs")) o.getJSONArray("logs") else null
+        val dayMetaJson = if (o.has("dayMeta") && !o.isNull("dayMeta")) o.getJSONArray("dayMeta") else null
+        val weightsJson = if (o.has("weights") && !o.isNull("weights")) o.getJSONArray("weights") else null
+        val customFoodsJson = if (o.has("customFoods") && !o.isNull("customFoods")) o.getJSONArray("customFoods") else null
+        val planJson = if (o.has("plan") && !o.isNull("plan")) o.getJSONObject("plan") else null
+        val settingsJson = if (o.has("settings") && !o.isNull("settings")) o.getJSONObject("settings") else null
+
+        // Pre-validate every entry's required fields before committing anything.
+        logsJson?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val e = arr.getJSONObject(i)
+                e.getString("id"); e.getString("date"); e.getInt("hour")
+                e.getString("foodId"); e.getString("name"); e.getInt("kcal")
             }
-            if (o.has("settings") && o.getJSONObject("settings").length() > 0) {
-                putString("settings", o.getJSONObject("settings").toString())
+        }
+        dayMetaJson?.let { arr ->
+            for (i in 0 until arr.length()) arr.getJSONObject(i).getString("date")
+        }
+        weightsJson?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val e = arr.getJSONObject(i)
+                e.getString("date"); e.getDouble("weightKg")
+            }
+        }
+        customFoodsJson?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val e = arr.getJSONObject(i)
+                e.getString("id"); e.getString("name"); e.getInt("kcal")
+            }
+        }
+
+        prefs.edit().apply {
+            logsJson?.let { putString("logs", it.toString()) }
+            dayMetaJson?.let { putString("day_meta", it.toString()) }
+            weightsJson?.let { putString("weights", it.toString()) }
+            customFoodsJson?.let { putString("custom_foods", it.toString()) }
+            if (planJson != null && planJson.length() > 0) {
+                putString("plan", planJson.toString())
+            }
+            if (settingsJson != null && settingsJson.length() > 0) {
+                putString("settings", settingsJson.toString())
             }
         }.apply()
     }

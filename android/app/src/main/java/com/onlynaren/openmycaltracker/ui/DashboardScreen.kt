@@ -60,6 +60,9 @@ fun DashboardScreen(
     plan: PlanConfig,
     settings: AppSettings,
     onSaveWeight: (Double) -> Unit,
+    onSaveActivity: (activeBurnedKcal: Int, totalBurnedKcal: Int, steps: Int) -> Unit,
+    onSyncHealthConnect: () -> Unit,
+    healthStatusText: String?,
     onRunCheckIn: () -> Unit,
     onOpenLog: () -> Unit,
     onOpenSettings: () -> Unit
@@ -83,8 +86,18 @@ fun DashboardScreen(
         computeAdaptiveExpenditure(logs, dayMeta, weights, plan, todayKey)
     }
 
+    val todayMeta = remember(dayMeta, todayKey) { dayMeta.find { it.date == todayKey } }
+    val todayActiveBurn = todayMeta?.activeBurnedKcal ?: 0
+    val todayTotalBurn = todayMeta?.totalBurnedKcal ?: 0
+    val todaySteps = todayMeta?.steps ?: 0
+    val effectiveBurn = if (todayTotalBurn > 0) todayTotalBurn else todayActiveBurn
+    val netCalories = todayKcal - effectiveBurn
+
     var showWeighInDialog by remember { mutableStateOf(false) }
     var weightInput by remember { mutableStateOf("") }
+    var showBurnDialog by remember { mutableStateOf(false) }
+    var burnInput by remember { mutableStateOf("") }
+    var stepsInput by remember { mutableStateOf("") }
 
     val daysSinceBackup = settings.lastBackupAt?.let {
         ((System.currentTimeMillis() - it) / 86_400_000L).toInt()
@@ -94,6 +107,47 @@ fun DashboardScreen(
         daysSinceBackup != null && daysSinceBackup >= 30 -> "Last backup was $daysSinceBackup days ago — monthly export overdue"
         daysSinceBackup != null && daysSinceBackup >= 7 -> "Last backup was $daysSinceBackup days ago — weekly export due"
         else -> null
+    }
+
+    if (showBurnDialog) {
+        AlertDialog(
+            onDismissRequest = { showBurnDialog = false },
+            title = { Text("Log calories burned") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = burnInput,
+                        onValueChange = { burnInput = it },
+                        label = { Text("Calories burned (kcal)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = stepsInput,
+                        onValueChange = { stepsInput = it },
+                        label = { Text("Steps (optional)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val b = burnInput.toIntOrNull()?.coerceAtLeast(0) ?: todayActiveBurn
+                        val s = stepsInput.toIntOrNull()?.coerceAtLeast(0) ?: todaySteps
+                        onSaveActivity(b, todayTotalBurn.takeIf { it > b } ?: b, s)
+                        performActionHaptic(view)
+                        showBurnDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBurnDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showWeighInDialog) {
@@ -193,6 +247,76 @@ fun DashboardScreen(
                         modifier = Modifier.minTouchTarget()
                     ) {
                         Text("Check in")
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Google Health / Burned",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = if (effectiveBurn > 0 || todaySteps > 0) {
+                                    "Burned: $effectiveBurn kcal · Steps: $todaySteps"
+                                } else {
+                                    "Sync active kcal & steps via Health Connect"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = "${if (netCalories >= 0) "+" else ""}$netCalories net",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    if (!healthStatusText.isNullOrBlank()) {
+                        Text(
+                            text = healthStatusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                onSyncHealthConnect()
+                                performActionHaptic(view)
+                            },
+                            modifier = Modifier.minTouchTarget()
+                        ) {
+                            Text("Sync Health Connect")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                burnInput = if (todayActiveBurn > 0) todayActiveBurn.toString() else ""
+                                stepsInput = if (todaySteps > 0) todaySteps.toString() else ""
+                                showBurnDialog = true
+                            },
+                            modifier = Modifier.minTouchTarget()
+                        ) {
+                            Text("Manual")
+                        }
                     }
                 }
             }

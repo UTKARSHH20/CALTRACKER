@@ -386,6 +386,7 @@ export function App() {
             plan={plan}
             settings={settings}
             onSaveWeight={handleSaveWeight}
+            onUpdateDayMeta={handleUpdateDayMeta}
             onRunCheckIn={handleRunCheckIn}
             onNavigateTab={setTab}
             onOpenQuickLog={() => setQuickLogHour(new Date().getHours())}

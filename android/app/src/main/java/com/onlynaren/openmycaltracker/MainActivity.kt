@@ -2,8 +2,10 @@ package com.onlynaren.openmycaltracker
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.health.connect.client.PermissionController
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -34,6 +36,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.onlynaren.openmycaltracker.data.DayMeta
+import com.onlynaren.openmycaltracker.data.HealthConnectManager
 import com.onlynaren.openmycaltracker.data.LocalStore
 import com.onlynaren.openmycaltracker.data.WeightEntry
 import com.onlynaren.openmycaltracker.engine.computeAdaptiveExpenditure
@@ -67,10 +70,51 @@ class MainActivity : ComponentActivity() {
 
             var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
             var quickLogHour by remember { mutableIntStateOf(-1) }
+            var healthStatusText by remember { mutableStateOf<String?>(null) }
 
             val navController = rememberNavController()
             val snackbarHostState = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
+
+            fun saveActivity(date: String, active: Int, total: Int, steps: Int) {
+                val existing = dayMeta.find { it.date == date } ?: DayMeta(date)
+                val updated = dayMeta.filterNot { it.date == date } +
+                    existing.copy(
+                        activeBurnedKcal = active,
+                        totalBurnedKcal = total,
+                        steps = steps
+                    )
+                dayMeta = updated
+                store.saveDayMeta(updated)
+            }
+
+            fun syncTodayHealth() {
+                scope.launch {
+                    runCatching {
+                        val today = LocalDate.now()
+                        val summary = HealthConnectManager.readDailySummary(applicationContext, today)
+                        if (summary != null) {
+                            saveActivity(today.toString(), summary.activeBurnedKcal, summary.totalBurnedKcal, summary.steps)
+                            val shownBurn = if (summary.totalBurnedKcal > 0) summary.totalBurnedKcal else summary.activeBurnedKcal
+                            healthStatusText = "Synced from Health Connect: $shownBurn kcal, ${summary.steps} steps"
+                        } else {
+                            healthStatusText = "Health Connect is not installed on this device"
+                        }
+                    }.onFailure {
+                        healthStatusText = "Health Connect sync failed — try Manual entry"
+                    }
+                }
+            }
+
+            val healthPermissionLauncher = rememberLauncherForActivityResult(
+                contract = PermissionController.createRequestPermissionResultContract()
+            ) { granted ->
+                if (granted.containsAll(HealthConnectManager.permissions)) {
+                    syncTodayHealth()
+                } else {
+                    healthStatusText = "Permission not granted — grant access in Health Connect or use Manual entry"
+                }
+            }
 
             fun runCheckIn() {
                 val today = LocalDate.now().toString()
@@ -143,6 +187,27 @@ class MainActivity : ComponentActivity() {
                                     weights = updated
                                     store.saveWeights(updated)
                                 },
+                                onSaveActivity = { active, total, steps ->
+                                    saveActivity(LocalDate.now().toString(), active, total, steps)
+                                    healthStatusText = "Saved manually"
+                                },
+                                onSyncHealthConnect = {
+                                    if (!HealthConnectManager.isAvailable(applicationContext)) {
+                                        healthStatusText = "Install Health Connect from Play Store or use Manual entry"
+                                    } else {
+                                        scope.launch {
+                                            val granted = runCatching {
+                                                HealthConnectManager.hasPermissions(applicationContext)
+                                            }.getOrDefault(false)
+                                            if (granted) {
+                                                syncTodayHealth()
+                                            } else {
+                                                healthPermissionLauncher.launch(HealthConnectManager.permissions)
+                                            }
+                                        }
+                                    }
+                                },
+                                healthStatusText = healthStatusText,
                                 onRunCheckIn = {
                                     runCheckIn()
                                     navController.navigate("plan")
