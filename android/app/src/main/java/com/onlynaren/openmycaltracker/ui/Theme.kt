@@ -12,6 +12,8 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -46,9 +48,13 @@ fun performActionHaptic(view: View, isDestructive: Boolean = false) {
  *   --surface-raised        surfaceVariant
  *   --surface-sunken        surfaceSunken
  *   --text-secondary        onSurfaceVariant
- *   --macro-protein/fat/carbs  macroProtein / macroFat / macroCarbs
+ *   --text-muted            CalExtras.textMuted
+ *   --border                CalExtras.border
+ *   --accent-soft           CalExtras.accentSoft
  *   --radius-card 20px      shapes.large (20.dp)
  *   --radius-control 12px   shapes.small (12.dp)
+ *   --radius-sheet 24px     shapes.extraLarge (24.dp)
+ *   --macro-protein/fat/carbs  macroProtein / macroFat / macroCarbs
  */
 object CalTokens {
     // Macro series colours. Deliberately not the accent: fat used to sit a shade
@@ -61,6 +67,7 @@ object CalTokens {
     val surfaceSunken = Color(0xFF0E0E0C)
     val warning = Color(0xFFCF8552)
     val danger = Color(0xFFD2685E)
+    val positive = Color(0xFF6AA87D)
 
     // Spacing rhythm (4dp grid).
     val space1 = 4.dp
@@ -70,65 +77,165 @@ object CalTokens {
     val space5 = 20.dp
     val space6 = 24.dp
 
+    // Shape.
+    val radiusControl = 12.dp
+    val radiusCard = 20.dp
+    val radiusSheet = 24.dp
+
     // Motion, in milliseconds.
     const val durFast = 120
     const val durStandard = 180
     const val durSlow = 260
 }
 
-private val CalShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(24.dp)
+/**
+ * Colours the Material scheme has no slot for. Screens read them through [Cal]
+ * instead of hard-coding hex values, so light and dark stay in step.
+ */
+@Immutable
+data class CalExtras(
+    val isDark: Boolean,
+    val sunken: Color,
+    val border: Color,
+    val borderStrong: Color,
+    val accentSoft: Color,
+    val accentLine: Color,
+    val highlight: Color,
+    val textMuted: Color,
+    val positive: Color,
+    val scrim: Color,
+    val accentInk: Color
 )
 
-private val CalTypography = Typography(
-    displayMedium = TextStyle(
+private val DarkExtras = CalExtras(
+    isDark = true,
+    sunken = Color(0xFF0E0E0C),
+    border = Color(0x17ECEAE4),
+    borderStrong = Color(0x2EECEAE4),
+    accentSoft = Color(0x24D98B3A),
+    accentLine = Color(0x73D98B3A),
+    highlight = Color(0x0EFFFFFF),
+    textMuted = Color(0xFF948F86),
+    positive = Color(0xFF6AA87D),
+    scrim = Color(0xB8080807),
+    accentInk = Color(0xFF17140F)
+)
+
+private val LightExtras = CalExtras(
+    isDark = false,
+    sunken = Color(0xFFECEAE2),
+    border = Color(0x1A181816),
+    borderStrong = Color(0x33181816),
+    accentSoft = Color(0x29B86C1F),
+    accentLine = Color(0x6BB86C1F),
+    highlight = Color(0xE6FFFFFF),
+    textMuted = Color(0xFF6B6860),
+    positive = Color(0xFF3D7A51),
+    scrim = Color(0x61181816),
+    accentInk = Color(0xFFFFFFFF)
+)
+
+val LocalCalExtras = staticCompositionLocalOf { DarkExtras }
+
+/** Short read for the tokens a screen needs: `Cal.extras.sunken`, `Cal.accent`. */
+object Cal {
+    val extras: CalExtras
+        @Composable get() = LocalCalExtras.current
+
+    val accent: Color
+        @Composable get() = MaterialTheme.colorScheme.primary
+
+    val text: Color
+        @Composable get() = MaterialTheme.colorScheme.onSurface
+
+    val secondaryText: Color
+        @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+/**
+ * Type scale, the same steps as `.t-display` … `.eyebrow` on the web. Numbers use
+ * tabular figures so a value does not jitter while it changes.
+ */
+object CalType {
+    private const val TNUM = "tnum"
+
+    val display = TextStyle(
         fontSize = 34.sp,
         lineHeight = 36.sp,
         fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-1).sp
-    ),
-    titleLarge = TextStyle(
+        letterSpacing = (-1).sp,
+        fontFeatureSettings = TNUM
+    )
+    val title = TextStyle(
         fontSize = 22.sp,
         lineHeight = 26.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = (-0.4).sp
-    ),
-    titleMedium = TextStyle(
+    )
+    val headline = TextStyle(
         fontSize = 17.sp,
         lineHeight = 23.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = (-0.2).sp
-    ),
-    bodyLarge = TextStyle(
+    )
+    val body = TextStyle(
         fontSize = 15.sp,
         lineHeight = 22.sp,
-        fontWeight = FontWeight.Normal
-    ),
-    bodyMedium = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontFeatureSettings = TNUM
+    )
+    val sub = TextStyle(
         fontSize = 13.sp,
         lineHeight = 19.sp,
-        fontWeight = FontWeight.Normal
-    ),
-    labelLarge = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
-        fontWeight = FontWeight.SemiBold
-    ),
-    labelMedium = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontFeatureSettings = TNUM
+    )
+    val caption = TextStyle(
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        fontWeight = FontWeight.Medium
-    ),
-    labelSmall = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontFeatureSettings = TNUM
+    )
+    val eyebrow = TextStyle(
         fontSize = 11.sp,
         lineHeight = 14.sp,
         fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.6.sp
+        letterSpacing = 0.8.sp
     )
+    val stat = TextStyle(
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = TNUM
+    )
+}
+
+private val CalShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(CalTokens.radiusControl),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(CalTokens.radiusCard),
+    extraLarge = RoundedCornerShape(CalTokens.radiusSheet)
+)
+
+private val CalTypography = Typography(
+    displayMedium = CalType.display,
+    displayLarge = CalType.display.copy(fontSize = 40.sp, lineHeight = 42.sp),
+    headlineSmall = CalType.title,
+    titleLarge = CalType.title,
+    titleMedium = CalType.headline,
+    titleSmall = CalType.headline.copy(fontSize = 15.sp, lineHeight = 20.sp),
+    bodyLarge = CalType.body,
+    bodyMedium = CalType.sub,
+    bodySmall = CalType.sub,
+    labelLarge = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = "tnum"
+    ),
+    labelMedium = CalType.caption,
+    labelSmall = CalType.eyebrow
 )
 
 @Composable
@@ -149,11 +256,12 @@ fun OpenMyCalTrackerTheme(
         "slate" -> if (isDark) Color(0xFF6894C8) else Color(0xFF3C699E)
         else -> if (isDark) Color(0xFFD98B3A) else Color(0xFFB86C1F)
     }
+    val accentInk = if (isDark) Color(0xFF17140F) else Color.White
 
     val scheme = if (isDark) {
         darkColorScheme(
             primary = accent,
-            onPrimary = Color(0xFF17140F),
+            onPrimary = accentInk,
             background = Color(0xFF121210),
             onBackground = Color(0xFFF3F1EA),
             surface = Color(0xFF1B1B18),
@@ -167,7 +275,7 @@ fun OpenMyCalTrackerTheme(
     } else {
         lightColorScheme(
             primary = accent,
-            onPrimary = Color.White,
+            onPrimary = accentInk,
             background = Color(0xFFF7F6F2),
             onBackground = Color(0xFF1A1A17),
             surface = Color.White,
@@ -180,10 +288,19 @@ fun OpenMyCalTrackerTheme(
         )
     }
 
-    MaterialTheme(
-        colorScheme = scheme,
-        shapes = CalShapes,
-        typography = CalTypography,
-        content = content
+    val base = if (isDark) DarkExtras else LightExtras
+    val extras = base.copy(
+        accentSoft = accent.copy(alpha = if (isDark) 0.14f else 0.16f),
+        accentLine = accent.copy(alpha = 0.45f),
+        accentInk = accentInk
     )
+
+    androidx.compose.runtime.CompositionLocalProvider(LocalCalExtras provides extras) {
+        MaterialTheme(
+            colorScheme = scheme,
+            shapes = CalShapes,
+            typography = CalTypography,
+            content = content
+        )
+    }
 }

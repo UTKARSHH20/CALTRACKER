@@ -1,7 +1,9 @@
 package com.onlynaren.openmycaltracker.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,15 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.onlynaren.openmycaltracker.data.AppSettings
 import com.onlynaren.openmycaltracker.data.DayMeta
@@ -53,6 +52,12 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/**
+ * Dashboard, restructured to the same order as the web build: one hero with the
+ * single number that matters today, then the week, then the three supporting
+ * numbers, then quiet rows for check-in, activity, mess and backup. A brand new
+ * account sees one guided card instead of a wall of zeros.
+ */
 @Composable
 fun DashboardScreen(
     logs: List<LogEntry>,
@@ -77,23 +82,15 @@ fun DashboardScreen(
     val kcalByDate = remember(logs) {
         logs.groupBy { it.date }.mapValues { (_, list) -> list.sumOf { it.kcal } }
     }
-    val todayKcal = kcalByDate[todayKey] ?: 0
+    val todayLogs = remember(logs, todayKey) { logs.filter { it.date == todayKey } }
+    val todayKcal = todayLogs.sumOf { it.kcal }
     val remaining = plan.targetCalories - todayKcal
-    val todayMacros = remember(logs, todayKey) {
-        val todayLogs = logs.filter { it.date == todayKey }
-        Triple(
-            todayLogs.sumOf { it.protein }.toInt(),
-            todayLogs.sumOf { it.fat }.toInt(),
-            todayLogs.sumOf { it.carbs }.toInt()
-        )
-    }
-    val todayProtein = todayMacros.first
-    val todayFat = todayMacros.second
-    val todayCarbs = todayMacros.third
+    val todayProtein = todayLogs.sumOf { it.protein }
+    val todayFat = todayLogs.sumOf { it.fat }
+    val todayCarbs = todayLogs.sumOf { it.carbs }
 
-    val weekDays = remember(today) {
-        (6 downTo 0).map { offset -> today.minusDays(offset.toLong()) }
-    }
+    val weekDays = remember(today) { (6 downTo 0).map { offset -> today.minusDays(offset.toLong()) } }
+    val weekValues = remember(weekDays, kcalByDate) { weekDays.map { kcalByDate[it.toString()] ?: 0 } }
     val trend = remember(weights) { computeTrendWeights(weights) }
     val latestTrend = trend.lastOrNull()
     val (estBurn, validDays, isCalibrated) = remember(logs, dayMeta, weights, plan, todayKey) {
@@ -120,8 +117,9 @@ fun DashboardScreen(
         }
     }
 
-    var showWeighInDialog by remember { mutableStateOf(false) }
+    var showWeighIn by remember { mutableStateOf(false) }
     var weightInput by remember { mutableStateOf("") }
+    var weightError by remember { mutableStateOf<String?>(null) }
     var showBurnDialog by remember { mutableStateOf(false) }
     var burnInput by remember { mutableStateOf("") }
     var stepsInput by remember { mutableStateOf("") }
@@ -136,32 +134,33 @@ fun DashboardScreen(
         else -> null
     }
 
+    val isFreshAccount = logs.isEmpty()
+
     if (showBurnDialog) {
         AlertDialog(
             onDismissRequest = { showBurnDialog = false },
-            title = { Text("Log calories burned") },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(CalTokens.radiusCard),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Log calories burned", style = CalType.headline) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CalTextField(
                         value = burnInput,
                         onValueChange = { burnInput = it },
-                        label = { Text("Calories burned (kcal)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
+                        label = "Calories burned (kcal)",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    OutlinedTextField(
+                    CalTextField(
                         value = stepsInput,
                         onValueChange = { stepsInput = it },
-                        label = { Text("Steps (optional)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
+                        label = "Steps (optional)",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
             },
             confirmButton = {
-                Button(
+                CalButton(
+                    label = "Save",
                     onClick = {
                         val b = burnInput.toIntOrNull()?.coerceAtLeast(0) ?: todayActiveBurn
                         val s = stepsInput.toIntOrNull()?.coerceAtLeast(0) ?: todaySteps
@@ -169,215 +168,243 @@ fun DashboardScreen(
                         performActionHaptic(view)
                         showBurnDialog = false
                     }
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showBurnDialog = false }) { Text("Cancel") }
-            }
-        )
-    }
-
-    if (showWeighInDialog) {
-        AlertDialog(
-            onDismissRequest = { showWeighInDialog = false },
-            title = { Text("Log today's weight") },
-            text = {
-                OutlinedTextField(
-                    value = weightInput,
-                    onValueChange = { weightInput = it },
-                    label = { Text("Weight (kg)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
                 )
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val w = weightInput.toDoubleOrNull()
-                        if (w != null && w in 25.0..300.0) {
-                            onSaveWeight((w * 100.0).roundToInt() / 100.0)
-                            performActionHaptic(view)
-                            weightInput = ""
-                            showWeighInDialog = false
-                        }
-                    },
-                    modifier = Modifier.minTouchTarget()
-                ) {
-                    Text("Save")
-                }
-            },
             dismissButton = {
-                TextButton(
-                    onClick = { showWeighInDialog = false },
-                    modifier = Modifier.minTouchTarget()
-                ) {
-                    Text("Cancel")
-                }
+                CalButton(
+                    label = "Cancel",
+                    variant = CalButtonVariant.Ghost,
+                    onClick = { showBurnDialog = false }
+                )
             }
         )
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "${today.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${today.dayOfMonth}",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Medium
-                )
-                OutlinedButton(
-                    onClick = { showWeighInDialog = true },
-                    modifier = Modifier.minTouchTarget()
-                ) {
-                    Text("Log weight")
-                }
-            }
-        }
-
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isCalibrated) "Weekly check-in ready" else "Building baseline",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            text = if (isCalibrated) "Update targets from your 21-day trend"
-                            else "$validDays/10 logged days",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Button(
+            CalScreenTitle(
+                eyebrow = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                title = "${today.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${today.dayOfMonth}",
+                action = {
+                    CalButton(
+                        label = if (showWeighIn) "Cancel" else "Log weight",
                         onClick = {
-                            onRunCheckIn()
-                            performActionHaptic(view)
+                            weightError = null
+                            showWeighIn = !showWeighIn
                         },
-                        modifier = Modifier.minTouchTarget()
+                        variant = CalButtonVariant.Secondary,
+                        small = true
+                    )
+                }
+            )
+        }
+
+        if (showWeighIn) {
+            item {
+                CalCard {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
                     ) {
-                        Text("Check in")
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(
-                onClick = onOpenLog,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    val primary = MaterialTheme.colorScheme.primary
-                    val track = MaterialTheme.colorScheme.outline
-                    val pct = if (plan.targetCalories > 0) {
-                        min(1f, max(0f, todayKcal.toFloat() / plan.targetCalories))
-                    } else 0f
-
-                    Canvas(modifier = Modifier.size(64.dp)) {
-                        val stroke = 6.dp.toPx()
-                        drawArc(
-                            color = track,
-                            startAngle = 0f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            style = Stroke(width = stroke)
+                        CalTextField(
+                            value = weightInput,
+                            onValueChange = {
+                                weightInput = it
+                                weightError = null
+                            },
+                            modifier = Modifier.weight(1f),
+                            placeholder = latestTrend?.let { "Today's weight (last ${"%.1f".format(it.trendKg)} kg)" }
+                                ?: "Today's weight (kg)",
+                            supportingText = weightError,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                         )
-                        drawArc(
-                            color = primary,
-                            startAngle = -90f,
-                            sweepAngle = 360f * pct,
-                            useCenter = false,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
-                        )
-                    }
-
-                    Column {
-                        Text(
-                            text = "Today's intake",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "$todayKcal / ${plan.targetCalories} kcal",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = if (remaining >= 0) "$remaining kcal remaining"
-                            else "${-remaining} kcal over target",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        CalButton(
+                            label = "Save",
+                            onClick = {
+                                val w = weightInput.toDoubleOrNull()
+                                if (w != null && w in 25.0..300.0) {
+                                    onSaveWeight((w * 100.0).roundToInt() / 100.0)
+                                    performActionHaptic(view)
+                                    weightInput = ""
+                                    showWeighIn = false
+                                } else {
+                                    weightError = "Enter a weight between 25 and 300 kg"
+                                }
+                            },
+                            modifier = Modifier.padding(top = 6.dp)
                         )
                     }
                 }
             }
         }
 
+        // Hero: the one number that matters today.
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    listOf(
-                        Triple("Protein", todayProtein, plan.targetProtein),
-                        Triple("Fat", todayFat, plan.targetFat),
-                        Triple("Carbs", todayCarbs, plan.targetCarbs)
-                    ).forEach { (label, value, target) ->
-                        val pct = if (target > 0) min(1f, max(0f, value.toFloat() / target)) else 0f
-                        Column(modifier = Modifier.weight(1f)) {
-                            val barColor = MaterialTheme.colorScheme.primary
-                            val trackColor = MaterialTheme.colorScheme.outline
+            CalCard(hero = true) {
+                if (isFreshAccount) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CalEyebrow("Day one")
+                        Text("Your log starts empty", style = CalType.title, color = Cal.text)
+                        Text(
+                            "Log what you eat and this screen becomes your daily target, weekly trend and " +
+                                "adaptive burn. Your targets are already set to ${plan.targetCalories} kcal " +
+                                "and ${plan.targetProtein} g protein.",
+                            style = CalType.sub,
+                            color = Cal.secondaryText
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        CalButton(
+                            label = "Log your first meal",
+                            onClick = onOpenLog,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                CalEyebrow("Today's intake")
+                                Spacer(Modifier.height(6.dp))
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(
+                                        text = "${if (remaining >= 0) remaining else -remaining}",
+                                        style = CalType.display,
+                                        color = Cal.text
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (remaining >= 0) "kcal left" else "kcal over",
+                                        style = CalType.body,
+                                        color = Cal.secondaryText,
+                                        modifier = Modifier.padding(bottom = 4.dp)
+                                    )
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "$todayKcal / ${plan.targetCalories} kcal eaten",
+                                    style = CalType.sub,
+                                    color = Cal.secondaryText
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            CalorieRing(
+                                eaten = todayKcal,
+                                target = plan.targetCalories,
+                                modifier = Modifier.size(84.dp)
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            MacroMeter(
+                                label = "Protein",
+                                value = todayProtein,
+                                target = plan.targetProtein.toDouble(),
+                                color = CalTokens.macroProtein,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MacroMeter(
+                                label = "Fat",
+                                value = todayFat,
+                                target = plan.targetFat.toDouble(),
+                                color = CalTokens.macroFat,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MacroMeter(
+                                label = "Carbs",
+                                value = todayCarbs,
+                                target = plan.targetCarbs.toDouble(),
+                                color = CalTokens.macroCarbs,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        CalDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = if (todayLogs.isEmpty()) "Nothing logged today yet"
+                                else "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"} logged today",
+                                style = CalType.caption,
+                                color = Cal.secondaryText
                             )
                             Text(
-                                text = "$value / ${target}g",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Medium
+                                text = "Open today's log  ›",
+                                style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
+                                color = Cal.accent,
+                                modifier = Modifier.clickable(onClick = onOpenLog)
                             )
-                            Spacer(Modifier.height(6.dp))
-                            Canvas(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                            ) {
-                                val radius = CornerRadius(size.height / 2f, size.height / 2f)
-                                drawRoundRect(color = trackColor, cornerRadius = radius)
-                                drawRoundRect(
-                                    color = barColor,
-                                    size = Size(size.width * pct, size.height),
-                                    cornerRadius = radius
+                        }
+                    }
+                }
+            }
+        }
+
+        // The week.
+        item {
+            CalCard {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Text("This week", style = CalType.headline, color = Cal.text)
+                        Text(
+                            "Target ${plan.targetCalories} kcal",
+                            style = CalType.caption,
+                            color = Cal.secondaryText
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    if (weekValues.all { it == 0 }) {
+                        CalEmptyState(
+                            title = "No meals logged this week",
+                            body = "Bars appear here as you log. Your daily target is ${plan.targetCalories} kcal.",
+                            action = {
+                                CalButton(
+                                    label = "Log a meal",
+                                    onClick = onOpenLog,
+                                    variant = CalButtonVariant.Secondary,
+                                    small = true
+                                )
+                            }
+                        )
+                    } else {
+                        WeekBars(
+                            values = weekValues,
+                            days = weekDays,
+                            today = today,
+                            target = plan.targetCalories
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            weekDays.forEach { d ->
+                                Text(
+                                    text = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                                    style = CalType.caption,
+                                    color = if (d == today) Cal.text else Cal.extras.textMuted,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
@@ -386,23 +413,138 @@ fun DashboardScreen(
             }
         }
 
+        // The three supporting numbers.
         item {
-            Card(
-                onClick = { onOpenMess(todayMessFoods.isNotEmpty()) },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CalStatTile(
+                    label = "Daily burn",
+                    value = "$estBurn",
+                    hint = if (isCalibrated) "kcal/day" else "$validDays/10 logged days",
+                    modifier = Modifier.weight(1f)
+                )
+                CalStatTile(
+                    label = "Weight",
+                    value = latestTrend?.let { "${"%.1f".format(it.trendKg)} kg" } ?: "—",
+                    hint = if (latestTrend == null) "No weigh-ins yet" else "trend",
+                    modifier = Modifier.weight(1f)
+                )
+                CalStatTile(
+                    label = "Balance",
+                    value = if (effectiveBurn > 0) "${if (netCalories >= 0) "+" else ""}$netCalories" else "—",
+                    hint = if (effectiveBurn > 0) "kcal vs burn" else "No activity yet",
+                    valueColor = if (effectiveBurn > 0) Cal.accent else Cal.text,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // Check-in: quiet until there is enough data to act on.
+        item {
+            CalCard {
+                CalQuietRow(
+                    title = if (isCalibrated) "Weekly check-in ready" else "Building your baseline",
+                    detail = if (isCalibrated) "Review the week and update your targets"
+                    else "$validDays/10 logged days",
+                    actionLabel = "Review plan",
+                    actionVariant = if (isCalibrated) CalButtonVariant.Primary else CalButtonVariant.Secondary,
+                    onAction = {
+                        onRunCheckIn()
+                        performActionHaptic(view)
+                    }
+                )
+            }
+        }
+
+        // Activity.
+        item {
+            CalCard {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Today's mess", style = MaterialTheme.typography.titleSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Activity", style = CalType.headline, color = Cal.text)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = if (todayActiveBurn > 0 || todaySteps > 0) {
+                                    "$todayActiveBurn kcal burned · $todaySteps steps"
+                                } else {
+                                    "Sync active kcal and steps from Health Connect, or enter them by hand."
+                                },
+                                style = CalType.caption,
+                                color = Cal.secondaryText
+                            )
+                            if (relativeSyncText != null) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(relativeSyncText, style = CalType.caption, color = Cal.extras.textMuted)
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = if (netCalories >= 0) "+$netCalories" else "$netCalories",
+                                style = CalType.stat,
+                                color = Cal.accent
+                            )
+                            CalEyebrow("net")
+                        }
+                    }
+                    if (!healthStatusText.isNullOrBlank() && !healthStatusText.startsWith("Synced from Health Connect")) {
+                        Text(healthStatusText, style = CalType.caption, color = Cal.secondaryText)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CalButton(
+                            label = "Sync now",
+                            onClick = {
+                                onSyncHealthConnect()
+                                performActionHaptic(view)
+                            },
+                            small = true
+                        )
+                        CalButton(
+                            label = "Enter manually",
+                            onClick = {
+                                burnInput = if (todayActiveBurn > 0) todayActiveBurn.toString() else ""
+                                stepsInput = if (todaySteps > 0) todaySteps.toString() else ""
+                                showBurnDialog = true
+                            },
+                            variant = CalButtonVariant.Secondary,
+                            small = true
+                        )
+                    }
+                }
+            }
+        }
+
+        // Mess menu for today.
+        item {
+            CalCard(onClick = { onOpenMess(todayMessFoods.isNotEmpty()) }) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Today's mess", style = CalType.headline, color = Cal.text)
+                        Text(
+                            if (todayMessFoods.isEmpty()) "Set up  ›" else "Log  ›",
+                            style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
+                            color = Cal.accent
+                        )
+                    }
                     if (todayMessFoods.isEmpty()) {
                         Text(
-                            text = "No menu for today yet. Set it up",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
+                            "No menu for today yet. Add today's dishes once and log them in a tap.",
+                            style = CalType.caption,
+                            color = Cal.secondaryText
                         )
                     } else {
                         todayMessFoods.forEach { food ->
@@ -412,198 +554,16 @@ fun DashboardScreen(
                             ) {
                                 Text(
                                     text = food.name,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = CalType.sub,
+                                    color = Cal.text,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     text = "${food.kcal} kcal · ${food.protein.roundToInt()}P",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = CalType.caption,
+                                    color = Cal.secondaryText
                                 )
                             }
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("This week", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Target ${plan.targetCalories}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    val primary = MaterialTheme.colorScheme.primary
-                    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                    val empty = MaterialTheme.colorScheme.surfaceVariant
-                    val values = weekDays.map { kcalByDate[it.toString()] ?: 0 }
-                    val maxVal = max(plan.targetCalories * 1.15f, (values.maxOrNull() ?: 100).toFloat())
-
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(100.dp)
-                    ) {
-                        val barCount = values.size
-                        val slotW = size.width / barCount
-                        val barW = min(20.dp.toPx(), slotW * 0.45f)
-                        values.forEachIndexed { idx, kcal ->
-                            val frac = if (kcal == 0) 0.04f else min(1f, kcal / maxVal)
-                            val h = size.height * frac
-                            val x = idx * slotW + (slotW - barW) / 2f
-                            drawRoundRect(
-                                color = when {
-                                    kcal == 0 -> empty
-                                    idx == barCount - 1 -> primary
-                                    else -> muted
-                                },
-                                topLeft = Offset(x, size.height - h),
-                                size = Size(barW, h),
-                                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        weekDays.forEach { d ->
-                            Text(
-                                text = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (d == today) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            "Expenditure",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            "$estBurn kcal",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            "Weight trend",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            latestTrend?.let { "${"%.1f".format(it.trendKg)} kg" } ?: "—",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Health Connect",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = if (effectiveBurn > 0 || todaySteps > 0) {
-                                    "Active $todayActiveBurn kcal · Total $todayTotalBurn kcal · $todaySteps steps"
-                                } else {
-                                    "Sync active kcal & steps via Health Connect"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (relativeSyncText != null) {
-                                Text(
-                                    text = relativeSyncText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Text(
-                            text = if (netCalories >= 0) "$netCalories kcal surplus" else "${-netCalories} kcal deficit",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    if (!healthStatusText.isNullOrBlank() && !healthStatusText.startsWith("Synced from Health Connect")) {
-                        Text(
-                            text = healthStatusText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {
-                                onSyncHealthConnect()
-                                performActionHaptic(view)
-                            },
-                            modifier = Modifier.minTouchTarget()
-                        ) {
-                            Text("Sync now")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                burnInput = if (todayActiveBurn > 0) todayActiveBurn.toString() else ""
-                                stepsInput = if (todaySteps > 0) todaySteps.toString() else ""
-                                showBurnDialog = true
-                            },
-                            modifier = Modifier.minTouchTarget()
-                        ) {
-                            Text("Enter manually")
                         }
                     }
                 }
@@ -612,30 +572,123 @@ fun DashboardScreen(
 
         if (backupWarning != null) {
             item {
-                Card(
-                    onClick = onOpenSettings,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = backupWarning,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "Export",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                CalCard {
+                    CalQuietRow(
+                        title = backupWarning,
+                        actionLabel = "Export",
+                        actionVariant = CalButtonVariant.Soft,
+                        onAction = onOpenSettings,
+                        onClick = onOpenSettings
+                    )
                 }
             }
         }
     }
 }
+
+@Composable
+private fun MacroMeter(
+    label: String,
+    value: Double,
+    target: Double,
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(label, style = CalType.caption, color = Cal.secondaryText)
+            Text(
+                "${value.roundToInt()}",
+                style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
+                color = Cal.text
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        CalMeter(value = value, max = target, color = color, height = 5.dp)
+        Spacer(Modifier.height(3.dp))
+        Text(
+            "of ${target.roundToInt()} g",
+            style = CalType.caption,
+            color = Cal.extras.textMuted
+        )
+    }
+}
+
+@Composable
+private fun CalorieRing(eaten: Int, target: Int, modifier: Modifier = Modifier) {
+    val pct = if (target > 0) min(1f, max(0f, eaten.toFloat() / target)) else 0f
+    val accent = Cal.accent
+    Canvas(modifier = modifier) {
+        val stroke = 7.dp.toPx()
+        drawArc(
+            color = CalTokens.surfaceSunken,
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            style = Stroke(width = stroke)
+        )
+        if (pct > 0f) {
+            drawArc(
+                color = accent,
+                startAngle = -90f,
+                sweepAngle = 360f * pct,
+                useCenter = false,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+        }
+    }
+}
+
+@Composable
+private fun WeekBars(
+    values: List<Int>,
+    days: List<LocalDate>,
+    today: LocalDate,
+    target: Int
+) {
+    val extras = Cal.extras
+    val accent = Cal.accent
+    val mutedBar = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    val maxValue = maxOf(target * 1.15f, (values.maxOrNull() ?: 100).toFloat())
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(104.dp)
+        ) {
+            val slot = size.width / values.size
+            val barWidth = min(22.dp.toPx(), slot * 0.5f)
+            // Target line: the same reference on every bar, so a day reads against it.
+            val targetY = size.height - (target / maxValue) * size.height
+            drawLine(
+                color = extras.borderStrong,
+                start = Offset(0f, targetY),
+                end = Offset(size.width, targetY),
+                strokeWidth = 1f,
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                    floatArrayOf(6f, 6f),
+                    0f
+                )
+            )
+            values.forEachIndexed { index, kcal ->
+                val fraction = if (kcal == 0) 0.03f else min(1f, kcal / maxValue)
+                val barHeight = size.height * fraction
+                val x = index * slot + (slot - barWidth) / 2f
+                drawRoundRect(
+                    color = when {
+                        kcal == 0 -> CalTokens.surfaceSunken
+                        days[index] == today -> accent
+                        else -> mutedBar
+                    },
+                    topLeft = Offset(x, size.height - barHeight),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+                )
+            }
+        }
+    }
+}
+

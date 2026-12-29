@@ -199,47 +199,44 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
+            CalScreenTitle(eyebrow = "App", title = "Settings")
         }
 
         if (statusText != null) {
             item {
-                Text(statusText!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                Text(statusText!!, style = CalType.caption, color = Cal.accent)
             }
         }
 
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            CalCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Appearance", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("dark" to "Dark", "light" to "Light", "system" to "System").forEach { (id, label) ->
-                            FilterChip(
-                                selected = settings.themeMode == id,
-                                onClick = { onUpdateSettings(settings.copy(themeMode = id)) },
-                                label = { Text(label) },
-                                modifier = Modifier.minTouchTarget()
-                            )
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("amber" to "Amber", "sage" to "Sage", "copper" to "Copper", "slate" to "Slate").forEach { (id, label) ->
-                            FilterChip(
-                                selected = settings.accentColor == id,
-                                onClick = { onUpdateSettings(settings.copy(accentColor = id)) },
-                                label = { Text(label) },
-                                modifier = Modifier.minTouchTarget()
-                            )
-                        }
-                    }
+                    Text("Appearance", style = CalType.headline, color = Cal.text)
+                    CalSegmented(
+                        options = listOf("dark" to "Dark", "light" to "Light", "system" to "System"),
+                        value = settings.themeMode,
+                        onSelect = { onUpdateSettings(settings.copy(themeMode = it)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    CalSegmented(
+                        options = listOf(
+                            "amber" to "Amber",
+                            "sage" to "Sage",
+                            "copper" to "Copper",
+                            "slate" to "Slate"
+                        ),
+                        value = settings.accentColor,
+                        onSelect = { onUpdateSettings(settings.copy(accentColor = it)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
 
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            CalCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Starting state", style = MaterialTheme.typography.titleSmall)
+                    Text("Starting state", style = CalType.headline, color = Cal.text)
                     OutlinedTextField(
                         value = startWeightText,
                         onValueChange = { startWeightText = it },
@@ -279,9 +276,9 @@ fun SettingsScreen(
         }
 
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            CalCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Where data stores", style = MaterialTheme.typography.titleSmall)
+                    Text("Where data stores", style = CalType.headline, color = Cal.text)
                     Text(
                         "Stored 100% locally in app-private storage (0 permissions, 0 internet access).",
                         style = MaterialTheme.typography.bodySmall,
@@ -343,11 +340,12 @@ fun SettingsScreen(
             val computedKcal = if (kVal > 0.0) kVal.roundToInt() else (pVal * 4.0 + cVal * 4.0 + fVal * 9.0).roundToInt()
             val canSave = cfName.isNotBlank() && hasAnyMacro
 
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            CalCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         "Add custom food (${customFoods.size} saved)",
-                        style = MaterialTheme.typography.titleSmall
+                        style = CalType.headline,
+                        color = Cal.text
                     )
                     OutlinedTextField(
                         value = cfWords,

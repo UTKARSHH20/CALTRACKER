@@ -68,6 +68,15 @@ android {
         compose = true
     }
 
+    // Roborazzi renders the Compose screens on the JVM (no emulator), so the
+    // design pass has real pixels behind it instead of a claim. The unit tests
+    // need the merged resources and a manifest for that to work.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
     // The prep-scaling fixture is shared with the web test, so the unit tests read the one file at
     // the repo root instead of keeping a second copy here. It lands on the test classpath as
     // /prep-scaling-parity.json.
@@ -96,6 +105,14 @@ dependencies {
     // android.jar, so the real implementation has to be on the test classpath.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+
+    // Screenshot tests: Robolectric renders on the JVM, Roborazzi writes the PNG.
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.32.2")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.32.2")
 }
 
 // Print each unit test in the CI log. A green run on its own does not say the suite ran, and the
@@ -103,6 +120,12 @@ dependencies {
 tasks.withType<Test>().configureEach {
     testLogging {
         events("passed", "failed", "skipped")
+    }
+    // Roborazzi only records when the test JVM sees the property, so forward the
+    // Gradle one: ./gradlew :app:testDebugUnitTest -Proborazzi.test.record=true
+    System.getProperty("roborazzi.test.record")?.let { systemProperty("roborazzi.test.record", it) }
+    (project.findProperty("roborazzi.test.record") as String?)?.let {
+        systemProperty("roborazzi.test.record", it)
     }
 }
 
