@@ -160,20 +160,22 @@ fun PlanScreen(
                                 color = Cal.text
                             )
                         }
-                        val range = if (plan.goalType == "lose") -0.8f..-0.1f else 0.1f..0.6f
-                        Slider(
-                            value = plan.rateKgPerWeek.toFloat().coerceIn(range.start, range.endInclusive),
-                            onValueChange = { recalc(plan.copy(rateKgPerWeek = it.toDouble())) },
-                            valueRange = range,
-                            colors = SliderDefaults.colors(
-                                thumbColor = Cal.accent,
-                                activeTrackColor = Cal.accent,
-                                inactiveTrackColor = Cal.extras.sunken
-                            )
+                        val rates = if (plan.goalType == "lose") {
+                            listOf(-0.2, -0.35, -0.5, -0.75)
+                        } else {
+                            listOf(0.15, 0.25, 0.4, 0.5)
+                        }
+                        CalSegmented(
+                            options = rates.map { rate ->
+                                rate to "${if (rate > 0) "+" else ""}${"%.2f".format(rate)}"
+                            },
+                            value = rates.minByOrNull { kotlin.math.abs(it - plan.rateKgPerWeek) } ?: rates[1],
+                            onSelect = { recalc(plan.copy(rateKgPerWeek = it)) },
+                            modifier = Modifier.fillMaxWidth()
                         )
                         Text(
-                            if (plan.goalType == "lose") "Slower is easier to hold. 0.35 kg/week is a steady deficit."
-                            else "A smaller surplus keeps the gain mostly lean.",
+                            if (plan.goalType == "lose") "kg per week. Slower is easier to hold; 0.35 is a steady deficit."
+                            else "kg per week. A smaller surplus keeps the gain mostly lean.",
                             style = CalType.caption,
                             color = Cal.extras.textMuted
                         )
