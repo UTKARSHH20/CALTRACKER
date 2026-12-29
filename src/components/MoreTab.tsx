@@ -17,6 +17,7 @@ import { IconChevronDown, IconClose, IconDownload } from './Icons';
 import { Switch } from './Switch';
 import { ProfileSetup } from './ProfileSetup';
 import { Card, EmptyState, Segmented, fmt } from './ui';
+import { toast } from './Toast';
 
 interface Props {
   weights: WeightEntry[];
@@ -70,7 +71,10 @@ export function MoreTab({
   const [weightDate, setWeightDate] = useState(toDateKey());
   const [weightVal, setWeightVal] = useState('');
   const [passphrase, setPassphrase] = useState('');
-  const [statusMsg, setStatusMsg] = useState('');
+  /** Every save, export and import answers in one place. */
+  const flash = (message: string) => {
+    toast(message, { tone: /fail|Enter |could not|wrong/i.test(message) ? 'danger' : 'success' });
+  };
   const [storageUsage, setStorageUsage] = useState<string | null>(null);
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [showWeightForm, setShowWeightForm] = useState(false);
@@ -131,12 +135,12 @@ export function MoreTab({
     e.preventDefault();
     const w = Number(weightVal);
     if (!(w > 20 && w < 300)) {
-      setStatusMsg('Enter a weight between 20 and 300 kg');
+      flash('Enter a weight between 20 and 300 kg');
       return;
     }
     onSaveWeight({ date: weightDate, weightKg: Math.round(w * 100) / 100 });
     setWeightVal('');
-    setStatusMsg(`Saved ${w} kg for ${weightDate}`);
+    flash(`Saved ${w} kg for ${weightDate}`);
   };
 
   const handleCfWordsInput = (val: string) => {
@@ -184,7 +188,7 @@ export function MoreTab({
       carbs,
       isCustom: true
     });
-    setStatusMsg(editingFoodId ? 'Updated custom food' : 'Added custom food to your library');
+    flash(editingFoodId ? 'Updated custom food' : 'Added custom food to your library');
     resetCustomFoodForm();
   };
 
@@ -223,7 +227,7 @@ export function MoreTab({
 
     await db.putSettings({ ...settings, lastBackupAt: Date.now() });
     onReloadAll();
-    setStatusMsg(passphrase.trim() ? 'Exported AES-GCM encrypted backup' : 'Exported JSON backup');
+    flash(passphrase.trim() ? 'Exported AES-GCM encrypted backup' : 'Exported JSON backup');
   };
 
   const handleExportCsv = async () => {
@@ -256,7 +260,7 @@ export function MoreTab({
       `openmycaltracker-logs-${toDateKey()}.csv`,
       'text/csv;charset=utf-8'
     );
-    setStatusMsg(`Exported ${logs.length} log entries as CSV`);
+    flash(`Exported ${logs.length} log entries as CSV`);
   };
 
   const handleImport = async (e: Event) => {
@@ -269,16 +273,16 @@ export function MoreTab({
       let plainJson = text;
       if (parsed.encrypted) {
         if (!passphrase.trim()) {
-          setStatusMsg('Enter your backup passphrase above before importing');
+          flash('Enter your backup passphrase above before importing');
           return;
         }
         plainJson = await decryptBackupJson(parsed as EncryptedBackupEnvelope, passphrase.trim());
       }
       await db.importBackup(JSON.parse(plainJson));
       onReloadAll();
-      setStatusMsg('Backup restored');
+      flash('Backup restored');
     } catch {
-      setStatusMsg('Import failed: invalid file or wrong passphrase');
+      flash('Import failed: invalid file or wrong passphrase');
     } finally {
       input.value = '';
     }
@@ -287,7 +291,7 @@ export function MoreTab({
   const handleRequestPersistence = async () => {
     const persisted = await requestPersistentStorage();
     onUpdateSettings({ storagePersisted: persisted });
-    setStatusMsg(
+    flash(
       persisted
         ? 'Persistent storage enabled on this device'
         : 'Browser kept standard storage (install as PWA to persist)'
@@ -299,11 +303,11 @@ export function MoreTab({
     const sw = Number(startWeightInput);
     const gw = Number(goalWeightInput);
     if (startWeightInput !== '' && !(sw > 25 && sw < 300)) {
-      setStatusMsg('Enter a starting weight between 25 and 300 kg');
+      flash('Enter a starting weight between 25 and 300 kg');
       return;
     }
     if (!(gw >= 35 && gw <= 300)) {
-      setStatusMsg('Enter a goal weight between 35 and 300 kg');
+      flash('Enter a goal weight between 35 and 300 kg');
       return;
     }
     onUpdateSettings({
@@ -314,7 +318,7 @@ export function MoreTab({
       const targets = computeMacroTargets(plan.estimatedExpenditure, { ...plan, goalWeightKg: gw }, gw, false);
       onUpdatePlan({ ...plan, goalWeightKg: gw, ...targets });
     }
-    setStatusMsg('Saved starting state and goals');
+    flash('Saved starting state and goals');
   };
 
   const updateGoalDirection = (goalType: GoalType) => {
@@ -354,15 +358,6 @@ export function MoreTab({
         <h1 class="t-title mt-1">Settings</h1>
       </div>
 
-      {statusMsg && (
-        <div
-          role="status"
-          class="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] text-center px-4 py-2.5 rounded-full bg-[var(--surface-raised)] border border-[var(--border-strong)] text-[var(--accent)] t-caption font-medium shadow-[var(--shadow-2)] animate-[toastIn_var(--dur-2)_var(--ease-out)]"
-        >
-          {statusMsg}
-        </div>
-      )}
-
       {showEditProfile && (
         <ProfileSetup
           plan={plan}
@@ -376,7 +371,7 @@ export function MoreTab({
               profileCompletedAt: settings.profileCompletedAt ?? Date.now()
             });
             setShowEditProfile(false);
-            setStatusMsg('Profile updated');
+            flash('Profile updated');
           }}
         />
       )}
@@ -674,7 +669,7 @@ export function MoreTab({
                       <button
                         type="button"
                         onClick={() => {
-                          void onClearPhotoScanKey().then(() => setStatusMsg('Photo scan key removed'));
+                          void onClearPhotoScanKey().then(() => flash('Photo scan key removed'));
                         }}
                         class="btn btn-ghost btn-sm text-[var(--danger)]"
                       >
@@ -708,7 +703,7 @@ export function MoreTab({
                             .then(() => {
                               setScanKeyDraft('');
                               setScanKeyReplacing(false);
-                              setStatusMsg('Photo scan key saved');
+                              flash('Photo scan key saved');
                             })
                             .finally(() => setScanKeyBusy(false));
                         }}
@@ -972,7 +967,7 @@ export function MoreTab({
                               onDeleteCustomFood(food.id);
                               if (editingFoodId === food.id) setEditingFoodId(null);
                               setConfirmDeleteFoodId(null);
-                              setStatusMsg(`Removed ${food.name}`);
+                              flash(`Removed ${food.name}`);
                             }}
                             class="btn btn-sm shrink-0 bg-[var(--danger)] text-white border-transparent"
                           >

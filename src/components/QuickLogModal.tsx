@@ -20,6 +20,8 @@ import {
 } from './Icons';
 import { Switch } from './Switch';
 import { EmptyState, Skeleton, fmt } from './ui';
+import { AnimatedNumber, usePresence } from './motion';
+import { toast } from './Toast';
 
 interface Props {
   settings: AppSettings;
@@ -127,6 +129,8 @@ export function QuickLogModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(false);
+  // Kept mounted through its exit so closing the sheet is a movement, not a cut.
+  const presence = usePresence(isOpen, 220);
 
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
@@ -348,7 +352,7 @@ export function QuickLogModal({
     }
   };
 
-  if (!isOpen) return null;
+  if (!presence.mounted) return null;
 
   const DISCRETE_UNIT_RE =
     /\b(scoop|egg|eggs|piece|pieces|slice|slices|cup|glass|pack|biscuit|biscuits|sandwich|idli|dosa|roti|paratha|vada|samosa|chapati|banana|burger|pizza|pie|roll|wrap|nuggets|fries|wings|puff|bar|can)\b/i;
@@ -393,6 +397,9 @@ export function QuickLogModal({
       }
     ]);
     const loggedName = selectedFood.name;
+    if (!keepOpen) {
+      toast(`Logged ${loggedName} · ${fmt(m.kcal)} kcal`, { tone: 'success' });
+    }
     setSelectedFood(null);
     setQuantity(1);
     setPrepStyle('standard');
@@ -449,6 +456,9 @@ export function QuickLogModal({
     }
     if (entries.length > 0) {
       await onLogItems(entries);
+      toast(`Logged ${name} · ${entries.length} item${entries.length === 1 ? '' : 's'}`, {
+        tone: 'success'
+      });
       onClose();
     }
   };
@@ -533,6 +543,7 @@ export function QuickLogModal({
       }
     ]);
     resetQuickAdd();
+    toast('Logged to your day', { tone: 'success' });
     onClose();
   };
 
@@ -577,7 +588,7 @@ export function QuickLogModal({
 
   return (
     <div
-      class="fixed inset-x-0 top-0 bottom-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-[2px] animate-fade"
+      class={`fixed inset-x-0 top-0 bottom-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-[2px] ${presence.closing ? 'fade-closing' : 'animate-fade'}`}
       style={
         vpBox ? { top: `${vpBox.top}px`, height: `${vpBox.height}px`, bottom: 'auto' } : undefined
       }
@@ -591,7 +602,7 @@ export function QuickLogModal({
         role="dialog"
         aria-modal="true"
         aria-label="Log food"
-        class="w-full max-w-md bg-[var(--bg)] border border-[var(--border)] border-b-0 sm:border-b rounded-t-[var(--radius-sheet)] sm:rounded-[var(--radius-sheet)] max-h-[92%] flex flex-col overflow-hidden animate-sheet shadow-[var(--shadow-sheet)] focus:outline-none"
+        class={`w-full max-w-md bg-[var(--bg)] border border-[var(--border)] border-b-0 sm:border-b rounded-t-[var(--radius-sheet)] sm:rounded-[var(--radius-sheet)] max-h-[92%] flex flex-col overflow-hidden ${presence.closing ? 'sheet-closing' : 'animate-sheet'} shadow-[var(--shadow-sheet)] focus:outline-none`}
       >
         {/* iOS sheet grabber */}
         <div class="sm:hidden flex justify-center pt-2.5 shrink-0">
@@ -792,14 +803,14 @@ export function QuickLogModal({
 
               <div class="grid grid-cols-4 gap-2 card p-4 text-center">
                 {[
-                  { v: fmt(preview.kcal), l: 'kcal', c: 'var(--text-primary)' },
-                  { v: `${fmt(preview.protein, 1)}g`, l: 'Protein', c: 'var(--macro-protein)' },
-                  { v: `${fmt(preview.fat, 1)}g`, l: 'Fat', c: 'var(--macro-fat)' },
-                  { v: `${fmt(preview.carbs, 1)}g`, l: 'Carbs', c: 'var(--macro-carbs)' }
+                  { v: preview.kcal, d: 0, s: '', l: 'kcal', c: 'var(--text-primary)' },
+                  { v: preview.protein, d: 1, s: 'g', l: 'Protein', c: 'var(--macro-protein)' },
+                  { v: preview.fat, d: 1, s: 'g', l: 'Fat', c: 'var(--macro-fat)' },
+                  { v: preview.carbs, d: 1, s: 'g', l: 'Carbs', c: 'var(--macro-carbs)' }
                 ].map((m) => (
                   <div key={m.l}>
                     <p class="t-headline tabular-nums" style={{ color: m.c }}>
-                      {m.v}
+                      <AnimatedNumber value={m.v} digits={m.d} suffix={m.s} />
                     </p>
                     <p class="eyebrow-sm mt-0.5">{m.l}</p>
                   </div>
@@ -812,7 +823,7 @@ export function QuickLogModal({
                 onClick={() => handleAddSelected(false)}
                 class="btn btn-primary btn-block"
               >
-                Log {fmt(preview.kcal)} kcal
+                Log <AnimatedNumber value={preview.kcal} /> kcal
               </button>
               <div class="flex gap-2">
                 <button onClick={() => handleAddSelected(true)} class="btn btn-secondary flex-1">

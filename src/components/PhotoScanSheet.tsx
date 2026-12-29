@@ -14,6 +14,8 @@ import {
 } from '../engine/photoScan';
 import { IconArrowLeft, IconCamera, IconCheck, IconClose, IconSearch } from './Icons';
 import { fmt } from './ui';
+import { usePresence } from './motion';
+import { toast } from './Toast';
 
 interface Props {
   isOpen: boolean;
@@ -147,6 +149,7 @@ export function PhotoScanSheet({
   }, [isOpen, onClose]);
 
   const totals = useMemo(() => scanTotals(items), [items]);
+  const presence = usePresence(isOpen, 220);
   const includedCount = items.filter((i) => i.included).length;
   const model = settings.photoScanModel?.trim() || PHOTO_SCAN_DEFAULT_MODEL;
   const pickerResults = useMemo(
@@ -154,7 +157,7 @@ export function PhotoScanSheet({
     [allFoods, pickerQuery]
   );
 
-  if (!isOpen) return null;
+  if (!presence.mounted) return null;
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
@@ -219,6 +222,9 @@ export function PhotoScanSheet({
     setSaving(true);
     try {
       await onLogItems(entries);
+      toast(`Logged ${entries.length} item${entries.length === 1 ? '' : 's'} from the photo`, {
+        tone: 'success'
+      });
       onLogged();
     } finally {
       setSaving(false);
@@ -227,7 +233,7 @@ export function PhotoScanSheet({
 
   return (
     <div
-      class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-[2px] animate-fade"
+      class={`fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-[2px] ${presence.closing ? 'fade-closing' : 'animate-fade'}`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -236,7 +242,7 @@ export function PhotoScanSheet({
         role="dialog"
         aria-modal="true"
         aria-label="Scan a photo"
-        class="w-full max-w-md bg-[var(--bg)] border border-[var(--border)] border-b-0 sm:border-b rounded-t-[var(--radius-sheet)] sm:rounded-[var(--radius-sheet)] max-h-[92%] flex flex-col overflow-hidden animate-sheet shadow-[var(--shadow-sheet)]"
+        class={`w-full max-w-md bg-[var(--bg)] border border-[var(--border)] border-b-0 sm:border-b rounded-t-[var(--radius-sheet)] sm:rounded-[var(--radius-sheet)] max-h-[92%] flex flex-col overflow-hidden ${presence.closing ? 'sheet-closing' : 'animate-sheet'} shadow-[var(--shadow-sheet)]`}
       >
         <div class="sm:hidden flex justify-center pt-2.5 shrink-0">
           <span class="w-9 h-1 rounded-full bg-[var(--border-strong)]" />

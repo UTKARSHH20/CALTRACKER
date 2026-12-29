@@ -652,6 +652,234 @@
   }
 }
 
+
+/* ---------------------------------------------------------------------------
+   Interaction pass: exit animations, row entrances, press states, toasts and
+   the swipe affordance. Durations all come from the motion tokens above, and
+   the reduce-motion block at the end of this file neutralises every one of
+   them, so the app still works and still answers every press.
+   ------------------------------------------------------------------------- */
+
+@keyframes sheetDown {
+  to {
+    opacity: 0;
+    transform: translateY(26px) scale(0.995);
+  }
+}
+
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes tabIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rowIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rowOut {
+  to {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+
+@keyframes toastUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes drawCheck {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes popIn {
+  0% {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.sheet-closing {
+  animation: sheetDown var(--dur-2) var(--ease-out) forwards;
+}
+
+.fade-closing {
+  animation: fadeOut var(--dur-2) var(--ease-out) forwards;
+}
+
+.tab-enter {
+  animation: tabIn var(--dur-3) var(--ease-out) both;
+}
+
+.row-enter {
+  animation: rowIn var(--dur-2) var(--ease-out) both;
+}
+
+.row-leave {
+  animation: rowOut var(--dur-2) var(--ease-out) forwards;
+  pointer-events: none;
+}
+
+@keyframes switchPulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--accent-line);
+  }
+  100% {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+
+.switch-pulse {
+  animation: switchPulse var(--dur-3) var(--ease-out);
+}
+
+.pop-in {
+  animation: popIn var(--dur-3) var(--ease-out) both;
+}
+
+/* Press: every tappable surface answers on the way down, not just on release. */
+.pressable {
+  transition:
+    transform var(--dur-1) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+
+.pressable:active:not([data-disabled="true"]) {
+  transform: scale(0.985);
+}
+
+.pressable[data-disabled="true"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.chip:active,
+.seg > button:active {
+  transform: scale(0.97);
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+.chip,
+.icon-btn,
+.seg > button {
+  transition:
+    transform var(--dur-1) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+/* Toast: the single answer to "did that save?". */
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(92vw, 30rem);
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  animation: toastUp var(--dur-2) var(--ease-out) both;
+}
+
+.toast-success {
+  border-color: color-mix(in srgb, var(--positive) 55%, var(--border-strong));
+}
+
+.toast-success svg {
+  color: var(--positive);
+}
+
+.toast-danger {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border-strong));
+}
+
+.toast-check {
+  stroke-dasharray: 18;
+  stroke-dashoffset: 18;
+  animation: drawCheck 260ms var(--ease-out) 90ms forwards;
+}
+
+.toast-static {
+  animation: none;
+}
+
+/* Swipe to delete: the row slides, the danger panel is already underneath. */
+.swipe-track {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.swipe-actions {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.swipe-content {
+  position: relative;
+  background: var(--surface);
+  transition: transform var(--dur-2) var(--ease-out);
+  will-change: transform;
+}
+
+.swipe-content.dragging {
+  transition: none;
+}
+
 /* ============================================================================
    Utilities
    ========================================================================== */
