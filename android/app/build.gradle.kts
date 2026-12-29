@@ -97,6 +97,22 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.8.4")
+
+    // Camera barcode scanning. ML Kit's barcode model ships inside the APK (assets/mlkit_barcode_models
+    // plus the native barhopper libs), so a scan works with the network off; CameraX feeds it frames
+    // and gives us the preview, the torch and "another app has the camera" reporting.
+    val cameraX = "1.4.1"
+    implementation("androidx.camera:camera-core:$cameraX")
+    implementation("androidx.camera:camera-camera2:$cameraX")
+    implementation("androidx.camera:camera-lifecycle:$cameraX")
+    implementation("androidx.camera:camera-view:$cameraX")
+    implementation("androidx.camera:camera-mlkit-vision:$cameraX")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // CameraX returns ListenableFuture from ProcessCameraProvider.getInstance() and
+    // CameraControl.enableTorch(), but guava, which owns that interface, reaches the build only on
+    // the runtime classpath, so the compiler cannot see the type. It is already packaged by another
+    // dependency, so it is compile-only here: no duplicate class, no extra weight in the APK.
+    compileOnly("com.google.guava:guava:31.1-android")
     implementation("androidx.health.connect:connect-client:1.1.0-alpha11")
     debugImplementation("androidx.compose.ui:ui-tooling")
 

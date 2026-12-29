@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -110,10 +111,9 @@ fun QuickLogSheet(
     var remoteFoods by remember { mutableStateOf<List<FoodItem>>(emptyList()) }
     var remoteState by remember { mutableStateOf("idle") } // idle | loading | done | error
     var remoteError by remember { mutableStateOf<String?>(null) }
-    var barcodeOpen by remember { mutableStateOf(false) }
-    var barcodeText by remember { mutableStateOf("") }
-    var barcodeBusy by remember { mutableStateOf(false) }
-    var barcodeMsg by remember { mutableStateOf<String?>(null) }
+    // The camera scanner opens full screen over the sheet. Manual code entry lives inside it, as
+    // the fallback for a label that will not scan.
+    var scannerOpen by remember { mutableStateOf(false) }
 
     fun pick(item: FoodItem) {
         selectedFood = item
@@ -198,6 +198,16 @@ fun QuickLogSheet(
             "fast_food" to "Fast Food",
             "snacks_beverages" to "Snacks",
             "staples_protein" to "Protein"
+        )
+    }
+
+    if (scannerOpen) {
+        BarcodeScanDialog(
+            onDismiss = { scannerOpen = false },
+            onPicked = { scanned ->
+                scannerOpen = false
+                pick(scanned)
+            }
         )
     }
 
@@ -472,13 +482,15 @@ fun QuickLogSheet(
                             }
                         }
                         OutlinedButton(
-                            onClick = {
-                                barcodeOpen = !barcodeOpen
-                                barcodeMsg = null
-                            },
+                            onClick = { scannerOpen = true },
                             modifier = Modifier.minTouchTarget()
                         ) {
-                            Text("Barcode")
+                            Icon(
+                                Icons.Outlined.QrCodeScanner,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(" Scan barcode")
                         }
                     }
 
@@ -488,62 +500,6 @@ fun QuickLogSheet(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-
-                    if (barcodeOpen) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedTextField(
-                                value = barcodeText,
-                                onValueChange = { barcodeText = it },
-                                label = { Text("Barcode number") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.weight(1f)
-                            )
-                            Button(
-                                onClick = {
-                                    val code = RemoteFoods.normalizeBarcode(barcodeText)
-                                    if (code == null) {
-                                        barcodeMsg = "Enter the 8 to 14 digits printed under the barcode."
-                                    } else {
-                                        barcodeBusy = true
-                                        barcodeMsg = null
-                                        scope.launch {
-                                            try {
-                                                val found = RemoteFoods.lookupBarcode(code)
-                                                if (found != null) {
-                                                    barcodeOpen = false
-                                                    barcodeText = ""
-                                                    pick(found)
-                                                } else {
-                                                    barcodeMsg =
-                                                        "Open Food Facts has no product with that barcode. Quick add still works."
-                                                }
-                                            } catch (e: Exception) {
-                                                barcodeMsg = "No connection to Open Food Facts."
-                                            } finally {
-                                                barcodeBusy = false
-                                            }
-                                        }
-                                    }
-                                },
-                                enabled = !barcodeBusy && barcodeText.isNotBlank(),
-                                modifier = Modifier.minTouchTarget()
-                            ) {
-                                Text(if (barcodeBusy) "Looking" else "Find")
-                            }
-                        }
-                        if (barcodeMsg != null) {
-                            Text(
-                                barcodeMsg!!,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
 
                     Row(
