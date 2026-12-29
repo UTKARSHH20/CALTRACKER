@@ -68,6 +68,7 @@ import com.onlynaren.openmycaltracker.ui.OpenMyCalTrackerTheme
 import com.onlynaren.openmycaltracker.ui.PlanScreen
 import com.onlynaren.openmycaltracker.ui.ProfileSetupScreen
 import com.onlynaren.openmycaltracker.ui.QuickLogSheet
+import com.onlynaren.openmycaltracker.ui.PhotoScanDialog
 import com.onlynaren.openmycaltracker.ui.SettingsScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -104,6 +105,9 @@ class MainActivity : ComponentActivity() {
 
             var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
             var quickLogHour by remember { mutableIntStateOf(-1) }
+            // Photo scanning: the key is held in its own preference, so it never reaches a backup.
+            var photoScanOpen by remember { mutableStateOf(false) }
+            var photoScanKey by remember { mutableStateOf(store.loadPhotoScanKey()) }
             var healthStatusText by remember { mutableStateOf<String?>(null) }
             var showEditProfile by remember { mutableStateOf(false) }
             var messStartOnToday by remember { mutableStateOf(false) }
@@ -589,6 +593,11 @@ class MainActivity : ComponentActivity() {
                                 onEditProfile = { showEditProfile = true },
                                 onExportJson = { passphrase -> store.exportBackupJson(passphrase) },
                                 onExportCsv = { CsvExport.buildLogsCsv(logs) },
+                                photoScanKey = photoScanKey,
+                                onSavePhotoScanKey = { key ->
+                                    photoScanKey = key
+                                    store.savePhotoScanKey(key)
+                                },
                                 onImportJson = { raw, passphrase ->
                                     val result = store.importBackupJson(raw, passphrase)
                                     logs = store.loadLogs()
@@ -621,7 +630,23 @@ class MainActivity : ComponentActivity() {
                             customFoods = updated
                             store.saveCustomFoods(updated)
                         },
-                        onDeleteRecipe = { id -> deleteRecipe(id) }
+                        onDeleteRecipe = { id -> deleteRecipe(id) },
+                        onOpenPhotoScan = { photoScanOpen = true }
+                    )
+                }
+
+                if (photoScanOpen) {
+                    PhotoScanDialog(
+                        foods = allFoods,
+                        apiKey = photoScanKey,
+                        model = settings.photoScanModel,
+                        date = selectedDate,
+                        hour = if (quickLogHour >= 0) quickLogHour else 12,
+                        onLogEntries = { entries ->
+                            logs = logs + entries
+                            store.saveLogs(logs)
+                        },
+                        onDismiss = { photoScanOpen = false }
                     )
                 }
             }

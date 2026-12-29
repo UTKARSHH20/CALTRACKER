@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -77,7 +78,10 @@ fun QuickLogSheet(
     onDismiss: () -> Unit,
     onLogEntries: (List<LogEntry>) -> Unit,
     onAddCustomFood: (FoodItem) -> Unit,
-    onDeleteRecipe: (String) -> Unit
+    onDeleteRecipe: (String) -> Unit,
+    // Opens the photo scanner over the sheet. Null keeps the sheet usable without it, which is
+    // what the screenshot tests render.
+    onOpenPhotoScan: (() -> Unit)? = null
 ) {
     val view = LocalView.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -491,6 +495,19 @@ fun QuickLogSheet(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(" Scan barcode")
+                        }
+                        if (onOpenPhotoScan != null) {
+                            OutlinedButton(
+                                onClick = onOpenPhotoScan,
+                                modifier = Modifier.minTouchTarget()
+                            ) {
+                                Icon(
+                                    Icons.Outlined.PhotoCamera,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(" Photo")
+                            }
                         }
                     }
 
