@@ -1,0 +1,597 @@
+{
+  "description": "Merge cases for the CALTRACKER sync engine, shared by the web (vitest) and Android (JVM) test suites. Both engines must reach the same state from these operations, in any arrival order, so a record edited on two offline devices lands on the same numbers everywhere. See docs/sync-engine.md for the rule.",
+  "version": 1,
+  "rule": {
+    "winner": "the operation with the highest Lamport clock",
+    "tieBreak": "when clocks are equal, the operation whose deviceId sorts later (UTF-16 code unit order) wins",
+    "sameVersion": "an operation whose (clock, deviceId) equals the record's current version is the same operation and changes nothing",
+    "delete": "a delete is a put of a tombstone: it carries a version like any other operation and an older put cannot beat it",
+    "arrivalOrder": "irrelevant: applying the same set of operations in any order reaches the same state"
+  },
+  "records": {
+    "log-1-a": {
+      "id": "log-1",
+      "date": "2026-12-29",
+      "hour": 9,
+      "foodId": "si_masala_dosa",
+      "name": "Masala Dosa",
+      "unitLabel": "1 dosa (180g)",
+      "quantity": 1,
+      "prepStyle": "standard",
+      "kcal": 310,
+      "protein": 6.2,
+      "carbs": 48,
+      "fat": 10.2,
+      "fiber": 3,
+      "createdAt": 1000
+    },
+    "log-1-b": {
+      "id": "log-1",
+      "date": "2026-12-29",
+      "hour": 9,
+      "foodId": "si_masala_dosa",
+      "name": "Masala Dosa",
+      "unitLabel": "1 dosa (180g)",
+      "quantity": 1,
+      "prepStyle": "home",
+      "kcal": 264,
+      "protein": 6.2,
+      "carbs": 48,
+      "fat": 6.6,
+      "fiber": 3,
+      "createdAt": 2000
+    },
+    "log-1-c": {
+      "id": "log-1",
+      "date": "2026-12-29",
+      "hour": 9,
+      "foodId": "si_masala_dosa",
+      "name": "Masala Dosa",
+      "unitLabel": "1 dosa (180g)",
+      "quantity": 1,
+      "prepStyle": "restaurant",
+      "kcal": 388,
+      "protein": 6.2,
+      "carbs": 48,
+      "fat": 14.8,
+      "fiber": 3,
+      "createdAt": 3000
+    },
+    "log-2-a": {
+      "id": "log-2",
+      "date": "2026-12-28",
+      "hour": 20,
+      "foodId": "si_idli",
+      "name": "Idli (Steamed)",
+      "unitLabel": "1 idli (50g)",
+      "quantity": 2,
+      "prepStyle": "standard",
+      "kcal": 156,
+      "protein": 4.8,
+      "carbs": 32,
+      "fat": 0.8,
+      "fiber": 1.6,
+      "createdAt": 4000
+    },
+    "log-3-a": {
+      "id": "log-3",
+      "date": "2026-12-28",
+      "hour": 13,
+      "foodId": "si_ghee_roast_dosa",
+      "name": "Ghee Roast Dosa",
+      "unitLabel": "1 dosa (110g)",
+      "quantity": 1.5,
+      "prepStyle": "home",
+      "kcal": 376,
+      "protein": 6.3,
+      "carbs": 51,
+      "fat": 15.1,
+      "fiber": 2.1,
+      "createdAt": 5000
+    },
+    "log-4-a": {
+      "id": "log-4",
+      "date": "2026-12-27",
+      "hour": 8,
+      "foodId": "si_masala_dosa",
+      "name": "Masala Dosa",
+      "unitLabel": "1 dosa (180g)",
+      "quantity": 2,
+      "prepStyle": "restaurant",
+      "kcal": 775,
+      "protein": 12.4,
+      "carbs": 96,
+      "fat": 29.6,
+      "fiber": 6,
+      "createdAt": 6000
+    },
+    "log-5-a": {
+      "id": "log-5",
+      "date": "2026-12-27",
+      "hour": 19,
+      "foodId": "si_idli",
+      "name": "Idli (Steamed)",
+      "unitLabel": "1 idli (50g)",
+      "quantity": 3,
+      "prepStyle": "home",
+      "kcal": 234,
+      "protein": 7.2,
+      "carbs": 48,
+      "fat": 1.2,
+      "fiber": 2.4,
+      "createdAt": 7000
+    },
+    "log-6-a": {
+      "id": "log-6",
+      "date": "2026-12-26",
+      "hour": 12,
+      "foodId": "si_masala_dosa",
+      "name": "Masala Dosa",
+      "unitLabel": "1 dosa (180g)",
+      "quantity": 1,
+      "prepStyle": "home",
+      "kcal": 264,
+      "protein": 6.2,
+      "carbs": 48,
+      "fat": 6.6,
+      "fiber": 3,
+      "createdAt": 8000
+    },
+    "log-6-b": {
+      "id": "log-6",
+      "date": "2026-12-26",
+      "hour": 12,
+      "foodId": "si_masala_dosa",
+      "name": "Masala Dosa",
+      "unitLabel": "1 dosa (180g)",
+      "quantity": 1,
+      "prepStyle": "standard",
+      "kcal": 310,
+      "protein": 6.2,
+      "carbs": 48,
+      "fat": 10.2,
+      "fiber": 3,
+      "createdAt": 9000
+    },
+    "log-6-c": {
+      "id": "log-6",
+      "date": "2026-12-26",
+      "hour": 12,
+      "foodId": "si_masala_dosa",
+      "name": "Masala Dosa",
+      "unitLabel": "1 dosa (180g)",
+      "quantity": 1,
+      "prepStyle": "restaurant",
+      "kcal": 388,
+      "protein": 6.2,
+      "carbs": 48,
+      "fat": 14.8,
+      "fiber": 3,
+      "createdAt": 10000
+    },
+    "log-7-a": {
+      "id": "log-7",
+      "date": "2026-12-26",
+      "hour": 21,
+      "foodId": "si_idli",
+      "name": "Idli (Steamed)",
+      "unitLabel": "1 idli (50g)",
+      "quantity": 1,
+      "prepStyle": "standard",
+      "kcal": 78,
+      "protein": 2.4,
+      "carbs": 16,
+      "fat": 0.4,
+      "fiber": 0.8,
+      "createdAt": 11000
+    },
+    "log-8-a": {
+      "id": "log-8",
+      "date": "2026-12-25",
+      "hour": 10,
+      "foodId": "si_masala_dosa",
+      "name": "Masala Dosa",
+      "unitLabel": "1 dosa (180g)",
+      "quantity": 1,
+      "prepStyle": "standard",
+      "kcal": 310,
+      "protein": 6.2,
+      "carbs": 48,
+      "fat": 10.2,
+      "fiber": 3,
+      "createdAt": 12000
+    },
+    "log-9-a": {
+      "id": "log-9",
+      "date": "2026-12-25",
+      "hour": 22,
+      "foodId": "si_idli",
+      "name": "Idli (Steamed)",
+      "unitLabel": "1 idli (50g)",
+      "quantity": 4,
+      "prepStyle": "home",
+      "kcal": 312,
+      "protein": 9.6,
+      "carbs": 64,
+      "fat": 1.6,
+      "fiber": 3.2,
+      "createdAt": 13000
+    },
+    "weight-2026-12-29": {
+      "date": "2026-12-29",
+      "weightKg": 71.4
+    },
+    "day-meta-2026-12-29": {
+      "date": "2026-12-29",
+      "status": "normal",
+      "dayType": "workout",
+      "waterMl": 2000,
+      "activeBurnedKcal": 240,
+      "totalBurnedKcal": 2600,
+      "steps": 8200
+    },
+    "settings-light": {
+      "themeMode": "light",
+      "accentColor": "sage",
+      "showWeeklyChart": true
+    },
+    "settings-dark": {
+      "themeMode": "dark",
+      "accentColor": "amber",
+      "showWeeklyChart": false
+    }
+  },
+  "cases": [
+    {
+      "name": "concurrent-edit-two-devices",
+      "why": "Both phones edit the same log while offline. Same clock, so the higher deviceId wins, and both end on the same numbers.",
+      "ops": [
+        {
+          "opId": "device-a:1",
+          "deviceId": "device-a",
+          "seq": 1,
+          "clock": 1,
+          "kind": "log",
+          "key": "log-1",
+          "type": "put",
+          "value": "log-1-a"
+        },
+        {
+          "opId": "device-b:1",
+          "deviceId": "device-b",
+          "seq": 1,
+          "clock": 1,
+          "kind": "log",
+          "key": "log-1",
+          "type": "put",
+          "value": "log-1-b"
+        }
+      ],
+      "expected": {
+        "live": { "log:log-1": "log-1-b" },
+        "tombstones": []
+      }
+    },
+    {
+      "name": "higher-clock-beats-later-device-id",
+      "why": "The clock is compared before the device id, so a device that sorts earlier still wins when it has seen more operations.",
+      "ops": [
+        {
+          "opId": "device-b:2",
+          "deviceId": "device-b",
+          "seq": 2,
+          "clock": 2,
+          "kind": "log",
+          "key": "log-1",
+          "type": "put",
+          "value": "log-1-a"
+        },
+        {
+          "opId": "device-a:3",
+          "deviceId": "device-a",
+          "seq": 3,
+          "clock": 5,
+          "kind": "log",
+          "key": "log-1",
+          "type": "put",
+          "value": "log-1-c"
+        }
+      ],
+      "expected": {
+        "live": { "log:log-1": "log-1-c" },
+        "tombstones": []
+      }
+    },
+    {
+      "name": "delete-beats-older-edit",
+      "why": "A delete on one device must not be resurrected by an edit another device made before it saw the delete.",
+      "ops": [
+        {
+          "opId": "device-a:4",
+          "deviceId": "device-a",
+          "seq": 4,
+          "clock": 6,
+          "kind": "log",
+          "key": "log-2",
+          "type": "delete"
+        },
+        {
+          "opId": "device-b:2",
+          "deviceId": "device-b",
+          "seq": 2,
+          "clock": 5,
+          "kind": "log",
+          "key": "log-2",
+          "type": "put",
+          "value": "log-2-a"
+        }
+      ],
+      "expected": {
+        "live": {},
+        "tombstones": ["log:log-2"]
+      }
+    },
+    {
+      "name": "newer-edit-after-delete-wins",
+      "why": "A delete is not permanent: an edit made after the device saw the delete carries a higher clock and brings the record back. This is the documented rule, not an accident.",
+      "ops": [
+        {
+          "opId": "device-a:4",
+          "deviceId": "device-a",
+          "seq": 4,
+          "clock": 6,
+          "kind": "log",
+          "key": "log-3",
+          "type": "delete"
+        },
+        {
+          "opId": "device-b:7",
+          "deviceId": "device-b",
+          "seq": 7,
+          "clock": 7,
+          "kind": "log",
+          "key": "log-3",
+          "type": "put",
+          "value": "log-3-a"
+        }
+      ],
+      "expected": {
+        "live": { "log:log-3": "log-3-a" },
+        "tombstones": []
+      }
+    },
+    {
+      "name": "replayed-operation-changes-nothing",
+      "why": "The same operation arriving twice (a retried push, or a pull page fetched again) must be a no-op.",
+      "ops": [
+        {
+          "opId": "device-a:1",
+          "deviceId": "device-a",
+          "seq": 1,
+          "clock": 3,
+          "kind": "log",
+          "key": "log-4",
+          "type": "put",
+          "value": "log-4-a"
+        },
+        {
+          "opId": "device-a:1",
+          "deviceId": "device-a",
+          "seq": 1,
+          "clock": 3,
+          "kind": "log",
+          "key": "log-4",
+          "type": "put",
+          "value": "log-4-a"
+        }
+      ],
+      "expected": {
+        "live": { "log:log-4": "log-4-a" },
+        "tombstones": []
+      }
+    },
+    {
+      "name": "keys-are-scoped-by-record-kind",
+      "why": "A weight and a day's metadata both use the date as their key. They are different records and must not overwrite each other.",
+      "ops": [
+        {
+          "opId": "device-a:5",
+          "deviceId": "device-a",
+          "seq": 5,
+          "clock": 2,
+          "kind": "weight",
+          "key": "2026-12-29",
+          "type": "put",
+          "value": "weight-2026-12-29"
+        },
+        {
+          "opId": "device-b:5",
+          "deviceId": "device-b",
+          "seq": 5,
+          "clock": 2,
+          "kind": "dayMeta",
+          "key": "2026-12-29",
+          "type": "put",
+          "value": "day-meta-2026-12-29"
+        }
+      ],
+      "expected": {
+        "live": {
+          "weight:2026-12-29": "weight-2026-12-29",
+          "dayMeta:2026-12-29": "day-meta-2026-12-29"
+        },
+        "tombstones": []
+      }
+    },
+    {
+      "name": "delete-before-any-put",
+      "why": "A device can receive the delete of a record it has never seen. The tombstone must still hold, so a later-arriving older put cannot recreate it.",
+      "ops": [
+        {
+          "opId": "device-b:3",
+          "deviceId": "device-b",
+          "seq": 3,
+          "clock": 4,
+          "kind": "log",
+          "key": "log-5",
+          "type": "delete"
+        },
+        {
+          "opId": "device-a:2",
+          "deviceId": "device-a",
+          "seq": 2,
+          "clock": 3,
+          "kind": "log",
+          "key": "log-5",
+          "type": "put",
+          "value": "log-5-a"
+        }
+      ],
+      "expected": {
+        "live": {},
+        "tombstones": ["log:log-5"]
+      }
+    },
+    {
+      "name": "three-devices-same-clock",
+      "why": "Three offline devices edit one log with the same clock. Exactly one wins, by device id, and every device agrees which.",
+      "ops": [
+        {
+          "opId": "device-a:1",
+          "deviceId": "device-a",
+          "seq": 1,
+          "clock": 2,
+          "kind": "log",
+          "key": "log-6",
+          "type": "put",
+          "value": "log-6-a"
+        },
+        {
+          "opId": "device-b:1",
+          "deviceId": "device-b",
+          "seq": 1,
+          "clock": 2,
+          "kind": "log",
+          "key": "log-6",
+          "type": "put",
+          "value": "log-6-b"
+        },
+        {
+          "opId": "device-c:1",
+          "deviceId": "device-c",
+          "seq": 1,
+          "clock": 2,
+          "kind": "log",
+          "key": "log-6",
+          "type": "put",
+          "value": "log-6-c"
+        }
+      ],
+      "expected": {
+        "live": { "log:log-6": "log-6-c" },
+        "tombstones": []
+      }
+    },
+    {
+      "name": "settings-singleton-last-writer-wins",
+      "why": "Settings are one record, so a theme change on one device and a different one on the other still resolve to a single value everywhere.",
+      "ops": [
+        {
+          "opId": "device-a:9",
+          "deviceId": "device-a",
+          "seq": 9,
+          "clock": 8,
+          "kind": "settings",
+          "key": "singleton",
+          "type": "put",
+          "value": "settings-light"
+        },
+        {
+          "opId": "device-b:4",
+          "deviceId": "device-b",
+          "seq": 4,
+          "clock": 9,
+          "kind": "settings",
+          "key": "singleton",
+          "type": "put",
+          "value": "settings-dark"
+        }
+      ],
+      "expected": {
+        "live": { "settings:singleton": "settings-dark" },
+        "tombstones": []
+      }
+    },
+    {
+      "name": "repeated-delete-does-not-resurrect",
+      "why": "A retried delete plus an older edit from another device must still leave the record deleted.",
+      "ops": [
+        {
+          "opId": "device-a:4",
+          "deviceId": "device-a",
+          "seq": 4,
+          "clock": 6,
+          "kind": "log",
+          "key": "log-7",
+          "type": "delete"
+        },
+        {
+          "opId": "device-a:4",
+          "deviceId": "device-a",
+          "seq": 4,
+          "clock": 6,
+          "kind": "log",
+          "key": "log-7",
+          "type": "delete"
+        },
+        {
+          "opId": "device-b:2",
+          "deviceId": "device-b",
+          "seq": 2,
+          "clock": 5,
+          "kind": "log",
+          "key": "log-7",
+          "type": "put",
+          "value": "log-7-a"
+        }
+      ],
+      "expected": {
+        "live": {},
+        "tombstones": ["log:log-7"]
+      }
+    },
+    {
+      "name": "different-records-both-survive",
+      "why": "Two devices each add a different log. Nothing collides, so both are kept.",
+      "ops": [
+        {
+          "opId": "device-a:1",
+          "deviceId": "device-a",
+          "seq": 1,
+          "clock": 1,
+          "kind": "log",
+          "key": "log-8",
+          "type": "put",
+          "value": "log-8-a"
+        },
+        {
+          "opId": "device-b:1",
+          "deviceId": "device-b",
+          "seq": 1,
+          "clock": 1,
+          "kind": "log",
+          "key": "log-9",
+          "type": "put",
+          "value": "log-9-a"
+        }
+      ],
+      "expected": {
+        "live": {
+          "log:log-8": "log-8-a",
+          "log:log-9": "log-9-a"
+        },
+        "tombstones": []
+      }
+    }
+  ]
+}

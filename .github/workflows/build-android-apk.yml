@@ -6,10 +6,14 @@ on:
       - main
     paths:
       - 'android/**'
+      # The JVM tests read the fixtures in shared/ (prep-scaling parity, sync merge cases), so a
+      # change to one of those has to rebuild and re-test the APK.
+      - 'shared/**'
       - '.github/workflows/build-android-apk.yml'
   pull_request:
     paths:
       - 'android/**'
+      - 'shared/**'
       - '.github/workflows/build-android-apk.yml'
   workflow_dispatch:
 
