@@ -25,6 +25,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,7 +56,8 @@ fun LogScreen(
     onAddWater: (String, Int) -> Unit,
     onSetDayStatus: (String, String) -> Unit,
     onToggleFast: () -> Unit,
-    onOpenQuickLog: (Int) -> Unit
+    onOpenQuickLog: (Int) -> Unit,
+    onSaveRecipe: (String, List<LogEntry>) -> Unit
 ) {
     val view = LocalView.current
     val today = remember { LocalDate.now().toString() }
@@ -197,6 +199,8 @@ fun LogScreen(
 
         items(visibleHours, key = { it }) { hour ->
             val hourLogs = dayLogs.filter { it.hour == hour }
+            // Same rule as the web Log tab: a meal you logged as separate foods can be kept as a recipe.
+            val ungrouped = hourLogs.filter { it.groupId.isNullOrBlank() }
             val hourLabel = when {
                 hour == 0 -> "12 AM"
                 hour < 12 -> "$hour AM"
@@ -221,6 +225,14 @@ fun LogScreen(
                             modifier = Modifier.minTouchTarget()
                         ) {
                             Icon(Icons.Outlined.Add, contentDescription = "Add food at $hourLabel")
+                        }
+                        if (ungrouped.size >= 2) {
+                            TextButton(
+                                onClick = { onSaveRecipe("$hourLabel Meal", ungrouped) },
+                                modifier = Modifier.minTouchTarget()
+                            ) {
+                                Text("Save combo", style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                     if (hourLogs.isNotEmpty()) {
@@ -320,12 +332,18 @@ fun LogScreen(
                                             }
                                         }
                                     }
+                                    TextButton(
+                                        onClick = { onSaveRecipe(groupTitle, items) },
+                                        modifier = Modifier.minTouchTarget()
+                                    ) {
+                                        Text("Save as recipe", style = MaterialTheme.typography.labelMedium)
+                                    }
                                 }
                             }
                         }
                     }
 
-                hourLogs.filter { it.groupId.isNullOrBlank() }.forEach { entry ->
+                ungrouped.forEach { entry ->
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Row(
                             modifier = Modifier

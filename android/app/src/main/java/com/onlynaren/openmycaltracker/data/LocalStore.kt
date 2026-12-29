@@ -320,6 +320,16 @@ class LocalStore(private val context: Context) {
         }
     }
 
+    fun loadRecipes(): List<SavedRecipe> {
+        val raw = prefs.getString("recipes", null) ?: return emptyList()
+        return RecipesJson.decode(raw)
+    }
+
+    fun saveRecipes(recipes: List<SavedRecipe>) {
+        val json = RecipesJson.encode(recipes)
+        io.execute { prefs.edit().putString("recipes", json).apply() }
+    }
+
     /**
      * Writes the whole store as a backup. With a passphrase the JSON is wrapped in the same
      * AES-GCM envelope the web app writes, so either app can restore it.
@@ -328,19 +338,16 @@ class LocalStore(private val context: Context) {
         // Mark the weekday convention so a web import reads this menu as Monday-first.
         val settingsJson = JSONObject(prefs.getString("settings", "{}"))
             .put("messMenuIndex", MESS_MENU_INDEX_VERSION)
-        val plain = JSONObject().apply {
-            put("version", 1)
-            put("exportedAt", System.currentTimeMillis())
-            put("logs", JSONArray(prefs.getString("logs", "[]")))
-            put("dayMeta", JSONArray(prefs.getString("day_meta", "[]")))
-            put("weights", JSONArray(prefs.getString("weights", "[]")))
-            put("customFoods", JSONArray(prefs.getString("custom_foods", "[]")))
-            put("plan", JSONObject(prefs.getString("plan", "{}")))
-            put("settings", settingsJson)
-        }.toString(2)
-        val pass = passphrase?.trim().orEmpty()
-        if (pass.isEmpty()) return plain
-        return BackupCrypto.encrypt(plain, pass).toString(2)
+        val snapshot = BackupCodec.Snapshot(
+            logsJson = prefs.getString("logs", "[]") ?: "[]",
+            dayMetaJson = prefs.getString("day_meta", "[]") ?: "[]",
+            weightsJson = prefs.getString("weights", "[]") ?: "[]",
+            customFoodsJson = prefs.getString("custom_foods", "[]") ?: "[]",
+            recipesJson = prefs.getString("recipes", "[]") ?: "[]",
+            planJson = prefs.getString("plan", "{}") ?: "{}",
+            settingsJson = settingsJson
+        )
+        return BackupCodec.build(snapshot, System.currentTimeMillis(), passphrase)
     }
 
     /**
@@ -350,114 +357,26 @@ class LocalStore(private val context: Context) {
      * restored. An encrypted backup without its passphrase is refused rather than half-imported.
      */
     fun importBackupJson(json: String, passphrase: String? = null): ImportResult {
-        val parsed = try {
-            JSONObject(json)
-        } catch (e: Exception) {
-            throw BackupImportException("That file is not a CALTRACKER backup")
-        }
-        val root = if (BackupCrypto.isEncrypted(parsed)) {
-            val pass = passphrase?.trim().orEmpty()
-            if (pass.isEmpty()) {
-                throw BackupImportException(
-                    "This backup is encrypted. Enter its passphrase above, then import it again."
-                )
-            }
-            val plain = BackupCrypto.decrypt(parsed, pass)
-            try {
-                JSONObject(plain)
-            } catch (e: Exception) {
-                throw BackupImportException("That backup is not a CALTRACKER backup")
-            }
-        } else {
-            parsed
-        }
-
-        val logsJson = root.optJSONArray("logs")
-        val dayMetaJson = root.optJSONArray("dayMeta")
-        val weightsJson = root.optJSONArray("weights")
-        val customFoodsJson = root.optJSONArray("customFoods")
-        val planJson = root.optJSONObject("plan")
-        val settingsJson = root.optJSONObject("settings")
-        if (logsJson == null && dayMetaJson == null && weightsJson == null &&
-            customFoodsJson == null && planJson == null && settingsJson == null
-        ) {
-            throw BackupImportException("That file has no CALTRACKER data in it")
-        }
-
-        // Validate every entry before writing anything, so a bad file cannot leave corrupt data behind.
-        try {
-            logsJson?.let { arr ->
-                for (i in 0 until arr.length()) {
-                    val e = arr.getJSONObject(i)
-                    e.getString("id"); e.getString("date"); e.getInt("hour")
-                    e.getString("foodId"); e.getString("name"); e.getInt("kcal")
-                }
-            }
-            dayMetaJson?.let { arr ->
-                for (i in 0 until arr.length()) arr.getJSONObject(i).getString("date")
-            }
-            weightsJson?.let { arr ->
-                for (i in 0 until arr.length()) {
-                    val e = arr.getJSONObject(i)
-                    e.getString("date"); e.getDouble("weightKg")
-                }
-            }
-            customFoodsJson?.let { arr ->
-                for (i in 0 until arr.length()) {
-                    val e = arr.getJSONObject(i)
-                    e.getString("id"); e.getString("name"); e.getInt("kcal")
-                }
-            }
-        } catch (e: Exception) {
-            throw BackupImportException("That backup is damaged or incomplete; nothing was imported")
-        }
+        val backup = BackupCodec.parse(json, passphrase)
 
         prefs.edit().apply {
-            logsJson?.let { putString("logs", it.toString()) }
-            dayMetaJson?.let { putString("day_meta", it.toString()) }
-            weightsJson?.let { putString("weights", it.toString()) }
-            customFoodsJson?.let { putString("custom_foods", it.toString()) }
-            if (planJson != null && planJson.length() > 0) {
-                putString("plan", planJson.toString())
-            }
-            if (settingsJson != null && settingsJson.length() > 0) {
-                putString("settings", normalizeImportedSettings(settingsJson).toString())
-            }
+            backup.logsJson?.let { putString("logs", it) }
+            backup.dayMetaJson?.let { putString("day_meta", it) }
+            backup.weightsJson?.let { putString("weights", it) }
+            backup.customFoodsJson?.let { putString("custom_foods", it) }
+            // Recipes are part of the payload the web app writes, so a backup restored here and
+            // exported again has to keep them or the round trip loses the user's saved meals.
+            backup.recipesJson?.let { putString("recipes", it) }
+            backup.planJson?.let { putString("plan", it.toString()) }
+            backup.settingsJson?.let { putString("settings", it.toString()) }
         }.apply()
 
         return ImportResult(
-            logs = logsJson?.length() ?: 0,
-            dayMeta = dayMetaJson?.length() ?: 0,
-            weights = weightsJson?.length() ?: 0,
-            customFoods = customFoodsJson?.length() ?: 0
+            logs = backup.logsJson?.let { JSONArray(it).length() } ?: 0,
+            dayMeta = backup.dayMetaJson?.let { JSONArray(it).length() } ?: 0,
+            weights = backup.weightsJson?.let { JSONArray(it).length() } ?: 0,
+            customFoods = backup.customFoodsJson?.let { JSONArray(it).length() } ?: 0,
+            recipes = backup.recipesJson?.let { JSONArray(it).length() } ?: 0
         )
-    }
-
-    /**
-     * Rewrites Sunday-first mess menus (the old web format) to the Monday-first keys this app uses.
-     * Backups that already carry the marker are left alone.
-     */
-    private fun normalizeImportedSettings(raw: JSONObject): JSONObject {
-        val index = if (raw.has("messMenuIndex") && !raw.isNull("messMenuIndex")) {
-            raw.optInt("messMenuIndex", 0)
-        } else {
-            0
-        }
-        val menu = raw.optJSONObject("messMenu")
-        if (menu == null || index >= MESS_MENU_INDEX_VERSION) {
-            raw.put("messMenuIndex", MESS_MENU_INDEX_VERSION)
-            return raw
-        }
-        val remapped = JSONObject()
-        val keys = menu.keys()
-        while (keys.hasNext()) {
-            val key = keys.next()
-            val day = key.toIntOrNull() ?: continue
-            if (day < 0 || day > 6) continue
-            remapped.put(((day + 6) % 7).toString(), menu.optJSONArray(key) ?: JSONArray())
-        }
-        raw.put("messMenu", remapped)
-        raw.put("messMenuIndex", MESS_MENU_INDEX_VERSION)
-        return raw
     }
 }
