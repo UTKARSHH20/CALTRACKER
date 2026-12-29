@@ -47,7 +47,7 @@ export default defineConfig({
   plugins: [preact(), tailwindcss(), swPrecachePlugin()],
   server: {
     headers: {
-      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+      'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer'
     }
