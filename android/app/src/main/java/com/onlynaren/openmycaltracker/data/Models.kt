@@ -93,7 +93,12 @@ data class AppSettings(
     // Backups without this marker came from the Sunday-first web format and are remapped on import.
     val messMenuIndex: Int = MESS_MENU_INDEX_VERSION,
     val lastHealthSyncAt: Long? = null,
-    val dismissedUpdateAt: String? = null
+    val dismissedUpdateAt: String? = null,
+    // Photo food scanning is off until the person turns it on: it needs their own API key and it
+    // is the only feature where something leaves the device. The key itself is not here, so it
+    // never reaches a JSON backup (see PHOTO_SCAN_KEY_PREF in PhotoScan.kt).
+    val photoScanEnabled: Boolean = false,
+    val photoScanModel: String = PHOTO_SCAN_DEFAULT_MODEL
 )
 
 const val MESS_MENU_INDEX_VERSION = 2

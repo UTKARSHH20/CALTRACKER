@@ -237,7 +237,9 @@ class LocalStore(private val context: Context) {
             messMenu = messMenu,
             messMenuIndex = o.optInt("messMenuIndex", MESS_MENU_INDEX_VERSION),
             lastHealthSyncAt = if (!o.isNull("lastHealthSyncAt")) o.optLong("lastHealthSyncAt") else null,
-            dismissedUpdateAt = if (o.isNull("dismissedUpdateAt")) null else o.optString("dismissedUpdateAt", "").ifEmpty { null }
+            dismissedUpdateAt = if (o.isNull("dismissedUpdateAt")) null else o.optString("dismissedUpdateAt", "").ifEmpty { null },
+            photoScanEnabled = o.optBoolean("photoScanEnabled", false),
+            photoScanModel = o.optString("photoScanModel", PHOTO_SCAN_DEFAULT_MODEL)
         )
     }
 
@@ -262,9 +264,21 @@ class LocalStore(private val context: Context) {
                 put("messMenuIndex", MESS_MENU_INDEX_VERSION)
                 if (settings.lastHealthSyncAt != null) put("lastHealthSyncAt", settings.lastHealthSyncAt)
                 if (settings.dismissedUpdateAt != null) put("dismissedUpdateAt", settings.dismissedUpdateAt)
+                if (settings.photoScanEnabled) put("photoScanEnabled", true)
+                if (settings.photoScanModel != PHOTO_SCAN_DEFAULT_MODEL) put("photoScanModel", settings.photoScanModel)
             }
             prefs.edit().putString("settings", o.toString()).apply()
         }
+    }
+
+    /**
+     * The photo-scan API key. It lives in its own preference, never inside [AppSettings], so a
+     * JSON backup cannot carry it off the device and a restore cannot bring one back.
+     */
+    fun loadPhotoScanKey(): String = prefs.getString(PHOTO_SCAN_KEY_PREF, "") ?: ""
+
+    fun savePhotoScanKey(key: String) {
+        prefs.edit().putString(PHOTO_SCAN_KEY_PREF, key).apply()
     }
 
     fun loadCustomFoods(): List<FoodItem> {

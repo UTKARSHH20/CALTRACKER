@@ -1,6 +1,11 @@
 package com.onlynaren.openmycaltracker.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -8,6 +13,9 @@ import com.onlynaren.openmycaltracker.data.AppSettings
 import com.onlynaren.openmycaltracker.data.DayMeta
 import com.onlynaren.openmycaltracker.data.FoodItem
 import com.onlynaren.openmycaltracker.data.LogEntry
+import com.onlynaren.openmycaltracker.data.PhotoMacros
+import com.onlynaren.openmycaltracker.data.ScanItem
+import com.onlynaren.openmycaltracker.data.ScanSource
 import com.onlynaren.openmycaltracker.data.PlanConfig
 import com.onlynaren.openmycaltracker.data.UserProfile
 import com.onlynaren.openmycaltracker.data.WeightEntry
@@ -209,4 +217,54 @@ class ScreenScreenshotTest {
             ProfileSetupScreen(plan = PlanConfig(), initialWeightKg = null, onSave = { _, _, _ -> })
         }
     }
+    @Test
+    fun photoScanSettings() {
+        render("photo-scan-settings") {
+            Column(Modifier.fillMaxSize().padding(16.dp)) {
+                PhotoScanSettingsCard(
+                    settings = AppSettings(
+                        photoScanEnabled = true,
+                        photoScanModel = "gemma-4-26b-a4b-it"
+                    ),
+                    apiKey = "AIzaExampleKeyForTheRender",
+                    onUpdateSettings = {},
+                    onSaveKey = {}
+                )
+            }
+        }
+    }
+
+    @Test
+    fun photoScanReview() {
+        val items = listOf(
+            ScanItem(
+                key = "scan_0", name = "2 idli", grams = 100.0, source = ScanSource.LIBRARY,
+                foodId = "si_idli", displayName = "Idli (Steamed)",
+                macros = PhotoMacros(156, 4.0, 24.0, 0.6, 0.0), confidence = 0.9
+            ),
+            ScanItem(
+                key = "scan_1", name = "sambar", grams = 150.0, source = ScanSource.LIBRARY,
+                foodId = "ss_tiffin_sambar", displayName = "Tiffin Sambar",
+                macros = PhotoMacros(96, 6.0, 14.0, 4.0, 2.0), confidence = 0.7
+            ),
+            ScanItem(
+                key = "scan_2", name = "mithai", grams = 60.0, source = ScanSource.ESTIMATE,
+                displayName = "mithai",
+                macros = PhotoMacros(250, 4.0, 30.0, 12.0, 0.0), confidence = 0.4, included = false
+            )
+        )
+        render("photo-scan-review") {
+            Column(Modifier.fillMaxSize().padding(16.dp)) {
+                ReviewStage(
+                    items = items,
+                    onToggle = {},
+                    onGrams = { _, _ -> },
+                    onMatch = {},
+                    onRescan = {},
+                    onConfirm = {}
+                )
+            }
+        }
+    }
+
 }

@@ -62,7 +62,11 @@ fun SettingsScreen(
     onEditProfile: () -> Unit,
     onExportJson: (String?) -> String,
     onExportCsv: () -> String,
-    onImportJson: (String, String?) -> String
+    onImportJson: (String, String?) -> String,
+    // Photo scanning: the on switch and the model live in AppSettings; the API key is kept on its
+    // own so it never travels inside a backup.
+    photoScanKey: String = "",
+    onSavePhotoScanKey: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -200,6 +204,15 @@ fun SettingsScreen(
     ) {
         item {
             CalScreenTitle(eyebrow = "App", title = "Settings")
+        }
+
+        item {
+            PhotoScanSettingsCard(
+                settings = settings,
+                apiKey = photoScanKey,
+                onUpdateSettings = onUpdateSettings,
+                onSaveKey = onSavePhotoScanKey
+            )
         }
 
         if (statusText != null) {

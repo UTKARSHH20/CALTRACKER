@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- A photo taken for the scan is written here first, then read once and sent. -->
+    <cache-path name="photo_scan" path="photo-scan/" />
+</paths>
