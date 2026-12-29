@@ -89,6 +89,14 @@ dependencies {
     testImplementation("org.json:json:20240303")
 }
 
+// Print each unit test in the CI log. A green run on its own does not say the suite ran, and the
+// backup round trip is the only guard on the file both apps share.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("passed", "failed", "skipped")
+    }
+}
+
 // Refuse to produce a debug-signed release APK: a different signer on each build
 // makes Android reject the update with "App not installed".
 gradle.taskGraph.whenReady {
