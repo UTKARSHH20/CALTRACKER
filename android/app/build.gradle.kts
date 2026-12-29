@@ -81,6 +81,12 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.4")
     implementation("androidx.health.connect:connect-client:1.1.0-alpha11")
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // The backup file is shared with the web app, so its round trip is tested on a plain JVM
+    // (src/test). Android ships org.json at runtime, but the unit tests only see the stubbed
+    // android.jar, so the real implementation has to be on the test classpath.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
 
 // Refuse to produce a debug-signed release APK: a different signer on each build

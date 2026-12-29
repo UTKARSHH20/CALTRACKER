@@ -1,8 +1,8 @@
 package com.onlynaren.openmycaltracker.data
 
-import android.util.Base64
 import org.json.JSONObject
 import java.security.SecureRandom
+import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
@@ -17,6 +17,11 @@ import javax.crypto.spec.SecretKeySpec
  * encrypted in the web app restores here and the other way round. Backups written before the web
  * app raised the iteration count to 600k carry no (or a lower) `iterations` value and are read at
  * the old 120k, exactly as the web app reads them.
+ *
+ * Base64 comes from `java.util` rather than `android.util` on purpose: this is shared file data, and
+ * keeping it off the Android framework is what lets a plain JVM unit test exercise the encrypted
+ * path without an emulator. `minSdk` is 26, where `java.util.Base64` exists, and the standard
+ * alphabet it writes is the one the web app's `btoa`/`atob` use.
  */
 object BackupCrypto {
     private const val ITERATIONS = 600_000
@@ -85,12 +90,13 @@ object BackupCrypto {
     }
 
     private fun toBase64(bytes: ByteArray): String =
-        Base64.encodeToString(bytes, Base64.NO_WRAP)
+        Base64.getEncoder().encodeToString(bytes)
 
     private fun fromBase64(value: String): ByteArray {
         if (value.isEmpty()) return ByteArray(0)
         return try {
-            Base64.decode(value, Base64.DEFAULT)
+            // The MIME decoder tolerates the line breaks some older writers left in.
+            Base64.getMimeDecoder().decode(value)
         } catch (e: Exception) {
             throw BackupImportException("That encrypted backup is damaged")
         }

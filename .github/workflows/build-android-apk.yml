@@ -59,6 +59,23 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The backup file is the only thing the two apps share, so its round trip is checked here on
+      # every push and pull request. A restore-and-re-export that drops the user's saved recipes
+      # fails this step, and the APK is never published from a commit where it fails.
+      - name: Run unit tests (backup round trip)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --no-daemon
+
+      - name: Upload unit test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-unit-test-report
+          path: android/app/build/reports/tests
+          retention-days: 14
+
       - name: Decode release keystore
         env:
           KEYSTORE_B64: ${{ secrets.CALTRACKER_KEYSTORE_BASE64 }}
