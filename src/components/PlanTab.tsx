@@ -9,6 +9,8 @@ import {
 } from '../engine/analytics';
 import { toDateKey } from '../engine/date';
 import { Switch } from './Switch';
+import { Card, Meter, Segmented, fmt } from './ui';
+import { IconChevronDown } from './Icons';
 
 interface Props {
   plan: PlanConfig;
@@ -27,10 +29,10 @@ export function PlanTab({ plan, weights, onUpdatePlan, onSaveWeight, onRunCheckI
       ? trendPoints[trendPoints.length - 1].trendKg
       : (latestScale ?? plan.goalWeightKg + 2);
 
-  const [weightInput, setWeightInput] = useState<string>(
-    (latestScale ?? currentTrend).toFixed(1)
-  );
+  const [weightInput, setWeightInput] = useState<string>((latestScale ?? currentTrend).toFixed(1));
   const [savedWeightToast, setSavedWeightToast] = useState<string | null>(null);
+  const [programOpen, setProgramOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   useEffect(() => {
     if (latestScale !== null) {
@@ -123,31 +125,28 @@ export function PlanTab({ plan, weights, onUpdatePlan, onSaveWeight, onRunCheckI
       rateKgPerWeek: recommendedRate,
       diet: profile.workoutType === 'cardio' ? 'balanced' : plan.diet
     });
-    setSavedWeightToast('Applied Personal coach preset to your diet');
+    setSavedWeightToast('Applied the personal coach preset');
     setTimeout(() => setSavedWeightToast(null), 2500);
   };
 
-  return (
-    <div class="space-y-5">
-      <h1 class="text-2xl font-semibold tracking-tight">Plan</h1>
+  const delta = Math.abs(plan.goalWeightKg - currentTrend);
+  const progressPct =
+    plan.goalType === 'maintain' || delta < 0.1 ? 100 : Math.min(100, Math.max(4, 100 - (delta / 10) * 100));
 
-      {/* Weekly Check-in Card */}
-      <div class="card-surface rounded-2xl p-4 flex items-center justify-between gap-4">
+  return (
+    <div class="space-y-4 md:space-y-5">
+      <div class="flex items-end justify-between gap-3">
         <div>
-          <div class="text-sm font-medium">Weekly check-in</div>
-          <div class="text-xs text-[var(--text-secondary)] mt-0.5">
-            {plan.lastCheckInDate
-              ? `Last updated ${plan.lastCheckInDate}`
-              : 'Review your week and update targets'}
-          </div>
+          <p class="eyebrow">Your program</p>
+          <h1 class="t-title mt-1">Plan</h1>
         </div>
         <button
           onClick={() => {
             onRunCheckIn();
-            setSavedWeightToast('Weekly check-in complete — targets updated');
+            setSavedWeightToast('Weekly check-in complete, targets updated');
             setTimeout(() => setSavedWeightToast(null), 2500);
           }}
-          class="min-h-[44px] md:min-h-[36px] px-4 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium shrink-0 transition-opacity duration-150 hover:opacity-90"
+          class="btn btn-primary btn-sm shrink-0"
         >
           Check in
         </button>
@@ -156,54 +155,98 @@ export function PlanTab({ plan, weights, onUpdatePlan, onSaveWeight, onRunCheckI
       {savedWeightToast && (
         <div
           role="status"
-          class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] text-center px-4 py-2 rounded-full bg-[var(--surface-raised)] border border-[var(--border-strong)] text-[var(--accent)] text-xs font-medium shadow-lg animate-[toastIn_180ms_var(--ease-out)]"
+          class="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] text-center px-4 py-2.5 rounded-full bg-[var(--surface-raised)] border border-[var(--border-strong)] text-[var(--accent)] t-caption font-medium shadow-[var(--shadow-2)] animate-[toastIn_var(--dur-2)_var(--ease-out)]"
         >
           {savedWeightToast}
         </div>
       )}
 
-      {/* Goal Section */}
-      <div class="bg-[var(--surface)] rounded-2xl p-4 border border-[var(--border)] space-y-4">
-        <div class="text-sm font-medium">Goal</div>
-        <div class="grid grid-cols-3 gap-2 tabular-nums">
+      {/* Targets: the answer the whole screen exists to give */}
+      <Card hero class="p-5 md:p-6">
+        <div class="flex items-center justify-between gap-2">
+          <p class="eyebrow">Daily targets</p>
+          <span class="t-caption tabular-nums">
+            {plan.lastCheckInDate ? `Checked in ${plan.lastCheckInDate}` : 'Not checked in yet'}
+          </span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-3">
+          {[
+            { label: 'Calories', value: `${fmt(plan.targetCalories)}`, unit: 'kcal', color: 'var(--text-primary)' },
+            { label: 'Protein', value: `${plan.targetProtein}`, unit: 'g', color: 'var(--macro-protein)' },
+            { label: 'Fat', value: `${plan.targetFat}`, unit: 'g', color: 'var(--macro-fat)' },
+            { label: 'Carbs', value: `${plan.targetCarbs}`, unit: 'g', color: 'var(--macro-carbs)' }
+          ].map((t) => (
+            <div key={t.label}>
+              <p class="t-display" style={{ color: t.color }}>
+                {t.value}
+                <span class="t-sub font-normal ml-1">{t.unit}</span>
+              </p>
+              <p class="eyebrow-sm mt-1">{t.label}</p>
+            </div>
+          ))}
+        </div>
+        <p class="t-caption mt-4 pt-3 border-t border-[var(--border)]">
+          {plan.style === 'coached'
+            ? `Coached: ${plan.estimatedExpenditure} kcal burn estimate, ${plan.goalType === 'lose' ? 'deficit' : plan.goalType === 'gain' ? 'surplus' : 'maintenance'} at ${Math.abs(plan.rateKgPerWeek).toFixed(2)} kg/week.`
+            : `Manual: you set ${plan.manualCalories ?? plan.targetCalories} kcal directly.`}
+        </p>
+      </Card>
+
+      {/* Goal */}
+      <Card class="p-5 space-y-4">
+        <div class="flex items-baseline justify-between gap-2">
+          <h2 class="t-headline">Goal</h2>
+          <span class="t-caption tabular-nums">
+            {estWeeks > 0 ? `~${estWeeks} weeks to go` : 'maintenance'}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
           <div>
-            <div class="text-xl font-medium">{currentTrend.toFixed(1)}</div>
-            <div class="text-[11px] text-[var(--text-secondary)]">Current / trend kg</div>
+            <p class="eyebrow-sm">Now</p>
+            <p class="t-headline mt-1 tabular-nums">{currentTrend.toFixed(1)} kg</p>
           </div>
           <div>
-            <div class="text-xl font-medium">{plan.goalWeightKg.toFixed(1)}</div>
-            <div class="text-[11px] text-[var(--text-secondary)]">Goal kg</div>
+            <p class="eyebrow-sm">Goal</p>
+            <p class="t-headline mt-1 tabular-nums">{plan.goalWeightKg.toFixed(1)} kg</p>
           </div>
           <div>
-            <div class="text-xl font-medium">{estWeeks > 0 ? `${estWeeks} wk` : '—'}</div>
-            <div class="text-[11px] text-[var(--text-secondary)]">Estimated</div>
+            <p class="eyebrow-sm">Difference</p>
+            <p class="t-headline mt-1 tabular-nums">
+              {plan.goalType === 'maintain' ? '—' : `${delta.toFixed(1)} kg`}
+            </p>
           </div>
         </div>
+        <Meter value={progressPct} max={100} color="var(--accent)" height={6} label="Progress toward goal weight" />
 
         <form onSubmit={handleSaveCurrentWeight} class="flex items-end gap-2">
           <div class="flex-1">
-            <label class="text-xs text-[var(--text-secondary)] block mb-1">Current weight (kg)</label>
+            <label class="label" for="plan-weight">
+              Today&apos;s weight (kg)
+            </label>
             <input
+              id="plan-weight"
               type="number"
               step="0.1"
               min="25"
               max="300"
+              inputMode="decimal"
               value={weightInput}
               onInput={(e) => setWeightInput((e.target as HTMLInputElement).value)}
-              class="w-full h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-sm tabular-nums"
+              class="field"
             />
           </div>
-          <button
-            type="submit"
-            class="px-4 h-10 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium"
-          >
+          <button type="submit" class="btn btn-primary shrink-0">
             Save
           </button>
         </form>
 
         <div>
-          <label class="text-xs text-[var(--text-secondary)] block mb-1">Goal weight (kg)</label>
+          <label class="label" for="plan-goal-weight">
+            Goal weight (kg)
+          </label>
           <input
+            id="plan-goal-weight"
             type="number"
             inputMode="decimal"
             step="0.5"
@@ -225,44 +268,42 @@ export function PlanTab({ plan, weights, onUpdatePlan, onSaveWeight, onRunCheckI
               setGoalWeightInput(String(clamped));
               if (clamped !== plan.goalWeightKg) updateWithRecalc({ goalWeightKg: clamped });
             }}
-            class="w-full h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-sm tabular-nums"
+            class="field"
           />
         </div>
 
         <div>
-          <div class="text-xs text-[var(--text-secondary)] mb-1.5">Goal direction</div>
-          <div class="grid grid-cols-3 gap-1 bg-[var(--bg)] p-1 rounded-xl border border-[var(--border)]">
-            {(['lose', 'maintain', 'gain'] as const).map((g) => (
-              <button
-                key={g}
-                onClick={() =>
-                  updateWithRecalc({
-                    goalType: g,
-                    rateKgPerWeek: g === 'lose' ? -0.35 : g === 'gain' ? 0.25 : 0
-                  })
-                }
-                class={`min-h-[38px] rounded-lg text-xs font-medium capitalize transition-colors duration-150 ${
-                  plan.goalType === g
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {g}
-              </button>
-            ))}
-          </div>
+          <p class="label">Direction</p>
+          <Segmented
+            ariaLabel="Goal direction"
+            value={plan.goalType}
+            onChange={(g) =>
+              updateWithRecalc({
+                goalType: g,
+                rateKgPerWeek: g === 'lose' ? -0.35 : g === 'gain' ? 0.25 : 0
+              })
+            }
+            options={[
+              { value: 'lose', label: 'Lose' },
+              { value: 'maintain', label: 'Maintain' },
+              { value: 'gain', label: 'Gain' }
+            ]}
+          />
         </div>
 
         {plan.goalType !== 'maintain' && (
           <div>
-            <div class="flex justify-between text-xs text-[var(--text-secondary)] mb-1 tabular-nums">
-              <span>Rate</span>
-              <span>
+            <div class="flex justify-between items-baseline mb-1">
+              <label class="label mb-0" for="plan-rate">
+                Rate
+              </label>
+              <span class="t-caption tabular-nums">
                 {plan.rateKgPerWeek > 0 ? '+' : ''}
                 {plan.rateKgPerWeek.toFixed(2)} kg / week
               </span>
             </div>
             <input
+              id="plan-rate"
               type="range"
               min={plan.goalType === 'lose' ? -0.8 : 0.1}
               max={plan.goalType === 'lose' ? -0.1 : 0.6}
@@ -271,389 +312,322 @@ export function PlanTab({ plan, weights, onUpdatePlan, onSaveWeight, onRunCheckI
               onInput={(e) =>
                 updateWithRecalc({ rateKgPerWeek: Number((e.target as HTMLInputElement).value) })
               }
-              class="w-full accent-[var(--accent)]"
+              class="w-full accent-[var(--accent)] h-8"
             />
           </div>
         )}
-      </div>
+      </Card>
 
-      {/* Profile & Training History */}
-      <div class="bg-[var(--surface)] rounded-2xl p-4 border border-[var(--border)] space-y-4">
+      {/* Coach note */}
+      <Card class="p-5 space-y-3">
         <div class="flex items-center justify-between gap-2">
-          <div class="text-sm font-medium">Profile & training</div>
-          <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
-            Resting {bmr} · Daily burn <span class="text-[var(--accent)] font-medium">{baselineTdee}</span> kcal
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2">
-          <div>
-            <div class="text-xs text-[var(--text-secondary)] mb-1">Sex</div>
-            <div class="grid grid-cols-2 gap-1 bg-[var(--bg)] p-1 rounded-xl border border-[var(--border)] h-10">
-              {(['male', 'female'] as const).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => updateProfile({ sex: s })}
-                  class={`rounded-lg text-xs font-medium transition-colors duration-150 ${
-                    profile.sex === s
-                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                      : 'text-[var(--text-secondary)]'
-                  }`}
-                >
-                  {s === 'male' ? 'M' : 'F'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label class="text-xs text-[var(--text-secondary)] block mb-1">Age (yrs)</label>
-            <input
-              type="number"
-              inputMode="numeric"
-              min="13"
-              max="95"
-              value={ageInput}
-              onInput={(e) => {
-                const raw = (e.target as HTMLInputElement).value;
-                setAgeInput(raw);
-                const n = Number(raw);
-                if (raw !== '' && !Number.isNaN(n) && n >= 13 && n <= 95) {
-                  updateProfile({ age: Math.round(n) });
-                }
-              }}
-              onBlur={() => {
-                const n = Number(ageInput);
-                const clamped =
-                  ageInput === '' || Number.isNaN(n)
-                    ? profile.age
-                    : Math.max(13, Math.min(95, Math.round(n)));
-                setAgeInput(String(clamped));
-                if (clamped !== profile.age) updateProfile({ age: clamped });
-              }}
-              class="w-full h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-sm tabular-nums"
-            />
-          </div>
-
-          <div>
-            <label class="text-xs text-[var(--text-secondary)] block mb-1">Height (cm)</label>
-            <input
-              type="number"
-              inputMode="numeric"
-              min="110"
-              max="230"
-              value={heightInput}
-              onInput={(e) => {
-                const raw = (e.target as HTMLInputElement).value;
-                setHeightInput(raw);
-                const n = Number(raw);
-                if (raw !== '' && !Number.isNaN(n) && n >= 110 && n <= 230) {
-                  updateProfile({ heightCm: Math.round(n) });
-                }
-              }}
-              onBlur={() => {
-                const n = Number(heightInput);
-                const clamped =
-                  heightInput === '' || Number.isNaN(n)
-                    ? profile.heightCm
-                    : Math.max(110, Math.min(230, Math.round(n)));
-                setHeightInput(String(clamped));
-                if (clamped !== profile.heightCm) updateProfile({ heightCm: clamped });
-              }}
-              class="w-full h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-sm tabular-nums"
-            />
-          </div>
-        </div>
-
-        <div>
-          <div class="text-xs text-[var(--text-secondary)] mb-1.5">Activity & workouts / week</div>
-          <div class="grid grid-cols-5 gap-1 bg-[var(--bg)] p-1 rounded-xl border border-[var(--border)]">
-            {(
-              [
-                ['sedentary', '0×'],
-                ['light', '1–2×'],
-                ['moderate', '3–4×'],
-                ['active', '5–6×'],
-                ['athlete', 'Daily']
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                onClick={() => updateProfile({ activityLevel: val })}
-                class={`min-h-[38px] rounded-lg text-[11px] font-medium transition-colors duration-150 ${
-                  profile.activityLevel === val
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <div class="text-xs text-[var(--text-secondary)] mb-1.5">Workout type</div>
-          <div class="grid grid-cols-4 gap-1 bg-[var(--bg)] p-1 rounded-xl border border-[var(--border)]">
-            {(
-              [
-                ['strength', 'Strength'],
-                ['cardio', 'Cardio'],
-                ['mixed', 'Mixed'],
-                ['none', 'None']
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                onClick={() => updateProfile({ workoutType: val })}
-                class={`min-h-[38px] rounded-lg text-[11px] font-medium transition-colors duration-150 ${
-                  profile.workoutType === val
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <div class="text-xs text-[var(--text-secondary)] mb-1.5">Training experience</div>
-          <div class="grid grid-cols-3 gap-1 bg-[var(--bg)] p-1 rounded-xl border border-[var(--border)]">
-            {(
-              [
-                ['beginner', 'Beginner'],
-                ['intermediate', 'Intermediate'],
-                ['advanced', 'Advanced']
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                onClick={() => updateProfile({ trainingExperience: val })}
-                class={`min-h-[38px] rounded-lg text-[11px] font-medium transition-colors duration-150 ${
-                  profile.trainingExperience === val
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <div class="text-xs text-[var(--text-secondary)] mb-1.5">Dietary preference</div>
-          <div class="grid grid-cols-4 gap-1 bg-[var(--bg)] p-1 rounded-xl border border-[var(--border)]">
-            {(
-              [
-                ['non_veg', 'Non-Veg'],
-                ['eggetarian', 'Egg'],
-                ['veg', 'Veg'],
-                ['vegan', 'Vegan']
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                onClick={() => updateProfile({ dietaryPreference: val })}
-                class={`min-h-[38px] rounded-lg text-[11px] font-medium transition-colors duration-150 ${
-                  (profile.dietaryPreference ?? 'non_veg') === val
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <Switch
-          checked={plan.carbCycling ?? true}
-          onChange={(checked) => updateWithRecalc({ carbCycling: checked })}
-          label="Workout vs. rest day carb cycling (±12%)"
-        />
-      </div>
-
-      {/* Personal Coach Tailoring Card */}
-      <div class="card-surface rounded-2xl p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="text-sm font-medium text-[var(--text-primary)]">Personal coach</div>
-          <button
-            onClick={applyCoachPreset}
-            class="px-3.5 min-h-[36px] rounded-[10px] bg-[var(--accent)]/15 border border-[var(--accent)]/40 text-[var(--accent)] text-[11px] font-medium transition-colors duration-150 hover:bg-[var(--accent)]/25"
-          >
-            Apply coach preset
+          <h2 class="t-headline">Personal coach</h2>
+          <button onClick={applyCoachPreset} class="btn btn-soft btn-sm">
+            Apply preset
           </button>
         </div>
-        <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-          At <strong class="font-medium text-[var(--text-primary)]">{currentTrend.toFixed(1)} kg</strong> ({profile.trainingExperience}{' '}
-          {profile.workoutType === 'none' ? 'lifestyle' : `${profile.workoutType} training`}), your
-          estimated burn is <strong class="font-medium text-[var(--text-primary)]">{baselineTdee} kcal/day</strong>.{' '}
+        <p class="t-sub">
+          At <strong class="font-semibold text-[var(--text-primary)]">{currentTrend.toFixed(1)} kg</strong>{' '}
+          ({profile.trainingExperience} {profile.workoutType === 'none' ? 'lifestyle' : `${profile.workoutType} training`}),
+          your estimated burn is{' '}
+          <strong class="font-semibold text-[var(--text-primary)]">{baselineTdee} kcal/day</strong>.{' '}
           {plan.goalType === 'lose'
-            ? `Aim for ${recommendedRate.toFixed(2)} kg/wk with ${recommendedProtein} protein to retain lean mass.`
+            ? `Aim for ${recommendedRate.toFixed(2)} kg/week with ${recommendedProtein} protein to keep lean mass.`
             : plan.goalType === 'gain'
-              ? `Aim for +${recommendedRate.toFixed(2)} kg/wk to build muscle with minimal fat gain.`
+              ? `Aim for +${recommendedRate.toFixed(2)} kg/week to build muscle with minimal fat gain.`
               : `Maintain near ${baselineTdee} kcal/day with steady protein.`}
         </p>
-        <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-          South Indian tip: Hit your <strong class="font-medium text-[var(--text-primary)]">{plan.targetProtein}g</strong> protein target with
-          Pesarattu, Egg Bhurji, Chicken Curry, Paneer, or Soya Chunks; keep rice to 1–2 katoris
-          and use Home / Light oil on dosas.
+        <p class="t-caption">
+          South Indian tip: hit {plan.targetProtein} g protein with pesarattu, egg bhurji, chicken
+          curry, paneer or soya chunks. Keep rice to one or two katoris and choose Home oil on dosas.
         </p>
-      </div>
+      </Card>
 
-      {/* Program Section */}
-      <div class="bg-[var(--surface)] rounded-2xl p-4 border border-[var(--border)] space-y-4">
-        <div class="text-sm font-medium">Program</div>
+      {/* Profile */}
+      <Card class="overflow-hidden">
+        <button
+          onClick={() => setProfileOpen((v) => !v)}
+          aria-expanded={profileOpen}
+          class="w-full flex items-center justify-between gap-3 px-5 py-4 text-left"
+        >
+          <span class="min-w-0">
+            <span class="t-headline block">Profile and training</span>
+            <span class="t-caption block mt-0.5 tabular-nums">
+              {profile.sex === 'male' ? 'Male' : 'Female'} · {profile.age} yrs · {profile.heightCm} cm ·{' '}
+              {profile.activityLevel} · {bmr} kcal resting
+            </span>
+          </span>
+          <IconChevronDown
+            size={16}
+            class={`shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${profileOpen ? 'rotate-180' : ''}`}
+          />
+        </button>
 
-        <div>
-          <div class="text-xs text-[var(--text-secondary)] mb-1.5">Style</div>
-          <div class="grid grid-cols-2 gap-1 bg-[var(--bg)] p-1 rounded-xl border border-[var(--border)]">
-            {(['coached', 'manual'] as const).map((s) => (
-              <button
-                key={s}
-                onClick={() => updateWithRecalc({ style: s })}
-                class={`min-h-[38px] rounded-lg text-xs font-medium capitalize transition-colors duration-150 ${
-                  plan.style === s
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
+        {profileOpen && (
+          <div class="px-5 pb-5 pt-1 space-y-4 border-t border-[var(--border)]">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <p class="label">Sex</p>
+                <Segmented
+                  ariaLabel="Sex"
+                  value={profile.sex}
+                  onChange={(s) => updateProfile({ sex: s })}
+                  options={[
+                    { value: 'male', label: 'Male' },
+                    { value: 'female', label: 'Female' }
+                  ]}
+                />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="label" for="plan-age">
+                    Age
+                  </label>
+                  <input
+                    id="plan-age"
+                    type="number"
+                    inputMode="numeric"
+                    min="13"
+                    max="95"
+                    value={ageInput}
+                    onInput={(e) => {
+                      const raw = (e.target as HTMLInputElement).value;
+                      setAgeInput(raw);
+                      const n = Number(raw);
+                      if (raw !== '' && !Number.isNaN(n) && n >= 13 && n <= 95) {
+                        updateProfile({ age: Math.round(n) });
+                      }
+                    }}
+                    onBlur={() => {
+                      const n = Number(ageInput);
+                      const clamped =
+                        ageInput === '' || Number.isNaN(n)
+                          ? profile.age
+                          : Math.max(13, Math.min(95, Math.round(n)));
+                      setAgeInput(String(clamped));
+                      if (clamped !== profile.age) updateProfile({ age: clamped });
+                    }}
+                    class="field field-sm"
+                  />
+                </div>
+                <div>
+                  <label class="label" for="plan-height">
+                    Height
+                  </label>
+                  <input
+                    id="plan-height"
+                    type="number"
+                    inputMode="numeric"
+                    min="110"
+                    max="230"
+                    value={heightInput}
+                    onInput={(e) => {
+                      const raw = (e.target as HTMLInputElement).value;
+                      setHeightInput(raw);
+                      const n = Number(raw);
+                      if (raw !== '' && !Number.isNaN(n) && n >= 110 && n <= 230) {
+                        updateProfile({ heightCm: Math.round(n) });
+                      }
+                    }}
+                    onBlur={() => {
+                      const n = Number(heightInput);
+                      const clamped =
+                        heightInput === '' || Number.isNaN(n)
+                          ? profile.heightCm
+                          : Math.max(110, Math.min(230, Math.round(n)));
+                      setHeightInput(String(clamped));
+                      if (clamped !== profile.heightCm) updateProfile({ heightCm: clamped });
+                    }}
+                    class="field field-sm"
+                  />
+                </div>
+              </div>
+            </div>
 
-        {plan.style === 'manual' && (
-          <div>
-            <label class="text-xs text-[var(--text-secondary)] block mb-1">Manual daily calories</label>
-            <input
-              type="number"
-              inputMode="numeric"
-              value={manualCalInput}
-              onInput={(e) => {
-                const raw = (e.target as HTMLInputElement).value;
-                setManualCalInput(raw);
-                const n = Number(raw);
-                if (raw !== '' && !Number.isNaN(n) && n >= 800 && n <= 8000) {
-                  updateWithRecalc({ manualCalories: Math.round(n) });
-                }
-              }}
-              onBlur={() => {
-                const n = Number(manualCalInput);
-                const fallback = plan.manualCalories ?? plan.targetCalories;
-                const clamped =
-                  manualCalInput === '' || Number.isNaN(n)
-                    ? fallback
-                    : Math.max(800, Math.min(8000, Math.round(n)));
-                setManualCalInput(String(clamped));
-                if (clamped !== fallback) updateWithRecalc({ manualCalories: clamped });
-              }}
-              class="w-full h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-sm tabular-nums"
-            />
+            <div>
+              <p class="label">Workouts per week</p>
+              <Segmented
+                ariaLabel="Activity level"
+                value={profile.activityLevel}
+                onChange={(v) => updateProfile({ activityLevel: v })}
+                options={[
+                  { value: 'sedentary', label: '0' },
+                  { value: 'light', label: '1–2' },
+                  { value: 'moderate', label: '3–4' },
+                  { value: 'active', label: '5–6' },
+                  { value: 'athlete', label: 'Daily' }
+                ]}
+              />
+            </div>
+
+            <div>
+              <p class="label">Workout type</p>
+              <Segmented
+                ariaLabel="Workout type"
+                value={profile.workoutType}
+                onChange={(v) => updateProfile({ workoutType: v })}
+                options={[
+                  { value: 'strength', label: 'Strength' },
+                  { value: 'cardio', label: 'Cardio' },
+                  { value: 'mixed', label: 'Mixed' },
+                  { value: 'none', label: 'None' }
+                ]}
+              />
+            </div>
+
+            <div>
+              <p class="label">Experience</p>
+              <Segmented
+                ariaLabel="Training experience"
+                value={profile.trainingExperience}
+                onChange={(v) => updateProfile({ trainingExperience: v })}
+                options={[
+                  { value: 'beginner', label: 'Beginner' },
+                  { value: 'intermediate', label: 'Intermediate' },
+                  { value: 'advanced', label: 'Advanced' }
+                ]}
+              />
+            </div>
+
+            <div>
+              <p class="label">Dietary preference</p>
+              <Segmented
+                ariaLabel="Dietary preference"
+                value={profile.dietaryPreference ?? 'non_veg'}
+                onChange={(v) => updateProfile({ dietaryPreference: v })}
+                options={[
+                  { value: 'non_veg', label: 'Non-veg' },
+                  { value: 'eggetarian', label: 'Egg' },
+                  { value: 'veg', label: 'Veg' },
+                  { value: 'vegan', label: 'Vegan' }
+                ]}
+              />
+            </div>
+
+            <div class="pt-1 border-t border-[var(--border)]">
+              <Switch
+                checked={plan.carbCycling ?? true}
+                onChange={(checked) => updateWithRecalc({ carbCycling: checked })}
+                label="Workout vs rest day carb cycling (±12%)"
+              />
+            </div>
           </div>
         )}
+      </Card>
 
-        <div>
-          <div class="text-xs text-[var(--text-secondary)] mb-1.5">Diet</div>
-          <div class="grid grid-cols-4 gap-1 bg-[var(--bg)] p-1 rounded-xl border border-[var(--border)]">
-            {(
-              [
-                ['balanced', 'Balanced'],
-                ['low-fat', 'Low-fat'],
-                ['low-carb', 'Low-carb'],
-                ['keto', 'Keto']
-              ] as const
-            ).map(([d, label]) => (
-              <button
-                key={d}
-                onClick={() => updateWithRecalc({ diet: d })}
-                class={`min-h-[38px] rounded-lg text-[11px] font-medium transition-colors duration-150 ${
-                  plan.diet === d
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+      {/* Program */}
+      <Card class="overflow-hidden">
+        <button
+          onClick={() => setProgramOpen((v) => !v)}
+          aria-expanded={programOpen}
+          class="w-full flex items-center justify-between gap-3 px-5 py-4 text-left"
+        >
+          <span class="min-w-0">
+            <span class="t-headline block">Program</span>
+            <span class="t-caption block mt-0.5">
+              {plan.style === 'coached' ? 'Coached' : 'Manual'} · {plan.diet} · {plan.proteinLevel} protein
+            </span>
+          </span>
+          <IconChevronDown
+            size={16}
+            class={`shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${programOpen ? 'rotate-180' : ''}`}
+          />
+        </button>
 
-        <div>
-          <div class="text-xs text-[var(--text-secondary)] mb-1.5">Protein</div>
-          <div class="grid grid-cols-4 gap-1 bg-[var(--bg)] p-1 rounded-xl border border-[var(--border)]">
-            {(
-              [
-                ['low', 'Low'],
-                ['moderate', 'Moderate'],
-                ['high', 'High'],
-                ['extra-high', 'Extra']
-              ] as const
-            ).map(([p, label]) => (
-              <button
-                key={p}
-                onClick={() => updateWithRecalc({ proteinLevel: p })}
-                class={`min-h-[38px] rounded-lg text-[11px] font-medium transition-colors duration-150 ${
-                  plan.proteinLevel === p
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+        {programOpen && (
+          <div class="px-5 pb-5 pt-1 space-y-4 border-t border-[var(--border)]">
+            <div>
+              <p class="label">Style</p>
+              <Segmented
+                ariaLabel="Program style"
+                value={plan.style}
+                onChange={(s) => updateWithRecalc({ style: s })}
+                options={[
+                  { value: 'coached', label: 'Coached' },
+                  { value: 'manual', label: 'Manual' }
+                ]}
+              />
+            </div>
 
-        <div>
-          <div class="text-xs text-[var(--text-secondary)] mb-1.5">Calorie floor</div>
-          <div class="grid grid-cols-3 gap-1 bg-[var(--bg)] p-1 rounded-xl border border-[var(--border)]">
-            {(
-              [
-                [1200, '1200 kcal'],
-                [800, '800 kcal'],
-                [0, 'None']
-              ] as const
-            ).map(([f, label]) => (
-              <button
-                key={f}
-                onClick={() => updateWithRecalc({ calorieFloor: f })}
-                class={`min-h-[38px] rounded-lg text-[11px] font-medium transition-colors duration-150 ${
-                  plan.calorieFloor === f
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+            {plan.style === 'manual' && (
+              <div>
+                <label class="label" for="plan-manual-cal">
+                  Manual daily calories
+                </label>
+                <input
+                  id="plan-manual-cal"
+                  type="number"
+                  inputMode="numeric"
+                  value={manualCalInput}
+                  onInput={(e) => {
+                    const raw = (e.target as HTMLInputElement).value;
+                    setManualCalInput(raw);
+                    const n = Number(raw);
+                    if (raw !== '' && !Number.isNaN(n) && n >= 800 && n <= 8000) {
+                      updateWithRecalc({ manualCalories: Math.round(n) });
+                    }
+                  }}
+                  onBlur={() => {
+                    const n = Number(manualCalInput);
+                    const fallback = plan.manualCalories ?? plan.targetCalories;
+                    const clamped =
+                      manualCalInput === '' || Number.isNaN(n)
+                        ? fallback
+                        : Math.max(800, Math.min(8000, Math.round(n)));
+                    setManualCalInput(String(clamped));
+                    if (clamped !== fallback) updateWithRecalc({ manualCalories: clamped });
+                  }}
+                  class="field"
+                />
+              </div>
+            )}
 
-        {/* Computed Targets Summary */}
-        <div class="grid grid-cols-4 gap-2 pt-3 border-t border-[var(--border)] text-center tabular-nums">
-          <div>
-            <div class="text-base font-medium">{plan.targetCalories}</div>
-            <div class="text-[11px] text-[var(--text-secondary)]">kcal/day</div>
+            <div>
+              <p class="label">Diet</p>
+              <Segmented
+                ariaLabel="Diet"
+                value={plan.diet}
+                onChange={(d) => updateWithRecalc({ diet: d })}
+                options={[
+                  { value: 'balanced', label: 'Balanced' },
+                  { value: 'low-fat', label: 'Low-fat' },
+                  { value: 'low-carb', label: 'Low-carb' },
+                  { value: 'keto', label: 'Keto' }
+                ]}
+              />
+            </div>
+
+            <div>
+              <p class="label">Protein level</p>
+              <Segmented
+                ariaLabel="Protein level"
+                value={plan.proteinLevel}
+                onChange={(p) => updateWithRecalc({ proteinLevel: p })}
+                options={[
+                  { value: 'low', label: 'Low' },
+                  { value: 'moderate', label: 'Moderate' },
+                  { value: 'high', label: 'High' },
+                  { value: 'extra-high', label: 'Extra' }
+                ]}
+              />
+            </div>
+
+            <div>
+              <p class="label">Calorie floor</p>
+              <Segmented
+                ariaLabel="Calorie floor"
+                value={plan.calorieFloor}
+                onChange={(f) => updateWithRecalc({ calorieFloor: f })}
+                options={[
+                  { value: 1200, label: '1200 kcal' },
+                  { value: 800, label: '800 kcal' },
+                  { value: 0, label: 'None' }
+                ]}
+              />
+            </div>
           </div>
-          <div>
-            <div class="text-base font-medium text-[#C86D6D]">{plan.targetProtein}g</div>
-            <div class="text-[11px] text-[var(--text-secondary)]">Protein</div>
-          </div>
-          <div>
-            <div class="text-base font-medium text-[#D49B4B]">{plan.targetFat}g</div>
-            <div class="text-[11px] text-[var(--text-secondary)]">Fat</div>
-          </div>
-          <div>
-            <div class="text-base font-medium text-[#5B9A6F]">{plan.targetCarbs}g</div>
-            <div class="text-[11px] text-[var(--text-secondary)]">Carbs</div>
-          </div>
-        </div>
-      </div>
+        )}
+      </Card>
     </div>
   );
 }

@@ -25,6 +25,7 @@ import { PlanTab } from './components/PlanTab';
 import { MoreTab } from './components/MoreTab';
 import { ProfileSetup } from './components/ProfileSetup';
 import { IconDashboard, IconDownload, IconLog, IconMore, IconPlan, IconPlus } from './components/Icons';
+import { LoadingScreen } from './components/ui';
 
 type Tab = 'dashboard' | 'log' | 'plan' | 'more';
 
@@ -306,11 +307,7 @@ export function App() {
   };
 
   if (!loaded) {
-    return (
-      <div class="min-h-screen flex items-center justify-center text-sm text-[var(--text-secondary)]">
-        Loading local database
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   if (!settings.profileCompletedAt) {
@@ -342,7 +339,7 @@ export function App() {
   ] as const;
 
   const widthClass =
-    (settings.desktopWidth ?? 'wide') === 'focused' ? 'max-w-md' : 'max-w-md md:max-w-4xl';
+    (settings.desktopWidth ?? 'wide') === 'focused' ? 'max-w-md' : 'max-w-md md:max-w-5xl';
   const densityClass =
     (settings.layoutDensity ?? 'comfortable') === 'compact' ? 'text-[13px]' : '';
 
@@ -350,14 +347,14 @@ export function App() {
     <div class={`min-h-screen bg-[var(--bg)] text-[var(--text-primary)] ${densityClass}`}>
       {/* Desktop Top Navigation */}
       <header class="hidden md:block sticky top-0 z-30 bg-[var(--bg)]/95 backdrop-blur border-b border-[var(--border)]">
-        <div class={`${widthClass} mx-auto px-6 h-14 flex items-center justify-between gap-4`}>
+        <div class={`${widthClass} mx-auto px-6 h-16 flex items-center justify-between gap-4`}>
           <div class="flex items-center gap-2.5">
             <img src="/icon.svg" alt="" class="w-6 h-6 rounded-md" />
-            <span class="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
+            <span class="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
               CALTRACKER
             </span>
           </div>
-          <nav class="flex items-center gap-1">
+          <nav class="flex items-center gap-0.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface)]/70 p-1">
             {navItems.map(([id, label, Icon]) => (
               <button
                 key={id}
@@ -366,9 +363,9 @@ export function App() {
                   if (id === 'dashboard') setDashboardResetKey((k) => k + 1);
                   setTab(id);
                 }}
-                class={`h-10 px-3.5 rounded-[10px] text-xs font-medium flex items-center gap-2 transition-colors duration-150 ${
+                class={`h-9 px-3 rounded-[10px] text-[13px] font-medium flex items-center gap-2 transition-colors duration-150 ${
                   tab === id
-                    ? 'bg-[var(--surface-raised)] text-[var(--text-primary)]'
+                    ? 'bg-[var(--surface-raised)] text-[var(--text-primary)] shadow-[inset_0_0_0_1px_var(--border)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -382,7 +379,7 @@ export function App() {
               href="https://github.com/UTKARSHH20/CALTRACKER/releases/latest/download/CALTRACKER-release.apk"
               target="_blank"
               rel="noopener noreferrer"
-              class="h-10 px-3 rounded-[10px] border border-[var(--border)] text-[var(--text-primary)] text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]"
+              class="h-9 px-3 rounded-[10px] border border-[var(--border)] text-[var(--text-primary)] text-[13px] font-medium flex items-center gap-1.5 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]"
               title="Download Android APK"
             >
               <IconDownload size={14} />
@@ -390,7 +387,7 @@ export function App() {
             </a>
             <button
               onClick={() => setQuickLogHour(new Date().getHours())}
-              class="h-10 px-3.5 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium flex items-center gap-1.5 transition-opacity duration-150 hover:opacity-90 active:scale-[0.98]"
+              class="btn btn-primary btn-sm h-9 px-3.5"
             >
               <IconPlus size={15} />
               <span>Log food</span>
@@ -399,7 +396,7 @@ export function App() {
         </div>
       </header>
 
-      <main class={`${widthClass} mx-auto px-4 md:px-6 pt-[calc(1rem+env(safe-area-inset-top))] md:pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-12`}>
+      <main class={`${widthClass} mx-auto px-4 md:px-6 pt-[calc(1.25rem+env(safe-area-inset-top))] md:pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-16`}>
         {tab === 'dashboard' && (
           <DashboardTab
             logs={logs}
@@ -465,8 +462,8 @@ export function App() {
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--bg)]/95 backdrop-blur border-t border-[var(--border)] pb-[env(safe-area-inset-bottom)]">
-        <div class="max-w-md mx-auto px-4 h-16 flex items-center justify-between">
+      <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border)] bg-[var(--bg)]/92 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
+        <div class="max-w-md mx-auto px-3 h-[68px] flex items-center justify-between">
           {(
             [
               ['dashboard', 'Dashboard', IconDashboard],
@@ -480,8 +477,10 @@ export function App() {
                 if (id === 'dashboard') setDashboardResetKey((k) => k + 1);
                 setTab(id);
               }}
-              class={`flex flex-col items-center justify-center gap-1 w-14 h-12 rounded-[10px] transition-colors duration-150 ${
-                tab === id ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'
+              class={`flex flex-col items-center justify-center gap-1 w-[62px] h-[52px] rounded-[14px] transition-colors duration-150 ${
+                tab === id
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'text-[var(--text-secondary)] active:bg-[var(--surface-raised)]'
               }`}
             >
               <Icon size={18} />
@@ -491,7 +490,7 @@ export function App() {
 
           <button
             onClick={() => setQuickLogHour(new Date().getHours())}
-            class="w-12 h-12 -mt-2 rounded-2xl bg-[var(--accent)] text-[var(--accent-ink)] shadow-lg shadow-black/25 flex items-center justify-center transition-opacity duration-150 active:scale-[0.96]"
+            class="w-[54px] h-[54px] -mt-3 rounded-[18px] bg-[var(--accent)] text-[var(--accent-ink)] shadow-[0_12px_26px_-10px_rgba(0,0,0,0.75)] flex items-center justify-center transition-transform duration-150 active:scale-[0.96]"
             aria-label="Log food"
           >
             <IconPlus size={20} />
@@ -507,8 +506,10 @@ export function App() {
               key={id}
               aria-current={tab === id ? 'page' : undefined}
               onClick={() => setTab(id)}
-              class={`flex flex-col items-center justify-center gap-1 w-14 h-12 rounded-[10px] transition-colors duration-150 ${
-                tab === id ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'
+              class={`flex flex-col items-center justify-center gap-1 w-[62px] h-[52px] rounded-[14px] transition-colors duration-150 ${
+                tab === id
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'text-[var(--text-secondary)] active:bg-[var(--surface-raised)]'
               }`}
             >
               <Icon size={18} />

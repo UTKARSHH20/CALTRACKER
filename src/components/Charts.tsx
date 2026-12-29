@@ -66,14 +66,14 @@ export function WeekBarChart({
 
   return (
     <div class="w-full pt-3" role="group" aria-label={`Weekly calorie chart. ${summary}`}>
-      <div class="relative h-28 pl-[40px] flex items-end justify-between gap-1 sm:gap-2">
+      <div class="relative h-32 pl-[46px] flex items-end justify-between gap-1.5 sm:gap-3">
         {/* Target reference line */}
         <div
           class="absolute left-0 right-0 border-t border-dashed border-[var(--text-muted)]/50 pointer-events-none"
           style={{ bottom: `${targetPct}%` }}
         >
-          <span class="absolute left-0 -top-2.5 pr-1.5 bg-[var(--surface)] text-[11px] font-mono text-[var(--text-secondary)] tabular-nums leading-none">
-            {target}
+          <span class="absolute left-0 -top-2 pr-1.5 bg-[var(--surface)] text-[11px] font-medium text-[var(--text-muted)] tabular-nums leading-none">
+            {target.toLocaleString('en-IN')}
           </span>
         </div>
 
@@ -93,12 +93,12 @@ export function WeekBarChart({
               aria-label={`${d.label}: ${d.kcal} kcal`}
             >
               {isSelected && d.kcal > 0 && (
-                <span class="absolute -top-5 px-1.5 py-0.5 rounded bg-[var(--surface-raised)] border border-[var(--border-strong)] text-[10px] font-medium tabular-nums text-[var(--text-primary)] whitespace-nowrap shadow-sm">
-                  {d.kcal}
+                <span class="absolute -top-6 px-2 py-0.5 rounded-md bg-[var(--surface-raised)] border border-[var(--border-strong)] text-[11px] font-medium tabular-nums text-[var(--text-primary)] whitespace-nowrap shadow-[var(--shadow-1)]">
+                  {d.kcal.toLocaleString('en-IN')}
                 </span>
               )}
               <div
-                class={`w-[12px] sm:w-[16px] rounded-full transition-all duration-300 ${
+                class={`w-[18px] sm:w-[26px] rounded-full transition-all duration-300 ${
                   d.kcal === 0
                     ? 'bg-[var(--border-strong)]'
                     : d.isToday
@@ -111,11 +111,11 @@ export function WeekBarChart({
           );
         })}
       </div>
-      <div class="flex justify-between gap-1 sm:gap-2 pl-[40px] mt-2">
+      <div class="flex justify-between gap-1.5 sm:gap-3 pl-[46px] mt-2.5">
         {days.map((d) => (
           <span
             key={d.label}
-            class={`flex-1 min-w-0 text-center text-[11px] truncate ${
+            class={`flex-1 min-w-0 text-center text-[12px] truncate ${
               d.isToday ? 'text-[var(--text-primary)] font-medium' : 'text-[var(--text-muted)]'
             }`}
           >

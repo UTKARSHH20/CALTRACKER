@@ -30,6 +30,7 @@ import {
   IconPlus,
   IconTimer
 } from './Icons';
+import { Card, EmptyState, Meter, fmt } from './ui';
 
 interface Props {
   selectedDate: string;
@@ -53,8 +54,19 @@ interface Props {
   onOpenQuickLog: (hour: number) => void;
 }
 
-const TIMELINE_HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 6 AM .. 11 PM
-const COMPACT_ANCHOR_HOURS = new Set([8, 13, 17, 20]);
+/**
+ * The day is grouped into meals instead of eighteen equal hour rows. Each meal
+ * owns one "add" affordance and its own subtotal, which is what makes the screen
+ * scannable; the exact hour is still shown next to every entry and can be picked
+ * in the log sheet. "Show all hours" brings back the full 24-hour grid.
+ */
+const MEALS: Array<{ id: string; label: string; hours: number[]; addHour: number }> = [
+  { id: 'breakfast', label: 'Breakfast', hours: [5, 6, 7, 8, 9, 10], addHour: 8 },
+  { id: 'lunch', label: 'Lunch', hours: [11, 12, 13, 14, 15], addHour: 13 },
+  { id: 'snacks', label: 'Snacks', hours: [16, 17, 18], addHour: 17 },
+  { id: 'dinner', label: 'Dinner', hours: [19, 20, 21, 22, 23], addHour: 20 },
+  { id: 'late', label: 'Late night', hours: [0, 1, 2, 3, 4], addHour: 23 }
+];
 
 export function LogTab({
   selectedDate,
@@ -90,19 +102,7 @@ export function LogTab({
 
   const dayLogs = logs.filter((l) => l.date === selectedDate);
   const loggedHours = new Set(dayLogs.map((l) => l.hour));
-  const earlyHours = new Set(dayLogs.filter((l) => l.hour < 6).map((l) => l.hour));
   const currentHour = new Date().getHours();
-  const visibleHours = showAllHours
-    ? Array.from({ length: 24 }, (_, i) => i)
-    : [
-        ...Array.from(earlyHours).sort((a, b) => a - b),
-        ...TIMELINE_HOURS.filter(
-          (h) =>
-            loggedHours.has(h) ||
-            COMPACT_ANCHOR_HOURS.has(h) ||
-            (selectedDate === today && h === currentHour)
-        )
-      ];
   const totals = dayLogs.reduce(
     (acc, l) => ({
       kcal: acc.kcal + l.kcal,
@@ -121,6 +121,7 @@ export function LogTab({
 
   const dayTargets = getCycledDayTargets(plan, dayType);
   const fiberTarget = computeFiberTarget(dayTargets.targetCalories);
+  const remaining = dayTargets.targetCalories - totals.kcal;
 
   const suggestions = useMemo(
     () =>
@@ -148,9 +149,7 @@ export function LogTab({
     return () => window.clearInterval(id);
   }, [fastingStart]);
 
-  const elapsedHrs = fastingStart
-    ? Math.max(0, (nowMs - fastingStart) / 3_600_000)
-    : 0;
+  const elapsedHrs = fastingStart ? Math.max(0, (nowMs - fastingStart) / 3_600_000) : 0;
 
   const deleteWithUndo = (label: string, items: LogEntry[]) => {
     items.forEach((i) => onDeleteLog(i.id));
@@ -166,32 +165,272 @@ export function LogTab({
   const toggleGroup = (gid: string) =>
     setExpandedGroups((prev) => ({ ...prev, [gid]: !prev[gid] }));
 
+  const macroMeters = [
+    { label: 'Protein', value: totals.protein, target: dayTargets.targetProtein, color: 'var(--macro-protein)' },
+    { label: 'Fat', value: totals.fat, target: dayTargets.targetFat, color: 'var(--macro-fat)' },
+    { label: 'Carbs', value: totals.carbs, target: dayTargets.targetCarbs, color: 'var(--macro-carbs)' },
+    { label: 'Fiber', value: totals.fiber, target: fiberTarget, color: 'var(--macro-fiber)' }
+  ];
+
+  const renderHour = (hour: number) => {
+    const hourLogs = dayLogs.filter((l) => l.hour === hour);
+    const yesterdayDate = addDays(selectedDate, -1);
+    const hasYesterdayHour = logs.some((l) => l.date === yesterdayDate && l.hour === hour);
+    const grouped = new Map<string, LogEntry[]>();
+    const singles: LogEntry[] = [];
+
+    for (const item of hourLogs) {
+      if (item.groupId) {
+        const list = grouped.get(item.groupId) ?? [];
+        list.push(item);
+        grouped.set(item.groupId, list);
+      } else {
+        singles.push(item);
+      }
+    }
+
+    return (
+      <div key={hour} class="flex items-start gap-3">
+        <div class="w-11 pt-2.5 t-caption text-[var(--text-muted)] tabular-nums shrink-0">
+          {formatHour(hour)}
+        </div>
+
+        <div class="flex-1 min-w-0 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button
+                onClick={() => onOpenQuickLog(hour)}
+                class="w-9 h-9 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent-line)] flex items-center justify-center transition-colors duration-150"
+                aria-label={`Add food at ${formatHour(hour)}`}
+              >
+                <IconPlus size={15} />
+              </button>
+              {singles.length >= 2 && (
+                <button
+                  onClick={() => {
+                    const name = `${formatHour(hour)} Meal`;
+                    onSaveRecipe(name, singles);
+                    setSavedToast(`Saved "${name}" to Combos & Library`);
+                    setTimeout(() => setSavedToast(null), 2500);
+                  }}
+                  class="btn btn-ghost btn-sm px-2 text-[var(--accent)]"
+                >
+                  Save combo
+                </button>
+              )}
+            </div>
+            {hourLogs.length > 0 ? (
+              <span class="t-caption text-[var(--text-muted)] tabular-nums">
+                {fmt(hourLogs.reduce((s, x) => s + x.kcal, 0))} kcal ·{' '}
+                {Math.round(hourLogs.reduce((s, x) => s + x.protein, 0))}P{' '}
+                {Math.round(hourLogs.reduce((s, x) => s + x.fat, 0))}F{' '}
+                {Math.round(hourLogs.reduce((s, x) => s + x.carbs, 0))}C
+              </span>
+            ) : hasYesterdayHour ? (
+              <button
+                onClick={() => onCopyHourMeal(yesterdayDate, hour, selectedDate, hour)}
+                class="btn btn-ghost btn-sm px-2 text-[var(--text-muted)]"
+                title="Copy yesterday's meal from this hour"
+              >
+                <IconCopy size={12} />
+                <span>Copy</span>
+              </button>
+            ) : null}
+          </div>
+
+          {/* Grouped combo meals */}
+          {Array.from(grouped.entries()).map(([gid, items]) => {
+            const sumKcal = Math.round(items.reduce((s, x) => s + x.kcal, 0));
+            const sumP = Math.round(items.reduce((s, x) => s + x.protein, 0));
+            const sumF = Math.round(items.reduce((s, x) => s + x.fat, 0));
+            const sumC = Math.round(items.reduce((s, x) => s + x.carbs, 0));
+            const isOpen = !!expandedGroups[gid];
+            return (
+              <div key={gid} class="rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <button
+                    onClick={() => toggleGroup(gid)}
+                    class="text-left flex-1 min-w-0 flex items-center gap-2"
+                    aria-expanded={isOpen}
+                  >
+                    <span class="min-w-0">
+                      <span class="t-body font-medium block truncate">
+                        {items[0].groupName ?? 'Meal'}
+                      </span>
+                      <span class="t-caption block tabular-nums">
+                        {items.length} items · {sumP}P {sumF}F {sumC}C
+                      </span>
+                    </span>
+                  </button>
+                  <span class="t-body font-semibold tabular-nums shrink-0">{fmt(sumKcal)}</span>
+                  <button
+                    onClick={() => toggleGroup(gid)}
+                    class="icon-btn w-9 h-9 shrink-0"
+                    aria-label={isOpen ? 'Collapse meal' : 'Expand meal'}
+                  >
+                    {isOpen ? <IconChevronDown size={15} /> : <IconChevronRight size={15} />}
+                  </button>
+                  {confirmDeleteGroup === gid ? (
+                    <button
+                      onClick={() => {
+                        deleteWithUndo(items[0].groupName ?? 'Meal', items);
+                        setConfirmDeleteGroup(null);
+                      }}
+                      class="btn btn-sm shrink-0 bg-[var(--danger)] text-white border-transparent"
+                    >
+                      Remove
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        setConfirmDeleteGroup(gid);
+                        window.setTimeout(() => {
+                          setConfirmDeleteGroup((curr) => (curr === gid ? null : curr));
+                        }, 3000);
+                      }}
+                      class="icon-btn w-9 h-9 shrink-0 hover:text-[var(--danger)]"
+                      aria-label="Delete meal"
+                    >
+                      <IconClose size={14} />
+                    </button>
+                  )}
+                </div>
+
+                {isOpen && (
+                  <div class="mt-2 pt-2 border-t border-[var(--border)] space-y-1">
+                    {items.map((item) => (
+                      <div key={item.id} class="flex items-center justify-between gap-2 t-sub">
+                        <span class="truncate">
+                          {item.name} ({item.quantity} × {item.unitLabel})
+                        </span>
+                        <div class="flex items-center gap-1 shrink-0">
+                          <span class="tabular-nums text-[var(--text-primary)]">{fmt(item.kcal)}</span>
+                          <button
+                            onClick={() => deleteWithUndo(item.name, [item])}
+                            class="icon-btn w-8 h-8 hover:text-[var(--danger)]"
+                            aria-label="Delete item"
+                          >
+                            <IconClose size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    <button
+                      onClick={() => {
+                        const name = items[0].groupName ?? 'Saved Meal';
+                        onSaveRecipe(name, items);
+                        setSavedToast(`Saved "${name}" to Combos & Library`);
+                        setTimeout(() => setSavedToast(null), 2500);
+                      }}
+                      class="btn btn-ghost btn-sm px-0 text-[var(--accent)]"
+                    >
+                      Save as recipe
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Single items */}
+          {singles.map((item) => {
+            const isEditing = editingId === item.id;
+            const scaleQty = (nextQty: number) => {
+              if (nextQty <= 0 || item.quantity <= 0) return;
+              const ratio = nextQty / item.quantity;
+              onUpdateLog({
+                ...item,
+                quantity: nextQty,
+                kcal: Math.round(item.kcal * ratio),
+                protein: Math.round(item.protein * ratio * 10) / 10,
+                fat: Math.round(item.fat * ratio * 10) / 10,
+                carbs: Math.round(item.carbs * ratio * 10) / 10
+              });
+            };
+            return (
+              <div
+                key={item.id}
+                class="rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <button
+                    onClick={() => setEditingId(isEditing ? null : item.id)}
+                    class="min-w-0 text-left flex-1"
+                    aria-expanded={isEditing}
+                  >
+                    <span class="t-body font-medium block leading-snug line-clamp-2">
+                      {item.name}
+                      {item.prepStyle !== 'standard' && (
+                        <span class="ml-2 text-[11px] px-1.5 py-0.5 rounded-md bg-[var(--surface-raised)] text-[var(--text-secondary)] align-middle">
+                          {item.prepStyle === 'home' ? 'Light oil' : 'Hotel/Ghee'}
+                        </span>
+                      )}
+                    </span>
+                    <span class="t-caption block tabular-nums">
+                      {item.quantity} × {item.unitLabel} · {Math.round(item.protein)}P{' '}
+                      {Math.round(item.fat)}F {Math.round(item.carbs)}C
+                    </span>
+                  </button>
+                  <div class="flex items-center gap-0.5 shrink-0">
+                    <span class="t-body font-semibold tabular-nums">{fmt(item.kcal)}</span>
+                    <button
+                      onClick={() => deleteWithUndo(item.name, [item])}
+                      class="icon-btn w-9 h-9 hover:text-[var(--danger)]"
+                      aria-label="Delete item"
+                    >
+                      <IconClose size={14} />
+                    </button>
+                  </div>
+                </div>
+                {isEditing && (
+                  <div class="flex items-center justify-between pt-2 mt-2 border-t border-[var(--border)] gap-2">
+                    <span class="t-caption">Portion</span>
+                    <div class="flex items-center gap-1.5">
+                      {[0.5, 1, 1.5, 2, 3].map((q) => (
+                        <button
+                          key={q}
+                          onClick={() => scaleQty(q)}
+                          aria-pressed={item.quantity === q}
+                          class="chip h-8 min-h-0 px-2.5 tabular-nums"
+                        >
+                          {q}×
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div class="space-y-4">
       {/* Header */}
-      <div class="flex items-center justify-between gap-2">
-        <h1 class="text-2xl font-semibold tracking-tight">
-          {selectedDate === today ? `Today · ${formatShortDate(today)}` : formatShortDate(selectedDate)}
-        </h1>
-        <div class="flex items-center gap-1.5">
-          <button
-            onClick={() => onSelectDate(addDays(selectedDate, -1))}
-            class="w-11 h-11 md:w-9 md:h-9 rounded-[10px] bg-[var(--surface)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors duration-150"
-            aria-label="Previous day"
-          >
-            <IconChevronLeft size={16} />
-          </button>
+      <div class="flex items-end justify-between gap-3">
+        <div class="min-w-0">
+          <p class="eyebrow">{selectedDate === today ? 'Today' : formatWeekdayShort(selectedDate)}</p>
+          <h1 class="t-title mt-1 truncate">{formatShortDate(selectedDate)}</h1>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
           {selectedDate !== today && (
-            <button
-              onClick={() => onSelectDate(today)}
-              class="px-3.5 h-11 md:h-9 rounded-[10px] bg-[var(--surface)] border border-[var(--border)] text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-raised)]"
-            >
+            <button onClick={() => onSelectDate(today)} class="btn btn-secondary btn-sm">
               Today
             </button>
           )}
           <button
+            onClick={() => onSelectDate(addDays(selectedDate, -1))}
+            class="icon-btn border border-[var(--border)] bg-[var(--surface)]"
+            aria-label="Previous day"
+          >
+            <IconChevronLeft size={16} />
+          </button>
+          <button
             onClick={() => onSelectDate(addDays(selectedDate, 1))}
-            class="w-11 h-11 md:w-9 md:h-9 rounded-[10px] bg-[var(--surface)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors duration-150"
+            class="icon-btn border border-[var(--border)] bg-[var(--surface)]"
             aria-label="Next day"
           >
             <IconChevronRight size={16} />
@@ -199,506 +438,326 @@ export function LogTab({
         </div>
       </div>
 
-      {/* 7-day Week Strip */}
-      <div class="grid grid-cols-7 gap-1 text-center">
+      {/* Week strip */}
+      <div class="grid grid-cols-7 gap-1">
         {weekDates.map((d) => {
           const dayNum = parseDateKey(d).getDate();
           const active = d === selectedDate;
           const kcal = kcalByDate.get(d) ?? 0;
-          const pct = plan.targetCalories > 0 ? Math.min(1, kcal / plan.targetCalories) : 0;
+          const logged = kcal > 0;
           return (
             <button
               key={d}
               onClick={() => onSelectDate(d)}
-              class={`py-2 rounded-xl flex flex-col items-center gap-1 transition-colors duration-150 ${
+              aria-current={active ? 'date' : undefined}
+              class={`py-2 rounded-[14px] flex flex-col items-center gap-1 transition-colors duration-150 ${
                 active ? 'bg-[var(--surface-raised)]' : 'hover:bg-[var(--surface)]'
               }`}
             >
-              <span class="text-[11px] text-[var(--text-muted)]">{formatWeekdayShort(d)}</span>
+              <span class="text-[11px] font-medium text-[var(--text-muted)]">
+                {formatWeekdayShort(d)}
+              </span>
               <span
-                class={`w-7 h-7 rounded-full flex items-center justify-center text-xs tabular-nums border ${
+                class={`w-8 h-8 rounded-full flex items-center justify-center text-[13px] tabular-nums transition-colors duration-150 ${
                   active
-                    ? 'border-[var(--accent)] text-[var(--text-primary)] font-medium'
-                    : pct > 0.1
-                      ? 'border-[var(--accent)]/40 text-[var(--text-secondary)]'
-                      : 'border-[var(--border)] text-[var(--text-muted)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
+                    : logged
+                      ? 'text-[var(--text-primary)] font-medium ring-1 ring-[var(--border-strong)]'
+                      : 'text-[var(--text-muted)]'
                 }`}
               >
                 {dayNum}
               </span>
+              <span
+                class={`w-1 h-1 rounded-full ${logged && !active ? 'bg-[var(--accent)]' : 'bg-transparent'}`}
+              />
             </button>
           );
         })}
       </div>
 
-      {/* Macro + Fiber Progress Strip */}
-      <div class="bg-[var(--surface)] rounded-2xl p-4 border border-[var(--border)] space-y-3">
-        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
-          {[
-            { label: 'kcal', val: Math.round(totals.kcal), target: dayTargets.targetCalories, color: 'bg-[var(--accent)]', span: 'col-span-2' },
-            { label: 'P', val: Math.round(totals.protein), target: dayTargets.targetProtein, color: 'bg-[#C86D6D]', span: 'col-span-1' },
-            { label: 'F', val: Math.round(totals.fat), target: dayTargets.targetFat, color: 'bg-[#D49B4B]', span: 'col-span-1' },
-            { label: 'C', val: Math.round(totals.carbs), target: dayTargets.targetCarbs, color: 'bg-[#5B9A6F]', span: 'col-span-1' },
-            { label: 'Fib', val: Math.round(totals.fiber), target: fiberTarget, color: 'bg-[#8B857A]', span: 'col-span-1' }
-          ].map((m) => {
-            const w = m.target > 0 ? Math.min(100, (m.val / m.target) * 100) : 0;
-            return (
-              <div key={m.label} class={`${m.span} min-w-0`}>
-                <div class="text-[11px] tabular-nums break-words">
-                  <span class="text-[var(--text-secondary)]">{m.label} </span>
-                  <span class="font-medium text-[var(--text-primary)]">{m.val}</span>
+      {/* Day summary */}
+      <Card class="p-5">
+        <div class="flex items-end justify-between gap-3">
+          <div class="min-w-0">
+            <p class="eyebrow">Eaten</p>
+            <div class="flex items-baseline gap-2 mt-1.5">
+              <span class="t-display">{fmt(totals.kcal)}</span>
+              <span class="t-sub">/ {fmt(dayTargets.targetCalories)} kcal</span>
+            </div>
+          </div>
+          <span
+            class={`chip shrink-0 ${remaining >= 0 ? '' : 'text-[var(--warning)] border-[var(--warning)]/50'}`}
+          >
+            {remaining >= 0 ? `${fmt(remaining)} left` : `${fmt(Math.abs(remaining))} over`}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 mt-4">
+          {macroMeters.map((m) => (
+            <div key={m.label} class="min-w-0">
+              <div class="flex items-baseline justify-between gap-1">
+                <span class="t-caption truncate">{m.label}</span>
+                <span class="t-caption text-[var(--text-primary)] tabular-nums">
+                  {Math.round(m.value)}
                   <span class="text-[var(--text-muted)]">/{m.target}</span>
-                </div>
-                <div class="h-1 bg-[var(--surface-raised)] rounded-full mt-1.5 overflow-hidden">
-                  <div class={`h-full ${m.color}`} style={{ width: `${w}%` }} />
-                </div>
+                </span>
               </div>
-            );
-          })}
+              <Meter
+                value={m.value}
+                max={m.target}
+                color={m.color}
+                height={5}
+                label={`${m.label} ${Math.round(m.value)} of ${m.target} grams`}
+              />
+            </div>
+          ))}
         </div>
 
-        {/* Water, Workout/Rest Cycling, Fasting Timer */}
-        <div class="flex items-center justify-between gap-2 pt-3 border-t border-[var(--border)] flex-wrap text-xs">
-          <div class="flex items-center gap-1.5">
-            <span class="text-[var(--text-secondary)] font-medium tabular-nums flex items-center gap-1">
-              <IconDroplet size={14} class="text-[var(--accent)]" />
-              {(waterMl / 1000).toFixed(2)} L
-            </span>
-            <button
-              onClick={() => onUpdateDayMeta(selectedDate, { waterMl: waterMl + 250 })}
-              class="px-3 min-h-[36px] rounded-lg bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-[11px] font-medium transition-colors duration-150"
-            >
-              +250ml
-            </button>
-            <button
-              onClick={() => onUpdateDayMeta(selectedDate, { waterMl: waterMl + 500 })}
-              class="px-3 min-h-[36px] rounded-lg bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-[11px] font-medium transition-colors duration-150"
-            >
-              +500ml
-            </button>
-          </div>
+        {/* Day tools */}
+        <div class="flex flex-wrap items-center gap-2 pt-4 mt-4 border-t border-[var(--border)]">
+          <span class="chip cursor-default tabular-nums">
+            <IconDroplet size={13} class="text-[var(--accent)]" />
+            {(waterMl / 1000).toFixed(2)} L
+          </span>
+          <button
+            onClick={() => onUpdateDayMeta(selectedDate, { waterMl: waterMl + 250 })}
+            class="chip hover:text-[var(--text-primary)]"
+          >
+            +250 ml
+          </button>
+          <button
+            onClick={() => onUpdateDayMeta(selectedDate, { waterMl: waterMl + 500 })}
+            class="chip hover:text-[var(--text-primary)]"
+          >
+            +500 ml
+          </button>
 
-          <div class="flex items-center gap-2">
-            {plan.carbCycling && (
-              <button
-                onClick={() =>
-                  onUpdateDayMeta(selectedDate, {
-                    dayType: dayType === 'workout' ? 'rest' : 'workout'
-                  })
-                }
-                class={`px-3 min-h-[36px] rounded-lg text-[11px] font-medium flex items-center gap-1.5 border transition-colors duration-150 ${
-                  dayType === 'workout'
-                    ? 'bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]/40'
-                    : 'bg-[var(--surface-raised)] border-transparent text-[var(--text-secondary)]'
-                }`}
-              >
-                <IconDumbbell size={13} />
-                <span>{dayType === 'workout' ? 'Workout day' : 'Rest day'}</span>
+          {plan.carbCycling && (
+            <button
+              onClick={() =>
+                onUpdateDayMeta(selectedDate, { dayType: dayType === 'workout' ? 'rest' : 'workout' })
+              }
+              aria-pressed={dayType === 'workout'}
+              class="chip"
+            >
+              <IconDumbbell size={13} />
+              <span>{dayType === 'workout' ? 'Workout day' : 'Rest day'}</span>
+            </button>
+          )}
+
+          {(settings.showFastingTimer ?? true) && (
+            <span class="flex items-center gap-1">
+              <button onClick={onToggleFast} aria-pressed={!!fastingStart} class="chip tabular-nums">
+                <IconTimer size={13} />
+                <span>{fastingStart ? `${elapsedHrs.toFixed(1)}/${fastingGoalHrs}h` : 'Start fast'}</span>
               </button>
-            )}
-            {(settings.showFastingTimer ?? true) && (
-              <div class="flex items-center gap-1">
-                <button
-                  onClick={onToggleFast}
-                  class={`px-3 min-h-[36px] rounded-lg text-[11px] font-medium tabular-nums flex items-center gap-1.5 border transition-colors duration-150 ${
-                    fastingStart
-                      ? 'bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]/40'
-                      : 'bg-[var(--surface-raised)] border-transparent text-[var(--text-secondary)]'
-                  }`}
-                >
-                  <IconTimer size={13} />
-                  <span>{fastingStart ? `${elapsedHrs.toFixed(1)}/${fastingGoalHrs}h` : 'Start fast'}</span>
-                </button>
-                <div class="relative">
-                  <select
-                    aria-label="Fasting goal hours"
-                    value={fastingGoalHrs}
-                    onChange={(e) => onSetFastingGoal(Number((e.target as HTMLSelectElement).value))}
-                    class="appearance-none min-h-[36px] pl-2.5 pr-6 rounded-lg bg-[var(--surface-raised)] text-[11px] text-[var(--text-secondary)] tabular-nums border border-transparent focus:border-[var(--border-strong)]"
-                  >
-                    {[14, 16, 18, 20].map((h) => (
-                      <option key={h} value={h}>
-                        {h}h
-                      </option>
-                    ))}
-                  </select>
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 12 12"
-                    class="pointer-events-none w-3 h-3 text-[var(--text-muted)] absolute right-1.5 top-1/2 -translate-y-1/2"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path d="M3 4.5L6 1.5l3 3M3 7.5l3 3 3-3" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                </div>
-              </div>
-            )}
-          </div>
+              <select
+                aria-label="Fasting goal hours"
+                value={fastingGoalHrs}
+                onChange={(e) => onSetFastingGoal(Number((e.target as HTMLSelectElement).value))}
+                class="h-[34px] px-2 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[13px] text-[var(--text-secondary)] tabular-nums"
+              >
+                {[14, 16, 18, 20].map((h) => (
+                  <option key={h} value={h}>
+                    {h}h
+                  </option>
+                ))}
+              </select>
+            </span>
+          )}
         </div>
-      </div>
+      </Card>
 
-      {/* Smart Remaining Macros Suggester */}
-      {suggestions.length > 0 && (
-        <div class="bg-[var(--surface)] rounded-2xl border border-[var(--border)] px-4 py-3">
+      {/* Suggestions */}
+      {suggestions.length > 0 && remaining > 0 && (
+        <Card class="overflow-hidden">
           <button
             onClick={() => setShowSuggestions(!showSuggestions)}
-            class="w-full flex items-center justify-between text-xs"
+            aria-expanded={showSuggestions}
+            class="w-full flex items-center justify-between gap-3 px-5 py-3.5 text-left"
           >
-            <span class="text-[var(--accent)] font-medium tabular-nums">
-              Remaining suggestions ({Math.max(0, Math.round(dayTargets.targetCalories - totals.kcal))} kcal &{' '}
-              {Math.max(0, Math.round(dayTargets.targetProtein - totals.protein))}g protein left)
+            <span class="min-w-0">
+              <span class="t-body font-medium block">What fits your remaining macros</span>
+              <span class="t-caption block tabular-nums">
+                {fmt(Math.max(0, remaining))} kcal and{' '}
+                {Math.max(0, Math.round(dayTargets.targetProtein - totals.protein))} g protein left
+              </span>
             </span>
-            <span class="text-[var(--text-muted)]">
-              {showSuggestions ? <IconChevronDown size={15} /> : <IconChevronRight size={15} />}
-            </span>
+            <IconChevronDown
+              size={16}
+              class={`shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${
+                showSuggestions ? 'rotate-180' : ''
+              }`}
+            />
           </button>
           {showSuggestions && (
-            <div class="mt-3 pt-3 border-t border-[var(--border)] space-y-2">
+            <div class="px-5 pb-4 pt-1 space-y-1 border-t border-[var(--border)]">
               {suggestions.map((s) => (
-                <div key={s.food.id} class="flex items-center justify-between text-xs gap-3">
+                <div key={s.food.id} class="flex items-center justify-between gap-3 py-2">
                   <div class="min-w-0">
-                    <div class="text-[var(--text-primary)] truncate">
+                    <p class="t-body truncate">
                       {s.grams}g {s.food.name}
-                    </div>
-                    <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    </p>
+                    <p class="t-caption tabular-nums">
                       {s.macros.kcal} kcal · {s.macros.protein}P {s.macros.fat}F {s.macros.carbs}C
-                    </div>
+                    </p>
                   </div>
                   <button
                     onClick={() => onLogSuggestion(s.food, s.grams, new Date().getHours())}
-                    class="px-3 py-1 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)] font-medium shrink-0 transition-opacity duration-150 hover:opacity-90"
+                    class="btn btn-secondary btn-sm shrink-0"
                   >
-                    Log @ {formatHour(new Date().getHours())}
+                    Log
                   </button>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </Card>
       )}
 
-      {/* Day Status + Copy Day */}
+      {/* Day status + copy */}
       <div class="flex items-center justify-between gap-2 flex-wrap">
-        <div class="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-xl border border-[var(--border)]">
+        <div class="seg w-full sm:w-auto" role="group" aria-label="How this day was logged">
           {(
             [
-              ['normal', 'Logged normally'],
-              ['partial', 'Partially logged'],
+              ['normal', 'Logged'],
+              ['partial', 'Partial'],
               ['fasted', 'Fasted']
             ] as const
           ).map(([val, label]) => (
             <button
               key={val}
+              type="button"
+              aria-pressed={currentStatus === val}
               onClick={() => onSetDayStatus(selectedDate, val)}
-              class={`px-3 min-h-[36px] rounded-lg text-[11px] font-medium transition-colors duration-150 ${
-                currentStatus === val
-                  ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
             >
               {label}
             </button>
           ))}
         </div>
-
-        <button
-          onClick={() => onCopyDay(addDays(selectedDate, -1), selectedDate)}
-          class="px-3 min-h-[40px] rounded-[10px] bg-[var(--surface)] border border-[var(--border)] text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-colors duration-150"
-          title="Copy all logs from previous day"
-        >
+        <button onClick={() => onCopyDay(addDays(selectedDate, -1), selectedDate)} class="btn btn-secondary btn-sm">
           <IconCopy size={13} />
           <span>Copy yesterday</span>
         </button>
       </div>
 
-      {dayLogs.length === 0 && (
-        <div class="card-surface rounded-2xl p-4 flex items-center justify-between gap-3">
-          <div>
-            <div class="text-sm font-medium text-[var(--text-primary)]">Nothing logged yet</div>
-            <div class="text-xs text-[var(--text-secondary)] mt-0.5">
-              Tap Log food or Copy yesterday to fill this day.
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenQuickLog(currentHour)}
-            class="min-h-[40px] px-3.5 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium shrink-0"
-          >
-            Log food
-          </button>
-        </div>
-      )}
-
       {savedToast && (
-        <div class="bg-[var(--surface-raised)] border border-[var(--border-strong)] text-[var(--accent)] text-xs rounded-xl px-3 py-2">
+        <div class="rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-4 py-2.5 t-caption text-[var(--accent)]">
           {savedToast}
         </div>
       )}
 
+      {/* Timeline */}
+      {dayLogs.length === 0 ? (
+        <EmptyState
+          title="Nothing logged for this day"
+          body="Add what you ate and the targets above fill in. Copying yesterday is the fastest way to start a repeat day."
+          action={
+            <div class="flex flex-wrap gap-2">
+              <button onClick={() => onOpenQuickLog(currentHour)} class="btn btn-primary btn-sm">
+                Log food
+              </button>
+              <button
+                onClick={() => onCopyDay(addDays(selectedDate, -1), selectedDate)}
+                class="btn btn-secondary btn-sm"
+              >
+                Copy yesterday
+              </button>
+            </div>
+          }
+        />
+      ) : null}
+
+      {showAllHours ? (
+        <div class="space-y-3">
+          {Array.from({ length: 24 }, (_, i) => i).map((hour) => renderHour(hour))}
+        </div>
+      ) : (
+        <div class="space-y-4">
+          {MEALS.map((meal) => {
+            const mealLogs = dayLogs.filter((l) => meal.hours.includes(l.hour));
+            const mealKcal = Math.round(mealLogs.reduce((s, x) => s + x.kcal, 0));
+            const mealHours = Array.from(new Set(mealLogs.map((l) => l.hour))).sort((a, b) => a - b);
+            const yesterdayDate = addDays(selectedDate, -1);
+            const yesterdayMeal = logs.filter(
+              (l) => l.date === yesterdayDate && meal.hours.includes(l.hour)
+            );
+            return (
+              <section key={meal.id} class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2 pt-1">
+                  <div class="flex items-baseline gap-2 min-w-0">
+                    <h2 class="t-headline">{meal.label}</h2>
+                    {mealLogs.length > 0 && (
+                      <span class="t-caption tabular-nums">{fmt(mealKcal)} kcal</span>
+                    )}
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    {mealLogs.length === 0 && yesterdayMeal.length > 0 && (
+                      <button
+                        onClick={() =>
+                          yesterdayMeal.forEach((l) =>
+                            onCopyHourMeal(yesterdayDate, l.hour, selectedDate, l.hour)
+                          )
+                        }
+                        class="btn btn-ghost btn-sm px-2 text-[var(--text-muted)]"
+                      >
+                        <IconCopy size={12} />
+                        <span>Yesterday</span>
+                      </button>
+                    )}
+                    <button
+                      onClick={() => onOpenQuickLog(meal.addHour)}
+                      class="btn btn-ghost btn-sm px-2 text-[var(--accent)]"
+                      aria-label={`Add food to ${meal.label}`}
+                    >
+                      <IconPlus size={14} />
+                      <span>Add</span>
+                    </button>
+                  </div>
+                </div>
+                {mealHours.length === 0 ? (
+                  <button
+                    onClick={() => onOpenQuickLog(meal.addHour)}
+                    class="w-full text-left rounded-[14px] border border-dashed border-[var(--border-strong)] px-4 py-3 t-caption text-[var(--text-muted)] hover:border-[var(--accent-line)] hover:text-[var(--text-secondary)] transition-colors"
+                  >
+                    Nothing logged for {meal.label.toLowerCase()}
+                  </button>
+                ) : (
+                  <div class="space-y-2.5">{mealHours.map((hour) => renderHour(hour))}</div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      <div class="flex justify-center pt-1">
+        <button onClick={() => setShowAllHours((v) => !v)} class="btn btn-ghost btn-sm">
+          {showAllHours ? 'Group into meals' : 'Show all 24 hours'}
+        </button>
+      </div>
+
+      {/* Undo */}
       {undoDelete && (
-        <div class="bg-[var(--surface-raised)] border border-[var(--border-strong)] text-xs rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-          <span class="text-[var(--text-secondary)] truncate">Removed {undoDelete.label}</span>
+        <div
+          role="status"
+          class="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 rounded-full border border-[var(--border-strong)] bg-[var(--surface-raised)] px-4 py-2.5 shadow-[var(--shadow-2)] animate-[toastIn_var(--dur-2)_var(--ease-out)]"
+        >
+          <span class="t-caption text-[var(--text-primary)] truncate max-w-[60vw]">
+            Removed {undoDelete.label}
+          </span>
           <button
             onClick={() => {
               onRestoreLogs(undoDelete.items);
               setUndoDelete(null);
             }}
-            class="text-[var(--accent)] font-medium shrink-0 hover:underline"
+            class="t-caption font-semibold text-[var(--accent)] shrink-0"
           >
             Undo
           </button>
         </div>
       )}
-
-      {/* Hourly Timeline */}
-      <div class="space-y-2">
-        {visibleHours.map((hour) => {
-          const hourLogs = dayLogs.filter((l) => l.hour === hour);
-          const yesterdayDate = addDays(selectedDate, -1);
-          const hasYesterdayHour = logs.some((l) => l.date === yesterdayDate && l.hour === hour);
-          const grouped = new Map<string, LogEntry[]>();
-          const singles: LogEntry[] = [];
-
-          for (const item of hourLogs) {
-            if (item.groupId) {
-              const list = grouped.get(item.groupId) ?? [];
-              list.push(item);
-              grouped.set(item.groupId, list);
-            } else {
-              singles.push(item);
-            }
-          }
-
-          return (
-            <div key={hour} class="flex items-start gap-3 pt-2 border-t border-[var(--border)]/60 first:border-t-0 first:pt-0">
-              <div class="w-12 pt-2 text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
-                {formatHour(hour)}
-              </div>
-
-              <div class="flex-1 min-w-0 space-y-2">
-                <div class="flex items-center justify-between gap-2 pt-1">
-                  <div class="flex items-center gap-2">
-                    <button
-                      onClick={() => onOpenQuickLog(hour)}
-                      class="w-10 h-10 md:w-8 md:h-8 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)]/50 flex items-center justify-center transition-colors duration-150"
-                      aria-label={`Add food at ${formatHour(hour)}`}
-                    >
-                      <IconPlus size={15} />
-                    </button>
-                    {singles.length >= 2 && (
-                      <button
-                        onClick={() => {
-                          const name = `${formatHour(hour)} Meal`;
-                          onSaveRecipe(name, singles);
-                          setSavedToast(`Saved "${name}" to Combos & Library`);
-                          setTimeout(() => setSavedToast(null), 2500);
-                        }}
-                        class="min-h-[36px] px-2 text-[11px] text-[var(--accent)] font-medium hover:underline"
-                      >
-                        Save combo
-                      </button>
-                    )}
-                  </div>
-                  {hourLogs.length > 0 ? (
-                    <span class="text-[11px] text-[var(--text-muted)] tabular-nums">
-                      {Math.round(hourLogs.reduce((s, x) => s + x.kcal, 0))} kcal ·{' '}
-                      {Math.round(hourLogs.reduce((s, x) => s + x.protein, 0))}P{' '}
-                      {Math.round(hourLogs.reduce((s, x) => s + x.fat, 0))}F{' '}
-                      {Math.round(hourLogs.reduce((s, x) => s + x.carbs, 0))}C
-                    </span>
-                  ) : hasYesterdayHour ? (
-                    <button
-                      onClick={() => onCopyHourMeal(yesterdayDate, hour, selectedDate, hour)}
-                      class="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-secondary)] flex items-center gap-1 transition-colors duration-150"
-                      title="Copy yesterday's meal from this hour"
-                    >
-                      <IconCopy size={12} />
-                      <span>Copy</span>
-                    </button>
-                  ) : null}
-                </div>
-
-                {/* Grouped Combo Meals */}
-                {Array.from(grouped.entries()).map(([gid, items]) => {
-                  const sumKcal = Math.round(items.reduce((s, x) => s + x.kcal, 0));
-                  const sumP = Math.round(items.reduce((s, x) => s + x.protein, 0));
-                  const sumF = Math.round(items.reduce((s, x) => s + x.fat, 0));
-                  const sumC = Math.round(items.reduce((s, x) => s + x.carbs, 0));
-                  const isOpen = !!expandedGroups[gid];
-                  return (
-                    <div key={gid} class="bg-[var(--surface)] rounded-xl border border-[var(--border)] p-3">
-                      <div class="flex items-center justify-between gap-2">
-                        <button onClick={() => toggleGroup(gid)} class="text-left flex-1 min-w-0">
-                          <div class="text-sm font-medium truncate">
-                            {items[0].groupName ?? 'Meal'}
-                          </div>
-                          <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                            {items.length} items · {sumP}P {sumF}F {sumC}C
-                          </div>
-                        </button>
-                        <span class="text-sm font-medium tabular-nums">{sumKcal}</span>
-                        <button
-                          onClick={() => toggleGroup(gid)}
-                          class="w-10 h-10 flex items-center justify-center text-[var(--text-secondary)] shrink-0"
-                          aria-label={isOpen ? 'Collapse meal' : 'Expand meal'}
-                        >
-                          {isOpen ? <IconChevronDown size={15} /> : <IconChevronRight size={15} />}
-                        </button>
-                        {confirmDeleteGroup === gid ? (
-                          <button
-                            onClick={() => {
-                              deleteWithUndo(items[0].groupName ?? 'Meal', items);
-                              setConfirmDeleteGroup(null);
-                            }}
-                            class="min-h-[36px] px-2.5 rounded-lg bg-[var(--danger)] text-white text-[11px] font-medium shrink-0"
-                          >
-                            Remove
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => {
-                              setConfirmDeleteGroup(gid);
-                              window.setTimeout(() => {
-                                setConfirmDeleteGroup((curr) => (curr === gid ? null : curr));
-                              }, 3000);
-                            }}
-                            class="w-10 h-10 -mr-2 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors duration-150 shrink-0"
-                            aria-label="Delete meal"
-                          >
-                            <IconClose size={14} />
-                          </button>
-                        )}
-                      </div>
-
-                      {isOpen && (
-                        <div class="mt-2 pt-2 border-t border-[var(--border)] space-y-2">
-                          {items.map((item) => (
-                            <div
-                              key={item.id}
-                              class="flex items-center justify-between text-xs text-[var(--text-secondary)]"
-                            >
-                              <span class="truncate pr-2">
-                                {item.name} ({item.quantity} × {item.unitLabel})
-                              </span>
-                              <div class="flex items-center gap-1 shrink-0">
-                                <span class="tabular-nums text-[var(--text-primary)]">{Math.round(item.kcal)}</span>
-                                <button
-                                  onClick={() => deleteWithUndo(item.name, [item])}
-                                  class="w-10 h-10 -mr-2 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors duration-150"
-                                  aria-label="Delete item"
-                                >
-                                  <IconClose size={14} />
-                                </button>
-                              </div>
-                            </div>
-                          ))}
-                          <button
-                            onClick={() => {
-                              const name = items[0].groupName ?? 'Saved Meal';
-                              onSaveRecipe(name, items);
-                              setSavedToast(`Saved "${name}" to Combos & Library`);
-                              setTimeout(() => setSavedToast(null), 2500);
-                            }}
-                            class="text-[11px] text-[var(--accent)] hover:underline pt-1"
-                          >
-                            Save as recipe
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-
-                {/* Single Items (Tap to adjust quantity) */}
-                {singles.map((item) => {
-                  const isEditing = editingId === item.id;
-                  const scaleQty = (nextQty: number) => {
-                    if (nextQty <= 0 || item.quantity <= 0) return;
-                    const ratio = nextQty / item.quantity;
-                    onUpdateLog({
-                      ...item,
-                      quantity: nextQty,
-                      kcal: Math.round(item.kcal * ratio),
-                      protein: Math.round(item.protein * ratio * 10) / 10,
-                      fat: Math.round(item.fat * ratio * 10) / 10,
-                      carbs: Math.round(item.carbs * ratio * 10) / 10
-                    });
-                  };
-                  return (
-                    <div
-                      key={item.id}
-                      class="bg-[var(--surface)] rounded-xl border border-[var(--border)] px-3 py-2.5 space-y-2"
-                    >
-                      <div class="flex items-center justify-between gap-2">
-                        <button
-                          onClick={() => setEditingId(isEditing ? null : item.id)}
-                          class="min-w-0 text-left flex-1"
-                        >
-                          <div class="text-sm font-medium truncate">
-                            {item.name}
-                            {item.prepStyle !== 'standard' && (
-                              <span class="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-[var(--surface-raised)] text-[var(--text-secondary)]">
-                                {item.prepStyle === 'home' ? 'Light oil' : 'Hotel/Ghee'}
-                              </span>
-                            )}
-                          </div>
-                          <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                            {item.quantity} × {item.unitLabel} · {Math.round(item.protein)}P{' '}
-                            {Math.round(item.fat)}F {Math.round(item.carbs)}C
-                          </div>
-                        </button>
-                        <div class="flex items-center gap-1 shrink-0">
-                          <span class="text-sm font-medium tabular-nums">
-                            {Math.round(item.kcal)}
-                          </span>
-                          <button
-                            onClick={() => deleteWithUndo(item.name, [item])}
-                            class="w-11 h-11 -mr-2 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors duration-150"
-                            aria-label="Delete item"
-                          >
-                            <IconClose size={14} />
-                          </button>
-                        </div>
-                      </div>
-                      {isEditing && (
-                        <div class="flex items-center justify-between pt-2 border-t border-[var(--border)] text-xs">
-                          <span class="text-[var(--text-secondary)]">Quantity</span>
-                          <div class="flex items-center gap-1.5">
-                            {[0.5, 1, 1.5, 2, 3].map((q) => (
-                              <button
-                                key={q}
-                                onClick={() => scaleQty(q)}
-                                class={`px-2 py-1 rounded-lg tabular-nums ${
-                                  item.quantity === q
-                                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-medium'
-                                    : 'bg-[var(--surface-raised)] text-[var(--text-secondary)]'
-                                }`}
-                              >
-                                {q}×
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-
-        <div class="pt-2 flex justify-center">
-          <button
-            onClick={() => setShowAllHours((v) => !v)}
-            class="px-4 min-h-[40px] rounded-[10px] bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150"
-          >
-            {showAllHours ? 'Compact empty hours' : 'Show all 24 hours'}
-          </button>
-        </div>
-      </div>
     </div>
   );
 }
