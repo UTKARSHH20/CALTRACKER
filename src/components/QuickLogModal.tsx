@@ -7,8 +7,17 @@ import { parseNutritionText } from '../engine/nutritionParser';
 import { MIN_SEARCH_GAP_MS, lookupBarcode, normalizeBarcode, searchOpenFoodFacts } from '../engine/openFoodFacts';
 import { BarcodeScanner, barcodeScanSupported } from './BarcodeScanner';
 import { formatHour } from '../engine/date';
-import { IconArrowLeft, IconClose } from './Icons';
+import {
+  IconArrowLeft,
+  IconBarcode,
+  IconChevronDown,
+  IconChevronRight,
+  IconClose,
+  IconGlobe,
+  IconPlus
+} from './Icons';
 import { Switch } from './Switch';
+import { EmptyState, Skeleton, fmt } from './ui';
 
 interface Props {
   settings: AppSettings;
@@ -23,6 +32,63 @@ interface Props {
   onLogItems: (entries: Omit<LogEntry, 'id' | 'createdAt'>[]) => Promise<void>;
   onAddCustomFood: (food: FoodItem) => void;
   onDeleteRecipe: (id: string) => void;
+}
+
+const CATEGORIES: Array<{ id: 'all' | FoodCategory; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'south_breakfast', label: 'Breakfast' },
+  { id: 'south_sides', label: 'Sides' },
+  { id: 'rice_meals', label: 'Rice' },
+  { id: 'pan_indian', label: 'Pan-Indian' },
+  { id: 'fast_food', label: 'Fast food' },
+  { id: 'snacks_beverages', label: 'Snacks' },
+  { id: 'staples_protein', label: 'Protein' }
+];
+
+const TABS: Array<{ id: 'search' | 'mess' | 'library' | 'quick'; label: string }> = [
+  { id: 'search', label: 'Search' },
+  { id: 'mess', label: 'Mess menu' },
+  { id: 'library', label: 'Combos' },
+  { id: 'quick', label: 'Quick add' }
+];
+
+function FoodRow({ food, onSelect }: { food: FoodItem; onSelect: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      class="w-full text-left rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 flex items-center gap-3 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]"
+    >
+      <span class="min-w-0 flex-1">
+        <span class="flex items-center gap-1.5 min-w-0">
+          <span class="t-body font-medium truncate">{food.name}</span>
+          {food.estimated && (
+            <span class="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface-raised)] text-[var(--text-muted)] shrink-0">
+              est.
+            </span>
+          )}
+          {food.imported?.provider === 'openfoodfacts' ? (
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
+              OFF
+            </span>
+          ) : (
+            food.isCustom && (
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
+                Mine
+              </span>
+            )
+          )}
+        </span>
+        <span class="t-caption block tabular-nums mt-0.5 truncate">
+          {food.unitLabel} · {fmt(food.protein, 1)}P {fmt(food.fat, 1)}F {fmt(food.carbs, 1)}C
+        </span>
+      </span>
+      <span class="shrink-0 text-right">
+        <span class="t-body font-semibold tabular-nums block leading-tight">{fmt(food.kcal)}</span>
+        <span class="text-[11px] text-[var(--text-muted)]">kcal</span>
+      </span>
+    </button>
+  );
 }
 
 export function QuickLogModal({
@@ -184,6 +250,7 @@ export function QuickLogModal({
   const [barcodeMsg, setBarcodeMsg] = useState<string | null>(null);
   const remoteCacheRef = useRef(new Map<string, FoodItem[]>());
   const lastRemoteCallRef = useRef(0);
+  const [remoteRetryKey, setRemoteRetryKey] = useState(0);
 
   const foodsById = useMemo(() => new Map(allFoods.map((f) => [f.id, f])), [allFoods]);
   const frequent = useMemo(() => {
@@ -246,7 +313,7 @@ export function QuickLogModal({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [isOpen, remoteOn, query]);
+  }, [isOpen, remoteOn, query, remoteRetryKey]);
 
   const handleBarcodeLookup = async (raw: string) => {
     const code = normalizeBarcode(raw);
@@ -274,7 +341,8 @@ export function QuickLogModal({
 
   if (!isOpen) return null;
 
-  const DISCRETE_UNIT_RE = /\b(scoop|egg|eggs|piece|pieces|slice|slices|cup|glass|pack|biscuit|biscuits|sandwich|idli|dosa|roti|paratha|vada|samosa|chapati|banana|burger|pizza|pie|roll|wrap|nuggets|fries|wings|puff|bar|can)\b/i;
+  const DISCRETE_UNIT_RE =
+    /\b(scoop|egg|eggs|piece|pieces|slice|slices|cup|glass|pack|biscuit|biscuits|sandwich|idli|dosa|roti|paratha|vada|samosa|chapati|banana|burger|pizza|pie|roll|wrap|nuggets|fries|wings|puff|bar|can)\b/i;
 
   const selectFoodItem = (food: FoodItem) => {
     const baseGrams = food.gramsPerUnit || 100;
@@ -301,8 +369,7 @@ export function QuickLogModal({
       onAddCustomFood(selectedFood);
     }
     const m = scaleMacros(selectedFood, effectiveQuantity, prepStyle);
-    const displayLabel =
-      portionMode === 'grams' ? `${grams}g` : selectedFood.unitLabel;
+    const displayLabel = portionMode === 'grams' ? `${grams}g` : selectedFood.unitLabel;
     const displayQty = portionMode === 'grams' ? 1 : quantity;
     await onLogItems([
       {
@@ -461,14 +528,49 @@ export function QuickLogModal({
   };
 
   const preview = selectedFood ? scaleMacros(selectedFood, effectiveQuantity, prepStyle) : null;
+  const showWorldwideFirst = remoteOn && query.trim().length >= 2;
+
+  const worldwideBlock = (
+    <div class="space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <p class="eyebrow">Worldwide · Open Food Facts</p>
+        <span class="text-[11px] text-[var(--text-muted)]">no account</span>
+      </div>
+      {remoteState === 'loading' && (
+        <div class="space-y-2" aria-busy="true">
+          <Skeleton class="h-[62px] w-full" />
+          <Skeleton class="h-[62px] w-full" />
+        </div>
+      )}
+      {remoteState === 'error' && (
+        <div class="rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 space-y-2">
+          <p class="t-sub">{remoteError}</p>
+          <button
+            type="button"
+            onClick={() => setRemoteRetryKey((k) => k + 1)}
+            class="btn btn-secondary btn-sm"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {remoteState === 'done' && remoteFoods.length === 0 && (
+        <p class="t-sub">Nothing matched “{query.trim()}” in Open Food Facts either.</p>
+      )}
+      {remoteFoods.map((f) => (
+        <FoodRow key={f.id} food={f} onSelect={() => selectFoodItem(f)} />
+      ))}
+      {query.trim().length < 2 && (
+        <p class="t-sub">Type at least two letters to search worldwide.</p>
+      )}
+    </div>
+  );
 
   return (
     <div
-      class="fixed inset-x-0 top-0 bottom-0 z-50 bg-black/75 flex items-end sm:items-center justify-center"
+      class="fixed inset-x-0 top-0 bottom-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-[2px] animate-fade"
       style={
-        vpBox
-          ? { top: `${vpBox.top}px`, height: `${vpBox.height}px`, bottom: 'auto' }
-          : undefined
+        vpBox ? { top: `${vpBox.top}px`, height: `${vpBox.height}px`, bottom: 'auto' } : undefined
       }
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -480,30 +582,27 @@ export function QuickLogModal({
         role="dialog"
         aria-modal="true"
         aria-label="Log food"
-        class="w-full max-w-md bg-[var(--bg)] border-t sm:border border-[var(--border)] rounded-t-[22px] sm:rounded-2xl max-h-[92%] flex flex-col overflow-hidden animate-[sheetUp_180ms_var(--ease-out)] focus:outline-none"
+        class="w-full max-w-md bg-[var(--bg)] border border-[var(--border)] border-b-0 sm:border-b rounded-t-[var(--radius-sheet)] sm:rounded-[var(--radius-sheet)] max-h-[92%] flex flex-col overflow-hidden animate-sheet shadow-[var(--shadow-sheet)] focus:outline-none"
       >
-        {/* iOS Sheet Grabber */}
-        <div class="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+        {/* iOS sheet grabber */}
+        <div class="sm:hidden flex justify-center pt-2.5 shrink-0">
           <span class="w-9 h-1 rounded-full bg-[var(--border-strong)]" />
         </div>
-        {/* Top Bar */}
-        <div class="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-[var(--border)]">
-          <div class="flex items-center gap-1.5">
-            <button
-              onClick={onClose}
-              class="w-11 h-11 md:w-9 md:h-9 -ml-2 md:ml-0 rounded-[10px] bg-[var(--surface)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors duration-150 shrink-0"
-              aria-label="Close"
-            >
-              <IconClose size={16} />
+
+        {/* Top bar */}
+        <div class="px-4 py-2.5 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <button onClick={onClose} class="icon-btn -ml-1.5" aria-label="Close">
+              <IconClose size={18} />
             </button>
-            <span class="text-sm font-semibold tracking-tight text-[var(--text-primary)]">Log food</span>
+            <span class="t-headline truncate">Log food</span>
           </div>
           <div class="relative shrink-0">
             <select
               aria-label="Meal hour"
               value={hour}
               onChange={(e) => setHour(Number((e.target as HTMLSelectElement).value))}
-              class="appearance-none h-11 md:h-9 bg-[var(--surface)] border border-[var(--border)] rounded-[10px] pl-3 pr-7 text-xs font-medium text-[var(--text-primary)] leading-none"
+              class="appearance-none h-9 pl-3 pr-8 rounded-[10px] bg-[var(--surface)] border border-[var(--border)] text-[13px] font-medium text-[var(--text-primary)]"
             >
               {Array.from({ length: 24 }, (_, h) => (
                 <option key={h} value={h}>
@@ -511,278 +610,262 @@ export function QuickLogModal({
                 </option>
               ))}
             </select>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 12 12"
-              class="pointer-events-none w-3 h-3 text-[var(--text-muted)] absolute right-2.5 top-1/2 -translate-y-1/2"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path d="M3 4.5L6 1.5l3 3M3 7.5l3 3 3-3" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
+            <IconChevronDown
+              size={14}
+              class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+            />
           </div>
         </div>
 
-        {/* Selected Food Detail Drawer */}
+        {/* Tabs */}
+        <div class="px-4 pb-3 shrink-0">
+          <div class="seg seg-compact" role="group" aria-label="How to add food">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={tab === t.id}
+                onClick={() => setTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Selected food detail */}
         {selectedFood && preview ? (
-          <div class="p-4 space-y-4 overflow-y-auto">
-            <button
-              onClick={() => setSelectedFood(null)}
-              class="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 transition-colors duration-150"
-            >
-              <IconArrowLeft size={14} />
-              <span>Back to search</span>
-            </button>
+          <>
+            <div class="flex-1 overflow-y-auto px-4 pb-4 space-y-4">
+              <button
+                onClick={() => setSelectedFood(null)}
+                class="btn btn-ghost btn-sm -ml-2 text-[var(--text-secondary)]"
+              >
+                <IconArrowLeft size={14} />
+                <span>Back to search</span>
+              </button>
 
-            <div>
-              <h2 class="text-lg font-medium">{selectedFood.name}</h2>
-              <p class="text-xs text-[var(--text-secondary)]">Base serving: {selectedFood.unitLabel}</p>
-              {selectedFood.source && <p class="text-xs text-[var(--text-secondary)] mt-2">Source: {selectedFood.source}</p>}
-              {selectedFood.notes && <p class="text-xs text-[var(--text-secondary)] mt-2">{selectedFood.notes}</p>}
-            </div>
-
-            {/* Portion */}
-            <div class="bg-[var(--surface)] rounded-2xl p-4 border border-[var(--border)] space-y-3">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex gap-1 bg-[var(--bg)] p-1 rounded-xl border border-[var(--border)]">
-                  {(['grams', 'unit'] as const).map((m) => (
-                    <button
-                      key={m}
-                      onClick={() => setPortionMode(m)}
-                      class={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors duration-150 ${
-                        portionMode === m
-                          ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                          : 'text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      {m === 'grams' ? 'Grams (g)' : 'Unit'}
-                    </button>
-                  ))}
-                </div>
-                {portionMode === 'grams' ? (
-                  <div class="flex items-center gap-1">
-                    {[50, 100, 150, 200, 250].map((g) => (
-                      <button
-                        key={g}
-                        onClick={() => {
-                          setGrams(g);
-                          setGramsInput(String(g));
-                        }}
-                        class={`px-2 py-1 rounded-lg text-[11px] font-medium tabular-nums ${
-                          grams === g
-                            ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                            : 'bg-[var(--surface-raised)] text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {g}g
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <div class="flex items-center gap-1">
-                    {[0.5, 1, 1.5, 2, 3].map((q) => (
-                      <button
-                        key={q}
-                        onClick={() => {
-                          setQuantity(q);
-                          setQuantityInput(String(q));
-                        }}
-                        class={`px-2 py-1 rounded-lg text-[11px] font-medium tabular-nums ${
-                          quantity === q
-                            ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                            : 'bg-[var(--surface-raised)] text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {q}×
-                      </button>
-                    ))}
-                  </div>
+              <div>
+                <h2 class="t-title">{selectedFood.name}</h2>
+                <p class="t-sub mt-1">Base serving: {selectedFood.unitLabel}</p>
+                {selectedFood.source && (
+                  <p class="t-caption mt-1.5 text-[var(--text-muted)]">Source: {selectedFood.source}</p>
+                )}
+                {selectedFood.notes && (
+                  <p class="t-caption mt-1.5 text-[var(--text-muted)]">{selectedFood.notes}</p>
                 )}
               </div>
-              {portionMode === 'grams' ? (
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  step="5"
-                  min="1"
-                  value={gramsInput}
-                  onInput={(e) => {
-                    const raw = (e.target as HTMLInputElement).value;
-                    setGramsInput(raw);
-                    const n = Number(raw);
-                    if (raw !== '' && !Number.isNaN(n) && n >= 1) {
-                      setGrams(n);
-                    }
-                  }}
-                  onBlur={() => {
-                    const n = Number(gramsInput);
-                    const clamped =
-                      gramsInput === '' || Number.isNaN(n) ? grams : Math.max(1, n);
-                    setGrams(clamped);
-                    setGramsInput(String(clamped));
-                  }}
-                  class="w-full h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-sm tabular-nums"
-                />
-              ) : (
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  step="0.25"
-                  min="0.25"
-                  value={quantityInput}
-                  onInput={(e) => {
-                    const raw = (e.target as HTMLInputElement).value;
-                    setQuantityInput(raw);
-                    const n = Number(raw);
-                    if (raw !== '' && !Number.isNaN(n) && n >= 0.25) {
-                      setQuantity(n);
-                    }
-                  }}
-                  onBlur={() => {
-                    const n = Number(quantityInput);
-                    const clamped =
-                      quantityInput === '' || Number.isNaN(n) ? quantity : Math.max(0.25, n);
-                    setQuantity(clamped);
-                    setQuantityInput(String(clamped));
-                  }}
-                  class="w-full h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-sm tabular-nums"
-                />
-              )}
-            </div>
 
-            {/* Preparation Style Modifier */}
-            {selectedFood.prepScalable && (
-              <div class="bg-[var(--surface)] rounded-2xl p-4 border border-[var(--border)] space-y-2">
-                <div class="text-xs text-[var(--text-secondary)]">Cooking style / oil & ghee</div>
-                <div class="grid grid-cols-3 gap-2">
+              <div class="card p-4 space-y-3">
+                <div class="seg" role="group" aria-label="Portion mode">
                   {(
                     [
-                      ['home', 'Home / Light'],
-                      ['standard', 'Standard'],
-                      ['restaurant', 'Hotel / Ghee']
+                      ['grams', 'Grams'],
+                      ['unit', 'Units']
                     ] as const
-                  ).map(([val, label]) => (
+                  ).map(([mode, label]) => (
                     <button
-                      key={val}
-                      onClick={() => setPrepStyle(val)}
-                      class={`py-2 rounded-[10px] text-xs font-medium border transition-colors duration-150 ${
-                        prepStyle === val
-                          ? 'bg-[var(--accent)]/15 border-[var(--accent)] text-[var(--accent)]'
-                          : 'bg-[var(--bg)] border-[var(--border)] text-[var(--text-secondary)]'
-                      }`}
+                      key={mode}
+                      type="button"
+                      aria-pressed={portionMode === mode}
+                      onClick={() => setPortionMode(mode)}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
-              </div>
-            )}
 
-            {/* Macro Preview */}
-            <div class="grid grid-cols-4 gap-2 bg-[var(--surface)] rounded-2xl p-4 border border-[var(--border)] text-center tabular-nums">
-              <div>
-                <div class="text-lg font-medium">{preview.kcal}</div>
-                <div class="text-[11px] text-[var(--text-secondary)]">kcal</div>
-              </div>
-              <div>
-                <div class="text-lg font-medium text-[#C86D6D]">{preview.protein}g</div>
-                <div class="text-[11px] text-[var(--text-secondary)]">Protein</div>
-              </div>
-              <div>
-                <div class="text-lg font-medium text-[#D49B4B]">{preview.fat}g</div>
-                <div class="text-[11px] text-[var(--text-secondary)]">Fat</div>
-              </div>
-              <div>
-                <div class="text-lg font-medium text-[#5B9A6F]">{preview.carbs}g</div>
-                <div class="text-[11px] text-[var(--text-secondary)]">Carbs</div>
-              </div>
-            </div>
+                <div class="flex flex-wrap gap-1.5">
+                  {(portionMode === 'grams' ? [50, 100, 150, 200, 250] : [0.5, 1, 1.5, 2, 3]).map(
+                    (v) => {
+                      const active = portionMode === 'grams' ? grams === v : quantity === v;
+                      return (
+                        <button
+                          key={v}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            if (portionMode === 'grams') {
+                              setGrams(v);
+                              setGramsInput(String(v));
+                            } else {
+                              setQuantity(v);
+                              setQuantityInput(String(v));
+                            }
+                          }}
+                          class="chip h-8 min-h-0 px-2.5 tabular-nums"
+                        >
+                          {portionMode === 'grams' ? `${v}g` : `${v}×`}
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
 
-            <div class="flex gap-2">
+                {portionMode === 'grams' ? (
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="5"
+                    min="1"
+                    aria-label="Portion in grams"
+                    value={gramsInput}
+                    onInput={(e) => {
+                      const raw = (e.target as HTMLInputElement).value;
+                      setGramsInput(raw);
+                      const n = Number(raw);
+                      if (raw !== '' && !Number.isNaN(n) && n >= 1) setGrams(n);
+                    }}
+                    onBlur={() => {
+                      const n = Number(gramsInput);
+                      const clamped = gramsInput === '' || Number.isNaN(n) ? grams : Math.max(1, n);
+                      setGrams(clamped);
+                      setGramsInput(String(clamped));
+                    }}
+                    class="field"
+                  />
+                ) : (
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.25"
+                    min="0.25"
+                    aria-label="Number of servings"
+                    value={quantityInput}
+                    onInput={(e) => {
+                      const raw = (e.target as HTMLInputElement).value;
+                      setQuantityInput(raw);
+                      const n = Number(raw);
+                      if (raw !== '' && !Number.isNaN(n) && n >= 0.25) setQuantity(n);
+                    }}
+                    onBlur={() => {
+                      const n = Number(quantityInput);
+                      const clamped =
+                        quantityInput === '' || Number.isNaN(n) ? quantity : Math.max(0.25, n);
+                      setQuantity(clamped);
+                      setQuantityInput(String(clamped));
+                    }}
+                    class="field"
+                  />
+                )}
+              </div>
+
               {selectedFood.prepScalable && (
-                <button
-                  onClick={handleAddExtraGhee}
-                  class="px-3 h-11 rounded-[10px] bg-[var(--surface-raised)] text-xs text-[var(--text-secondary)] border border-[var(--border)] hover:text-[var(--text-primary)] transition-colors duration-150 shrink-0"
-                >
-                  +1 tsp Ghee
-                </button>
+                <div class="card p-4 space-y-2.5">
+                  <p class="t-caption">Cooking style · oil and ghee</p>
+                  <div class="seg" role="group" aria-label="Cooking style">
+                    {(
+                      [
+                        ['home', 'Home'],
+                        ['standard', 'Standard'],
+                        ['restaurant', 'Hotel']
+                      ] as const
+                    ).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={prepStyle === val}
+                        onClick={() => setPrepStyle(val)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <p class="t-caption text-[var(--text-muted)]">
+                    {prepStyle === 'home'
+                      ? 'Less oil than standard, as cooked at home.'
+                      : prepStyle === 'restaurant'
+                        ? 'Restaurant or hotel style, with extra ghee.'
+                        : 'The default portion in the food table.'}
+                  </p>
+                </div>
               )}
-              <button
-                onClick={() => handleAddSelected(true)}
-                class="px-3 h-11 rounded-[10px] bg-[var(--surface-raised)] text-xs text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg)] transition-colors duration-150 shrink-0"
-              >
-                Add & more
-              </button>
-              <button
-                onClick={() => handleAddSelected(false)}
-                class="flex-1 h-11 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] font-medium text-sm transition-opacity duration-150 hover:opacity-90"
-              >
-                Log {preview.kcal} kcal
-              </button>
-            </div>
-          </div>
-        ) : (
-          <>
-            {/* Mode Tabs */}
-            {addedToast && (
-              <div class="mx-4 mt-3 bg-[var(--surface-raised)] border border-[var(--border-strong)] text-[var(--accent)] text-xs rounded-xl px-3 py-2">
-                {addedToast}
-              </div>
-            )}
-            <div class="px-4 pt-3">
-              <div class="grid grid-cols-2 gap-1 bg-[var(--surface)] p-1 rounded-xl border border-[var(--border)]">
-                {(
-                  [
-                    ['search', 'Search'],
-                    ['mess', 'Mess menu'],
-                    ['library', 'Combos'],
-                    ['quick', 'Quick add']
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    onClick={() => setTab(id)}
-                    class={`min-h-[38px] rounded-lg text-xs font-medium transition-colors duration-150 ${
-                      tab === id
-                        ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {label}
-                  </button>
+
+              <div class="grid grid-cols-4 gap-2 card p-4 text-center">
+                {[
+                  { v: fmt(preview.kcal), l: 'kcal', c: 'var(--text-primary)' },
+                  { v: `${fmt(preview.protein, 1)}g`, l: 'Protein', c: 'var(--macro-protein)' },
+                  { v: `${fmt(preview.fat, 1)}g`, l: 'Fat', c: 'var(--macro-fat)' },
+                  { v: `${fmt(preview.carbs, 1)}g`, l: 'Carbs', c: 'var(--macro-carbs)' }
+                ].map((m) => (
+                  <div key={m.l}>
+                    <p class="t-headline tabular-nums" style={{ color: m.c }}>
+                      {m.v}
+                    </p>
+                    <p class="eyebrow-sm mt-0.5">{m.l}</p>
+                  </div>
                 ))}
               </div>
             </div>
 
-            {tab === 'mess' && (
-              <MessTools foods={allFoods} settings={settings} onUpdateSettings={onUpdateSettings} selectedDate={selectedDate} hour={hour} onLogItems={onLogItems} onClose={onClose} />
+            <div class="shrink-0 border-t border-[var(--border)] bg-[var(--bg)]/95 px-4 py-3 space-y-2">
+              <button
+                onClick={() => handleAddSelected(false)}
+                class="btn btn-primary btn-block"
+              >
+                Log {fmt(preview.kcal)} kcal
+              </button>
+              <div class="flex gap-2">
+                <button onClick={() => handleAddSelected(true)} class="btn btn-secondary flex-1">
+                  Add and keep open
+                </button>
+                {selectedFood.prepScalable && (
+                  <button onClick={handleAddExtraGhee} class="btn btn-secondary shrink-0">
+                    +1 tsp ghee
+                  </button>
+                )}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            {addedToast && (
+              <div class="mx-4 mb-2 rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 py-2 t-caption text-[var(--accent)] shrink-0">
+                {addedToast}
+              </div>
             )}
+
+            {tab === 'mess' && (
+              <MessTools
+                foods={allFoods}
+                settings={settings}
+                onUpdateSettings={onUpdateSettings}
+                selectedDate={selectedDate}
+                hour={hour}
+                onLogItems={onLogItems}
+                onClose={onClose}
+              />
+            )}
+
             {tab === 'search' && (
               <div class="flex-1 flex flex-col min-h-0">
-                <div class="px-4 pt-3 pb-2 space-y-2.5 shrink-0 border-b border-[var(--border)]/60">
-                  <input
-                    ref={searchInputRef}
-                    type="text"
-                    value={query}
-                    onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
-                    placeholder="Search foods, macros, or brands"
-                    class="w-full h-11 bg-[var(--surface)] border border-[var(--border)] rounded-[10px] px-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)]"
-                  />
-
-                  <div class="flex items-center gap-1.5 flex-wrap">
+                <div class="px-4 pb-3 space-y-2.5 shrink-0 border-b border-[var(--border)]">
+                  <div class="relative">
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      value={query}
+                      onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
+                      placeholder="Search foods, macros, or brands"
+                      class="field pr-[50px]"
+                    />
                     <button
                       type="button"
                       onClick={() => setRemoteOn((v) => !v)}
                       aria-pressed={remoteOn}
-                      class={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium border transition-colors duration-150 ${
+                      aria-label="Search worldwide"
+                      title="Search worldwide (Open Food Facts)"
+                      class={`absolute right-1 top-1 w-11 h-11 rounded-[10px] flex items-center justify-center transition-colors duration-150 ${
                         remoteOn
-                          ? 'bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]/40'
-                          : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)]'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
-                      {remoteOn ? 'Worldwide on' : 'Search worldwide'}
+                      <IconGlobe size={18} />
                     </button>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4">
                     <button
                       type="button"
                       onClick={() => {
@@ -790,19 +873,27 @@ export function QuickLogModal({
                         setBarcodeMsg(null);
                       }}
                       aria-pressed={barcodeOpen}
-                      class={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium border transition-colors duration-150 ${
-                        barcodeOpen
-                          ? 'bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]/40'
-                          : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)]'
-                      }`}
+                      class="chip shrink-0"
                     >
-                      Barcode
+                      <IconBarcode size={14} />
+                      <span>Barcode</span>
                     </button>
-                    <span class="text-[10px] text-[var(--text-muted)]">Open Food Facts, no account</span>
+                    <span class="w-px h-5 bg-[var(--border)] shrink-0" />
+                    {CATEGORIES.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        aria-pressed={category === c.id}
+                        onClick={() => setCategory(c.id)}
+                        class="chip shrink-0"
+                      >
+                        {c.label}
+                      </button>
+                    ))}
                   </div>
 
                   {barcodeOpen && (
-                    <div class="space-y-2 bg-[var(--surface)] border border-[var(--border)] rounded-xl p-2.5">
+                    <div class="space-y-2 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-3">
                       {barcodeScanSupported() && (
                         <BarcodeScanner
                           onDetect={(code) => void handleBarcodeLookup(code)}
@@ -817,414 +908,278 @@ export function QuickLogModal({
                           onInput={(e) => setBarcodeText((e.target as HTMLInputElement).value)}
                           placeholder="Barcode number"
                           aria-label="Barcode number"
-                          class="flex-1 min-w-0 h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)]"
+                          class="field field-sm flex-1 min-w-0"
                         />
                         <button
                           type="button"
                           disabled={barcodeBusy || !barcodeText.trim()}
                           onClick={() => void handleBarcodeLookup(barcodeText)}
-                          class="min-h-[40px] px-3 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium disabled:opacity-50"
+                          class="btn btn-primary btn-sm shrink-0"
                         >
                           {barcodeBusy ? 'Looking up' : 'Look up'}
                         </button>
                       </div>
-                      {barcodeMsg && (
-                        <div class="text-[11px] text-[var(--text-secondary)]">{barcodeMsg}</div>
-                      )}
-                    </div>
-                  )}
-
-                  <div class="relative">
-                    <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pr-6">
-                      {(
-                        [
-                          ['all', 'All'],
-                          ['south_breakfast', 'Breakfast'],
-                          ['south_sides', 'Sides'],
-                          ['rice_meals', 'Rice/Meals'],
-                          ['pan_indian', 'Pan-Indian'],
-                          ['fast_food', 'Fast Food'],
-                          ['snacks_beverages', 'Snacks'],
-                          ['staples_protein', 'Protein']
-                        ] as const
-                      ).map(([cat, label]) => (
-                        <button
-                          key={cat}
-                          onClick={() => setCategory(cat)}
-                          class={`px-3 min-h-[36px] rounded-lg text-[11px] font-medium shrink-0 border transition-colors duration-150 ${
-                            category === cat
-                              ? 'bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]/40'
-                              : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)]'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                    <div class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--bg)] to-transparent" />
-                  </div>
-                </div>
-
-                <div class="p-4 flex-1 overflow-y-auto space-y-3">
-
-                {!query && frequent.length > 0 && (
-                  <div class="space-y-2">
-                    <div class="text-xs font-medium text-[var(--text-secondary)]">
-                      Recent & frequent
-                    </div>
-                    {frequent.map((f) => (
-                      <button
-                        key={`freq_${f.id}`}
-                        onClick={() => selectFoodItem(f)}
-                        class="w-full text-left bg-[var(--surface)] hover:bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl px-3 py-2.5 flex items-center justify-between transition-colors duration-150"
-                      >
-                        <div class="min-w-0 pr-2">
-                          <div class="text-sm font-medium truncate flex items-center gap-1.5">
-                            <span class="truncate">{f.name}</span>
-                            {f.estimated && (
-                              <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-raised)] text-[var(--text-muted)] border border-[var(--border)] shrink-0">
-                                est.
-                              </span>
-                            )}
-                          </div>
-                          <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                            {f.unitLabel}
-                            <span class="mx-1.5 text-[var(--text-muted)]">·</span>
-                            <span class="text-[var(--accent)] font-medium">{f.protein}P</span>
-                            <span class="mx-1">{f.fat}F</span>
-                            <span>{f.carbs}C</span>
-                          </div>
-                        </div>
-                        <span class="text-sm font-medium tabular-nums shrink-0">{f.kcal} kcal</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <div class="space-y-2">
-                  {(!remoteOn || results.length > 0) && (
-                    <div class="text-xs font-medium text-[var(--text-secondary)]">
-                      {query ? `Results (${results.length})` : 'Food library'}
-                    </div>
-                  )}
-                  {results
-                    .filter((f) => query || !frequent.some((fq) => fq.id === f.id))
-                    .map((f) => (
-                      <button
-                        key={f.id}
-                        onClick={() => selectFoodItem(f)}
-                        class="w-full text-left bg-[var(--surface)] hover:bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl px-3 py-2.5 flex items-center justify-between transition-colors duration-150"
-                      >
-                        <div class="min-w-0 pr-2">
-                          <div class="text-sm font-medium truncate flex items-center gap-1.5">
-                            <span class="truncate">{f.name}</span>
-                            {f.estimated && (
-                              <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-raised)] text-[var(--text-muted)] border border-[var(--border)] shrink-0">
-                                est.
-                              </span>
-                            )}
-                            {f.imported?.provider === 'openfoodfacts' ? (
-                              <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--accent)]/15 text-[var(--accent)] shrink-0">
-                                OFF
-                              </span>
-                            ) : (
-                              f.isCustom && (
-                                <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--accent)]/15 text-[var(--accent)] shrink-0">
-                                  Local
-                                </span>
-                              )
-                            )}
-                          </div>
-                          <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                            {f.unitLabel}
-                            <span class="mx-1.5 text-[var(--text-muted)]">·</span>
-                            <span class="text-[var(--accent)] font-medium">{f.protein}P</span>
-                            <span class="mx-1">{f.fat}F</span>
-                            <span>{f.carbs}C</span>
-                          </div>
-                        </div>
-                        <span class="text-sm font-medium tabular-nums shrink-0">{f.kcal} kcal</span>
-                      </button>
-                    ))}
-                  {remoteOn && (
-                    <div class="space-y-2 pt-1">
-                      <div class="flex items-center justify-between gap-2">
-                        <div class="text-xs font-medium text-[var(--text-secondary)]">
-                          Worldwide{remoteState === 'done' ? ` (${remoteFoods.length})` : ''}
-                        </div>
-                        <div class="text-[10px] text-[var(--text-muted)]">Open Food Facts</div>
-                      </div>
-                      {remoteState === 'loading' && (
-                        <div class="text-[11px] text-[var(--text-secondary)]">Searching Open Food Facts…</div>
-                      )}
-                      {remoteState === 'error' && remoteError && (
-                        <div class="text-[11px] text-[var(--text-secondary)]">{remoteError}</div>
-                      )}
-                      {remoteState === 'done' && remoteFoods.length === 0 && (
-                        <div class="text-[11px] text-[var(--text-secondary)]">
-                          Nothing matched &ldquo;{query.trim()}&rdquo; there either.
-                        </div>
-                      )}
-                      {remoteFoods.map((f) => (
-                        <button
-                          key={f.id}
-                          onClick={() => selectFoodItem(f)}
-                          class="w-full text-left bg-[var(--surface)] hover:bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl px-3 py-2.5 flex items-center justify-between transition-colors duration-150"
-                        >
-                          <div class="min-w-0 pr-2">
-                            <div class="text-sm font-medium truncate flex items-center gap-1.5">
-                              <span class="truncate">{f.name}</span>
-                              {f.estimated && (
-                                <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-raised)] text-[var(--text-muted)] border border-[var(--border)] shrink-0">
-                                  est.
-                                </span>
-                              )}
-                              <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--accent)]/15 text-[var(--accent)] shrink-0">
-                                OFF
-                              </span>
-                            </div>
-                            <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                              {f.unitLabel}
-                              <span class="mx-1.5 text-[var(--text-muted)]">·</span>
-                              <span class="text-[var(--accent)] font-medium">{f.protein}P</span>
-                              <span class="mx-1">{f.fat}F</span>
-                              <span>{f.carbs}C</span>
-                            </div>
-                          </div>
-                          <span class="text-sm font-medium tabular-nums shrink-0">{f.kcal} kcal</span>
-                        </button>
-                      ))}
-                      {remoteOn && query.trim().length < 2 && (
-                        <div class="text-[11px] text-[var(--text-secondary)]">
-                          Type at least two letters to search the worldwide database.
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {results.length === 0 && remoteFoods.length === 0 && (
-                    <div class="text-center py-4 space-y-2.5">
-                      <div class="text-xs text-[var(--text-secondary)]">
-                        No match found for &ldquo;{query.trim()}&rdquo;.
-                      </div>
-                      {query.trim() && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setQaName(query.trim());
-                            setQaNameManual(true);
-                            setSaveToLibrary(true);
-                            setTab('quick');
-                          }}
-                          class="min-h-[44px] px-4 py-2 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium transition-opacity duration-150 hover:opacity-90"
-                        >
-                          Quick add &ldquo;{query.trim()}&rdquo;
-                        </button>
-                      )}
+                      {barcodeMsg && <p class="t-caption">{barcodeMsg}</p>}
                     </div>
                   )}
                 </div>
+
+                <div class="px-4 py-3 flex-1 overflow-y-auto space-y-4">
+                  {showWorldwideFirst && worldwideBlock}
+
+                  {!query && frequent.length > 0 && (
+                    <div class="space-y-2">
+                      <p class="eyebrow">Recent and frequent</p>
+                      {frequent.map((f) => (
+                        <FoodRow key={`freq_${f.id}`} food={f} onSelect={() => selectFoodItem(f)} />
+                      ))}
+                    </div>
+                  )}
+
+                  {results.length > 0 && (
+                    <div class="space-y-2">
+                      <p class="eyebrow">
+                        {query ? `Your library · ${results.length}` : 'Food library'}
+                      </p>
+                      {results
+                        .filter((f) => query || !frequent.some((fq) => fq.id === f.id))
+                        .map((f) => (
+                          <FoodRow key={f.id} food={f} onSelect={() => selectFoodItem(f)} />
+                        ))}
+                    </div>
+                  )}
+
+                  {!showWorldwideFirst && remoteOn && worldwideBlock}
+
+                  {results.length === 0 && !(remoteOn && query.trim().length >= 2) && (
+                    <EmptyState
+                      title={`No match for “${query.trim()}”`}
+                      body="Nothing in your library. Add it once with Quick add, or search the worldwide database if you are online."
+                      action={
+                        <div class="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQaName(query.trim());
+                              setQaNameManual(true);
+                              setSaveToLibrary(true);
+                              setTab('quick');
+                            }}
+                            class="btn btn-primary btn-sm"
+                          >
+                            Quick add “{query.trim()}”
+                          </button>
+                          {!remoteOn && (
+                            <button
+                              type="button"
+                              onClick={() => setRemoteOn(true)}
+                              class="btn btn-secondary btn-sm"
+                            >
+                              Search worldwide
+                            </button>
+                          )}
+                        </div>
+                      }
+                    />
+                  )}
                 </div>
               </div>
             )}
 
             {tab === 'library' && (
-              <div class="p-4 flex-1 overflow-y-auto space-y-3">
-                <div class="text-xs font-medium text-[var(--text-secondary)]">
-                  1-tap South & Pan-Indian combos
+              <div class="px-4 py-3 flex-1 overflow-y-auto space-y-4">
+                <div class="space-y-2">
+                  <p class="eyebrow">One-tap combos</p>
+                  {COMBO_PRESETS.map((c) => {
+                    const totals = c.items.reduce(
+                      (acc, item) => {
+                        const f = foodsById.get(item.foodId);
+                        if (!f) return acc;
+                        const m = scaleMacros(f, item.quantity, item.prepStyle);
+                        return {
+                          kcal: acc.kcal + m.kcal,
+                          p: acc.p + m.protein,
+                          f: acc.f + m.fat,
+                          c: acc.c + m.carbs
+                        };
+                      },
+                      { kcal: 0, p: 0, f: 0, c: 0 }
+                    );
+                    return (
+                      <button
+                        key={c.id}
+                        onClick={() => handleLogCombo(c.name, c.items)}
+                        class="w-full text-left rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-3.5 flex items-center justify-between gap-3 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]"
+                      >
+                        <span class="min-w-0">
+                          <span class="t-body font-medium block">{c.name}</span>
+                          <span class="t-caption block mt-0.5">{c.subtitle}</span>
+                          <span class="t-caption block tabular-nums mt-1 text-[var(--text-muted)]">
+                            {Math.round(totals.p)}P {Math.round(totals.f)}F {Math.round(totals.c)}C
+                          </span>
+                        </span>
+                        <span class="text-right shrink-0">
+                          <span class="t-body font-semibold tabular-nums block">
+                            {fmt(totals.kcal)}
+                          </span>
+                          <span class="text-[11px] text-[var(--text-muted)]">kcal</span>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                {COMBO_PRESETS.map((c) => {
-                  const totals = c.items.reduce(
-                    (acc, item) => {
-                      const f = foodsById.get(item.foodId);
-                      if (!f) return acc;
-                      const m = scaleMacros(f, item.quantity, item.prepStyle);
-                      return {
-                        kcal: acc.kcal + m.kcal,
-                        p: acc.p + m.protein,
-                        f: acc.f + m.fat,
-                        c: acc.c + m.carbs
-                      };
-                    },
-                    { kcal: 0, p: 0, f: 0, c: 0 }
-                  );
-                  return (
-                    <button
-                      key={c.id}
-                      onClick={() => handleLogCombo(c.name, c.items)}
-                      class="w-full text-left bg-[var(--surface)] hover:bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-3 flex items-center justify-between gap-3 transition-colors duration-150"
-                    >
-                      <div class="min-w-0">
-                        <div class="text-sm font-medium text-[var(--text-primary)]">{c.name}</div>
-                        <div class="text-xs text-[var(--text-secondary)] mt-0.5">{c.subtitle}</div>
-                        <div class="text-[11px] text-[var(--text-muted)] mt-1 tabular-nums">
-                          {Math.round(totals.p)}P {Math.round(totals.f)}F {Math.round(totals.c)}C
-                        </div>
-                      </div>
-                      <span class="text-sm font-medium tabular-nums shrink-0">
-                        {Math.round(totals.kcal)} kcal
-                      </span>
-                    </button>
-                  );
-                })}
 
-                {recipes.length > 0 && (
-                  <>
-                    <div class="text-xs font-medium text-[var(--text-secondary)] pt-2">
-                      Your saved recipes
-                    </div>
-                    {recipes.map((r) => (
+                <div class="space-y-2">
+                  <p class="eyebrow">Your saved recipes</p>
+                  {recipes.length === 0 ? (
+                    <EmptyState
+                      title="No saved recipes yet"
+                      body="Log a meal, then open it and tap Save as recipe to reuse the whole plate in one tap."
+                    />
+                  ) : (
+                    recipes.map((r) => (
                       <div
                         key={r.id}
-                        class="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl p-3 flex items-center justify-between gap-2"
+                        class="w-full rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-3.5 flex items-center justify-between gap-2"
                       >
                         <button
                           onClick={() => handleLogCombo(r.name, r.items)}
-                          class="flex-1 text-left min-w-0 hover:opacity-80 transition-opacity duration-150"
+                          class="flex-1 text-left min-w-0"
                         >
-                          <div class="text-sm font-medium truncate">{r.name}</div>
-                          <div class="text-xs text-[var(--text-secondary)]">{r.items.length} items</div>
+                          <span class="t-body font-medium block truncate">{r.name}</span>
+                          <span class="t-caption block">
+                            {r.items.length} {r.items.length === 1 ? 'item' : 'items'}
+                          </span>
                         </button>
                         <button
                           onClick={() => onDeleteRecipe(r.id)}
-                          class="w-11 h-11 -mr-2 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors duration-150 shrink-0"
+                          class="icon-btn w-10 h-10 hover:text-[var(--danger)]"
                           aria-label={`Delete recipe ${r.name}`}
                         >
                           <IconClose size={15} />
                         </button>
                       </div>
-                    ))}
-                  </>
-                )}
+                    ))
+                  )}
+                </div>
               </div>
             )}
 
             {tab === 'quick' && (
-              <form onSubmit={handleQuickAddSubmit} class="p-4 pb-8 flex-1 overflow-y-auto space-y-3">
-                <div>
-                  <label class="text-xs text-[var(--text-secondary)] block mb-1">
-                    Add with words <span class="text-[var(--text-muted)]">(auto-fills kcal, P, F, C)</span>
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={qaWords}
-                    onInput={(e) => handleQaWordsInput((e.target as HTMLTextAreaElement).value)}
-                    placeholder="e.g. 165 calories, 31 g of protein, 3.6–4 g of fat, and 0 g of carbs"
-                    class="w-full bg-[var(--surface)] border border-[var(--border)] rounded-[10px] px-3 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] resize-none"
-                  />
-                </div>
-                <div>
-                  <label class="text-xs text-[var(--text-secondary)] block mb-1">Meal / food name</label>
-                  <input
-                    type="text"
-                    value={qaName}
-                    onInput={(e) => {
-                      const v = (e.target as HTMLInputElement).value;
-                      setQaName(v);
-                      setQaNameManual(v.trim().length > 0);
-                    }}
-                    placeholder="Label (e.g., Chicken Breast, Home Dinner)"
-                    class="w-full h-10 bg-[var(--surface)] border border-[var(--border)] rounded-[10px] px-3 text-sm"
-                  />
-                </div>
-                <div class="grid grid-cols-2 gap-2">
+              <form onSubmit={handleQuickAddSubmit} class="flex-1 flex flex-col min-h-0">
+                <div class="px-4 py-3 flex-1 overflow-y-auto space-y-3.5">
                   <div>
-                    <label class="text-xs text-[var(--text-secondary)] block mb-1">Calories (kcal)</label>
-                    <input
-                      type="number"
-                      step="1"
-                      placeholder="e.g. 350"
-                      value={qaKcal}
-                      onInput={(e) => setQaKcal((e.target as HTMLInputElement).value)}
-                      class="w-full h-10 bg-[var(--surface)] border border-[var(--border)] rounded-[10px] px-3 text-sm tabular-nums"
+                    <label class="label" for="qa-words">
+                      Add with words
+                    </label>
+                    <textarea
+                      id="qa-words"
+                      rows={2}
+                      value={qaWords}
+                      onInput={(e) => handleQaWordsInput((e.target as HTMLTextAreaElement).value)}
+                      placeholder="e.g. 165 calories, 31 g protein, 4 g fat, 0 g carbs"
+                      class="field h-auto py-2.5 resize-none leading-relaxed"
                     />
+                    <p class="t-caption mt-1 text-[var(--text-muted)]">
+                      Calories, protein, fat and carbs are picked out automatically.
+                    </p>
                   </div>
+
                   <div>
-                    <label class="text-xs text-[var(--text-secondary)] block mb-1">
-                      Protein (g) <span class="text-[var(--text-muted)]">(optional)</span>
+                    <label class="label" for="qa-name">
+                      Meal or food name
                     </label>
                     <input
-                      type="number"
-                      step="0.1"
-                      placeholder="0"
-                      value={qaP}
-                      onInput={(e) => setQaP((e.target as HTMLInputElement).value)}
-                      class="w-full h-10 bg-[var(--surface)] border border-[var(--border)] rounded-[10px] px-3 text-sm tabular-nums"
+                      id="qa-name"
+                      type="text"
+                      value={qaName}
+                      onInput={(e) => {
+                        const v = (e.target as HTMLInputElement).value;
+                        setQaName(v);
+                        setQaNameManual(v.trim().length > 0);
+                      }}
+                      placeholder="e.g. Chicken breast, Home dinner"
+                      class="field"
                     />
                   </div>
-                  <div>
-                    <label class="text-xs text-[var(--text-secondary)] block mb-1">
-                      Fat (g) <span class="text-[var(--text-muted)]">(optional)</span>
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      placeholder="0"
-                      value={qaF}
-                      onInput={(e) => setQaF((e.target as HTMLInputElement).value)}
-                      class="w-full h-10 bg-[var(--surface)] border border-[var(--border)] rounded-[10px] px-3 text-sm tabular-nums"
-                    />
+
+                  <div class="grid grid-cols-2 gap-2.5">
+                    {[
+                      { id: 'qa-kcal', label: 'Calories (kcal)', value: qaKcal, set: setQaKcal, step: '1', ph: 'e.g. 350' },
+                      { id: 'qa-p', label: 'Protein (g)', value: qaP, set: setQaP, step: '0.1', ph: '0' },
+                      { id: 'qa-f', label: 'Fat (g)', value: qaF, set: setQaF, step: '0.1', ph: '0' },
+                      { id: 'qa-c', label: 'Carbs (g)', value: qaC, set: setQaC, step: '0.1', ph: '0' }
+                    ].map((f) => (
+                      <div key={f.id}>
+                        <label class="label" for={f.id}>
+                          {f.label}
+                        </label>
+                        <input
+                          id={f.id}
+                          type="number"
+                          step={f.step}
+                          inputMode="decimal"
+                          placeholder={f.ph}
+                          value={f.value}
+                          onInput={(e) => f.set((e.target as HTMLInputElement).value)}
+                          class="field"
+                        />
+                      </div>
+                    ))}
                   </div>
-                  <div>
-                    <label class="text-xs text-[var(--text-secondary)] block mb-1">
-                      Carbs (g) <span class="text-[var(--text-muted)]">(optional)</span>
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      placeholder="0"
-                      value={qaC}
-                      onInput={(e) => setQaC((e.target as HTMLInputElement).value)}
-                      class="w-full h-10 bg-[var(--surface)] border border-[var(--border)] rounded-[10px] px-3 text-sm tabular-nums"
+
+                  <div class="card-flat p-3.5">
+                    <Switch
+                      checked={saveToLibrary}
+                      onChange={setSaveToLibrary}
+                      label="Save this to My Foods"
                     />
+                    {saveToLibrary && (
+                      <div class="grid grid-cols-3 gap-2 mt-2.5">
+                        <div class="col-span-2">
+                          <label class="label" for="qa-unit">
+                            Serving label
+                          </label>
+                          <input
+                            id="qa-unit"
+                            type="text"
+                            value={qaUnit}
+                            onInput={(e) => setQaUnit((e.target as HTMLInputElement).value)}
+                            placeholder="1 serving"
+                            class="field field-sm"
+                          />
+                        </div>
+                        <div>
+                          <label class="label" for="qa-grams">
+                            Grams
+                          </label>
+                          <input
+                            id="qa-grams"
+                            type="number"
+                            min="1"
+                            inputMode="numeric"
+                            value={qaGramsPerUnit}
+                            onInput={(e) => setQaGramsPerUnit((e.target as HTMLInputElement).value)}
+                            placeholder="100"
+                            class="field field-sm"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
+
+                  {qaError && <p class="t-caption text-[var(--danger)]">{qaError}</p>}
                 </div>
-                <Switch
-                  checked={saveToLibrary}
-                  onChange={setSaveToLibrary}
-                  label="Save to My Foods"
-                />
-                {saveToLibrary && (
-                  <div class="grid grid-cols-3 gap-2">
-                    <div class="col-span-2">
-                      <label class="text-[11px] text-[var(--text-muted)] block mb-1">Serving label</label>
-                      <input
-                        type="text"
-                        value={qaUnit}
-                        onInput={(e) => setQaUnit((e.target as HTMLInputElement).value)}
-                        placeholder="1 serving"
-                        class="w-full h-10 bg-[var(--surface)] border border-[var(--border)] rounded-[10px] px-3 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label class="text-[11px] text-[var(--text-muted)] block mb-1">Grams</label>
-                      <input
-                        type="number"
-                        min="1"
-                        value={qaGramsPerUnit}
-                        onInput={(e) => setQaGramsPerUnit((e.target as HTMLInputElement).value)}
-                        placeholder="100"
-                        class="w-full h-10 bg-[var(--surface)] border border-[var(--border)] rounded-[10px] px-2.5 text-xs tabular-nums"
-                      />
-                    </div>
-                  </div>
-                )}
-                {qaError && (
-                  <div class="text-xs text-[var(--danger)]">{qaError}</div>
-                )}
+
                 {(() => {
                   const hasAnyMacro =
                     Number(qaKcal) > 0 || Number(qaP) > 0 || Number(qaF) > 0 || Number(qaC) > 0;
                   return (
-                    <button
-                      type="submit"
-                      disabled={!hasAnyMacro}
-                      class={`w-full h-11 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] font-medium text-sm transition-opacity duration-150 ${
-                        !hasAnyMacro ? 'opacity-45 cursor-not-allowed' : 'hover:opacity-90'
-                      }`}
-                    >
-                      {saveToLibrary && qaName.trim() ? 'Save & add to log' : 'Add to log'}
-                    </button>
+                    <div class="shrink-0 border-t border-[var(--border)] px-4 py-3">
+                      <button type="submit" disabled={!hasAnyMacro} class="btn btn-primary btn-block">
+                        {saveToLibrary && qaName.trim() ? 'Save and add to log' : 'Add to log'}
+                      </button>
+                    </div>
                   );
                 })()}
               </form>

@@ -169,3 +169,47 @@ export function IconDownload({ size = 14, class: className }: IconProps) {
     </Svg>
   );
 }
+
+export function IconGlobe({ size = 16, class: className }: IconProps) {
+  return (
+    <Svg size={size} class={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18z" />
+    </Svg>
+  );
+}
+
+export function IconBarcode({ size = 16, class: className }: IconProps) {
+  return (
+    <Svg size={size} class={className}>
+      <path d="M4 5v14M7 5v14M10.5 5v14M14 5v9M17 5v14M20 5v14" />
+    </Svg>
+  );
+}
+
+export function IconCheck({ size = 16, class: className }: IconProps) {
+  return (
+    <Svg size={size} class={className}>
+      <path d="M20 6L9 17l-5-5" />
+    </Svg>
+  );
+}
+
+export function IconSearch({ size = 16, class: className }: IconProps) {
+  return (
+    <Svg size={size} class={className}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </Svg>
+  );
+}
+
+export function IconFlame({ size = 16, class: className }: IconProps) {
+  return (
+    <Svg size={size} class={className}>
+      <path d="M12 3c3 4 5 6 5 9a5 5 0 0 1-10 0c0-1.6.8-3 2-4.4" />
+      <path d="M12 21a3 3 0 0 0 3-3c0-1.6-1.2-2.6-3-5-1.8 2.4-3 3.4-3 5a3 3 0 0 0 3 3z" />
+    </Svg>
+  );
+}

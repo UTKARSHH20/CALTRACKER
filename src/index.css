@@ -1,78 +1,153 @@
 @import "tailwindcss";
 
+/* ============================================================================
+   CALTRACKER design system
+   ----------------------------------------------------------------------------
+   One place for the tokens the whole app reads: colour roles, type scale,
+   spacing rhythm, shape, elevation and motion. Screens compose the primitives
+   below (.card, .btn, .field, .seg, .chip, .meter, .empty) instead of inventing
+   new sizes, radii or greys. The warm dark palette and amber accent are the
+   app's identity and are kept; what changes is that everything now derives
+   from these values instead of ad-hoc hex codes and 10px text.
+   ========================================================================== */
+
 @layer base {
   :root {
     color-scheme: dark;
+
+    /* --- colour roles ---------------------------------------------------- */
     --bg: #121210;
-    --surface: #191917;
-    --surface-raised: #22221f;
+    --bg-elevated: #171715;
+    --surface: #1b1b18;
+    --surface-raised: #242420;
+    --surface-sunken: #0e0e0c;
     --border: rgba(236, 234, 228, 0.09);
-    --border-strong: rgba(236, 234, 228, 0.16);
-    --text-primary: #eceae4;
-    --text-secondary: #b5b0a7;
-    --text-muted: #a09b92;
+    --border-strong: rgba(236, 234, 228, 0.18);
+    --text-primary: #f3f1ea;
+    --text-secondary: #b7b2a9;
+    --text-muted: #948f86;
+
     --accent: #d98b3a;
-    --accent-ink: #121210;
-    --positive: #5b9a6f;
-    --warning: #c87a4b;
-    --danger: #c85c5c;
-    --highlight: rgba(255, 255, 255, 0.06);
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --accent-ink: #17140f;
+    --accent-soft: rgba(217, 139, 58, 0.14);
+    --accent-line: rgba(217, 139, 58, 0.45);
+
+    --positive: #6aa87d;
+    --warning: #cf8552;
+    --danger: #d2685e;
+
+    /* Macro colours are deliberately not the accent: fat used to sit a shade
+       away from amber, which made the two bars read as the same series. */
+    --macro-protein: #d08b8b;
+    --macro-fat: #c9a86b;
+    --macro-carbs: #87ab85;
+    --macro-fiber: #9b958b;
+
+    --highlight: rgba(255, 255, 255, 0.055);
+    --grid-line: rgba(236, 234, 228, 0.14);
+    --scrim: rgba(8, 8, 7, 0.72);
+
+    /* --- shape ----------------------------------------------------------- */
+    --radius-card: 20px;
+    --radius-control: 12px;
+    --radius-field: 12px;
+    --radius-sheet: 24px;
+    --radius-pill: 999px;
+
+    /* --- elevation ------------------------------------------------------- */
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-2: 0 18px 40px -24px rgba(0, 0, 0, 0.8);
+    --shadow-sheet: 0 -16px 48px -16px rgba(0, 0, 0, 0.75);
+    --shadow-card: var(--shadow-1);
+
+    /* --- motion ---------------------------------------------------------- */
+    --dur-1: 120ms;
+    --dur-2: 180ms;
+    --dur-3: 260ms;
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   :root[data-theme="light"] {
     color-scheme: light;
-    --bg: #f6f5f1;
+    --bg: #f7f6f2;
+    --bg-elevated: #ffffff;
     --surface: #ffffff;
-    --surface-raised: #eceae3;
+    --surface-raised: #efece4;
+    --surface-sunken: #eceae2;
     --border: rgba(24, 24, 22, 0.1);
     --border-strong: rgba(24, 24, 22, 0.2);
-    --text-primary: #181816;
-    --text-secondary: #52504a;
-    --text-muted: #5e5b54;
+    --text-primary: #1a1a17;
+    --text-secondary: #54524c;
+    --text-muted: #6b6860;
     --accent-ink: #ffffff;
+    --accent-soft: rgba(217, 139, 58, 0.16);
+    --accent-line: rgba(184, 108, 31, 0.45);
     --positive: #3d7a51;
     --warning: #b36234;
     --danger: #b54545;
-    --highlight: rgba(255, 255, 255, 0.85);
-    --shadow-card: 0 2px 8px rgba(24, 24, 22, 0.05);
+    --macro-protein: #b06262;
+    --macro-fat: #a5813c;
+    --macro-carbs: #4e7f52;
+    --macro-fiber: #77726a;
+    --highlight: rgba(255, 255, 255, 0.9);
+    --grid-line: rgba(24, 24, 22, 0.14);
+    --scrim: rgba(24, 24, 22, 0.38);
+    --shadow-1: 0 1px 2px rgba(24, 24, 22, 0.06);
+    --shadow-2: 0 18px 40px -28px rgba(24, 24, 22, 0.3);
+    --shadow-sheet: 0 -16px 48px -20px rgba(24, 24, 22, 0.28);
   }
 
   :root[data-accent="amber"] {
     --accent: #d98b3a;
-    --accent-ink: #121210;
+    --accent-ink: #17140f;
+    --accent-soft: rgba(217, 139, 58, 0.14);
+    --accent-line: rgba(217, 139, 58, 0.45);
   }
   :root[data-theme="light"][data-accent="amber"] {
     --accent: #b86c1f;
     --accent-ink: #ffffff;
+    --accent-soft: rgba(184, 108, 31, 0.14);
+    --accent-line: rgba(184, 108, 31, 0.42);
   }
 
   :root[data-accent="sage"] {
     --accent: #4e9f76;
-    --accent-ink: #121210;
+    --accent-ink: #0f1712;
+    --accent-soft: rgba(78, 159, 118, 0.15);
+    --accent-line: rgba(78, 159, 118, 0.45);
   }
   :root[data-theme="light"][data-accent="sage"] {
     --accent: #367b58;
     --accent-ink: #ffffff;
+    --accent-soft: rgba(54, 123, 88, 0.14);
+    --accent-line: rgba(54, 123, 88, 0.42);
   }
 
   :root[data-accent="copper"] {
     --accent: #c86d4b;
-    --accent-ink: #121210;
+    --accent-ink: #17120f;
+    --accent-soft: rgba(200, 109, 75, 0.15);
+    --accent-line: rgba(200, 109, 75, 0.45);
   }
   :root[data-theme="light"][data-accent="copper"] {
     --accent: #a85233;
     --accent-ink: #ffffff;
+    --accent-soft: rgba(168, 82, 51, 0.14);
+    --accent-line: rgba(168, 82, 51, 0.42);
   }
 
   :root[data-accent="slate"] {
     --accent: #6894c8;
-    --accent-ink: #121210;
+    --accent-ink: #0f1319;
+    --accent-soft: rgba(104, 148, 200, 0.15);
+    --accent-line: rgba(104, 148, 200, 0.45);
   }
   :root[data-theme="light"][data-accent="slate"] {
     --accent: #3c699e;
     --accent-ink: #ffffff;
+    --accent-soft: rgba(60, 105, 158, 0.14);
+    --accent-line: rgba(60, 105, 158, 0.42);
   }
 
   *,
@@ -104,64 +179,425 @@
     background-color: var(--bg);
     color: var(--text-primary);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
     font-variant-numeric: tabular-nums;
-    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   button:focus-visible,
   a:focus-visible,
-  input:focus-visible,
   select:focus-visible,
   textarea:focus-visible,
   [tabindex]:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+
+  /* Inputs ring instead of outline: an outline plus the field border read as a
+     double border and looked like a bug. */
+  input:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+  }
+}
+
+/* ============================================================================
+   Type scale
+   ========================================================================== */
+
+.t-display {
+  font-size: 2.125rem;
+  line-height: 1.04;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+.t-title {
+  font-size: 1.375rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+}
+
+.t-headline {
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+.t-body {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.t-sub {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.t-caption {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Kept for the narrow three-up tiles on phones. */
+.eyebrow-sm {
+  font-size: 0.625rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-.card-surface {
+/* ============================================================================
+   Surfaces
+   ========================================================================== */
+
+.card-surface,
+.card {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: inset 0 1px 0 var(--highlight), var(--shadow-card);
+  border-radius: var(--radius-card);
+  box-shadow: inset 0 1px 0 var(--highlight), var(--shadow-1);
 }
 
 .card-hero {
-  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface) 100%);
+  position: relative;
+  background:
+    radial-gradient(120% 140% at 12% 0%, var(--accent-soft) 0%, transparent 58%),
+    linear-gradient(180deg, var(--surface-raised) 0%, var(--surface) 100%);
   border: 1px solid var(--border-strong);
-  box-shadow: inset 0 1px 0 var(--highlight), var(--shadow-card);
+  border-radius: var(--radius-card);
+  box-shadow: inset 0 1px 0 var(--highlight), var(--shadow-2);
 }
 
 :root[data-theme="light"] .card-hero {
-  background: var(--surface);
+  background:
+    radial-gradient(120% 140% at 10% 0%, var(--accent-soft) 0%, transparent 60%),
+    var(--surface);
   border: 1px solid var(--border);
 }
 
-.eyebrow {
-  font-size: 11px;
+.card-flat {
+  background-color: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.divider {
+  height: 1px;
+  background: var(--border);
+}
+
+/* ============================================================================
+   Controls
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    transform var(--dur-1) var(--ease-out),
+    opacity var(--dur-2) var(--ease-out);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* A disabled primary should look inactive, not like a muddy amber button. */
+.btn-primary:disabled {
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.btn-secondary {
+  background: var(--surface-raised);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--surface-raised);
+}
+
+.btn-soft {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.btn-sm {
+  min-height: 36px;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+  border-radius: 10px;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+/* Segmented control: one container, equal segments, the selected segment is a
+   tinted pill. Solid amber is reserved for the screen's primary action. */
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.seg > button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 0.5rem;
+  border-radius: 11px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+.seg > button[aria-pressed="true"],
+.seg > button[aria-selected="true"],
+.seg > button[data-active="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+/* Chip: filters, toggles, category rows. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 34px;
+  padding: 0 0.7rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+
+.chip[aria-pressed="true"],
+.chip[data-active="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.seg-compact > button {
+  font-size: 0.75rem;
+  padding: 0 0.25rem;
+}
+
+.chip:hover:not([aria-pressed="true"]) {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.field {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-field);
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+
+.field::placeholder {
   color: var(--text-muted);
 }
 
-/* Compact eyebrow for narrow three-up stat cards on phones. */
-.eyebrow-sm {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  line-height: 1.2;
+.field:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: none;
 }
+
+.field-sm {
+  min-height: 38px;
+  font-size: 0.8125rem;
+}
+
+.label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* Progress meter used for calories and macros. */
+.meter {
+  margin-top: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width var(--dur-3) var(--ease-out);
+}
+
+/* Icon-only tap target that still meets 44px. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  transition:
+    color var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+.icon-btn:hover {
+  color: var(--text-primary);
+  background: var(--surface-raised);
+}
+
+/* ============================================================================
+   Empty, loading and error states
+   ========================================================================== */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  background: linear-gradient(180deg, var(--surface) 0%, transparent 100%);
+}
+
+.empty-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.empty-body {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  max-width: 42ch;
+}
+
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-raised) 0%,
+    var(--surface) 50%,
+    var(--surface-raised) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton 1.4s var(--ease-in-out) infinite;
+}
+
+/* ============================================================================
+   Motion
+   ========================================================================== */
 
 @keyframes sheetUp {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.99);
+    transform: translateY(18px) scale(0.995);
   }
   to {
     opacity: 1;
@@ -169,10 +605,19 @@
   }
 }
 
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes toastIn {
   from {
     opacity: 0;
-    transform: translate(-50%, 8px);
+    transform: translate(-50%, 10px);
   }
   to {
     opacity: 1;
@@ -180,7 +625,38 @@
   }
 }
 
-/* Hide scrollbars cleanly on horizontal week strips */
+@keyframes skeleton {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.animate-sheet {
+  animation: sheetUp var(--dur-3) var(--ease-out);
+}
+
+.animate-fade {
+  animation: fadeIn var(--dur-2) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* ============================================================================
+   Utilities
+   ========================================================================== */
+
+/* Hide scrollbars cleanly on horizontal strips */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -197,42 +673,3 @@
     font-size: 16px !important;
   }
 }
-
-
-/* Mess menu panel. Colours come from the theme variables above; nothing here
-   may redefine the palette, or it would override the accent picker. */
-.mess-tools { min-height: 0; color: var(--text-primary); }
-.mess-tools h2 { font-size: 1.35rem; font-weight: 700; letter-spacing: -.035em; }
-.mess-tools p, .mess-tools small { color: var(--text-secondary); font-size: .82rem; }
-.mess-tools small { display: block; margin-top: .2rem; }
-.mess-tools input:not([type="checkbox"]) {
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  background: var(--surface);
-  padding: .55rem .7rem;
-  color: var(--text-primary);
-  max-width: 100%;
-}
-.mess-tools input[type="checkbox"] { accent-color: var(--accent); width: 1.2rem; height: 1.2rem; }
-.mess-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .75rem;
-  padding: .75rem;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  text-align: left;
-}
-.mess-row strong { font-size: .9rem; font-weight: 600; }
-.mess-row button, .mess-tools summary { color: var(--accent); font-size: .8rem; cursor: pointer; }
-.mess-action {
-  width: 100%;
-  border-radius: 12px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 700;
-  padding: .75rem;
-}
-.mess-action:disabled { opacity: .45; cursor: not-allowed; }
