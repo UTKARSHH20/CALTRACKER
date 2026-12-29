@@ -114,7 +114,7 @@ Release builds need four repository secrets (`CALTRACKER_KEYSTORE_BASE64`, `CALT
 - No cloud sync or multi-device merge. Backups are the transfer mechanism.
 - Adaptive TDEE stays locked until 10 logged days and 3 weigh-ins.
 - Indian and Odia food first; anything else is a custom food.
-- Saved combos and CSV export are web-only, and encrypted backups restore in the web app only.
+- Saved combos, user-made recipes, CSV export and encrypted backup restore work on both web and Android.
 
 ## License
 
