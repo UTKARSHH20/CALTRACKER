@@ -49,7 +49,10 @@ import androidx.navigation.compose.rememberNavController
 import com.onlynaren.openmycaltracker.data.DayMeta
 import com.onlynaren.openmycaltracker.data.CsvExport
 import com.onlynaren.openmycaltracker.data.HealthConnectManager
+import com.onlynaren.openmycaltracker.data.LogEntry
 import com.onlynaren.openmycaltracker.data.LocalStore
+import com.onlynaren.openmycaltracker.data.SavedRecipe
+import com.onlynaren.openmycaltracker.data.SavedRecipeItem
 import com.onlynaren.openmycaltracker.data.WeightEntry
 import com.onlynaren.openmycaltracker.engine.computeAdaptiveExpenditure
 import com.onlynaren.openmycaltracker.engine.computeMacroTargets
@@ -90,6 +93,7 @@ class MainActivity : ComponentActivity() {
             var dayMeta by remember { mutableStateOf(store.loadDayMeta()) }
             var weights by remember { mutableStateOf(store.loadWeights()) }
             var customFoods by remember { mutableStateOf(store.loadCustomFoods()) }
+            var recipes by remember { mutableStateOf(store.loadRecipes()) }
             var plan by remember { mutableStateOf(store.loadPlan()) }
             var settings by remember { mutableStateOf(store.loadSettings()) }
             val allFoods = remember(customFoods, builtinFoods) { customFoods + builtinFoods }
@@ -117,6 +121,45 @@ class MainActivity : ComponentActivity() {
                     )
                 dayMeta = updated
                 store.saveDayMeta(updated)
+            }
+
+            // Keeps a meal as a recipe in the same shape the web app saves: id, name, and the
+            // food/quantity/prep of each item, so it restores and opens on either platform.
+            fun saveRecipe(name: String, entries: List<LogEntry>) {
+                val recipe = SavedRecipe(
+                    id = "rec_${System.currentTimeMillis()}",
+                    name = name,
+                    items = entries.map { entry ->
+                        SavedRecipeItem(
+                            foodId = entry.foodId,
+                            quantity = entry.quantity,
+                            prepStyle = entry.prepStyle
+                        )
+                    }
+                )
+                val updated = listOf(recipe) + recipes.filterNot { it.id == recipe.id }
+                recipes = updated
+                store.saveRecipes(updated)
+                scope.launch {
+                    snackbarHostState.showSnackbar("Saved \"$name\" to your recipes")
+                }
+            }
+
+            fun deleteRecipe(id: String) {
+                val removed = recipes.find { it.id == id } ?: return
+                recipes = recipes.filterNot { it.id == id }
+                store.saveRecipes(recipes)
+                scope.launch {
+                    val res = snackbarHostState.showSnackbar(
+                        message = "Removed ${removed.name}",
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Short
+                    )
+                    if (res == SnackbarResult.ActionPerformed) {
+                        recipes = listOf(removed) + recipes
+                        store.saveRecipes(recipes)
+                    }
+                }
             }
 
             fun syncTodayHealth(isAutomatic: Boolean) {
@@ -473,7 +516,8 @@ class MainActivity : ComponentActivity() {
                                     settings = settings.copy(fastingStartAt = nextStart)
                                     store.saveSettings(settings)
                                 },
-                                onOpenQuickLog = { hr -> quickLogHour = hr }
+                                onOpenQuickLog = { hr -> quickLogHour = hr },
+                                onSaveRecipe = { name, entries -> saveRecipe(name, entries) }
                             )
                         }
                         composable("mess") {
@@ -534,9 +578,10 @@ class MainActivity : ComponentActivity() {
                                     dayMeta = store.loadDayMeta()
                                     weights = store.loadWeights()
                                     customFoods = store.loadCustomFoods()
+                                    recipes = store.loadRecipes()
                                     plan = store.loadPlan()
                                     settings = store.loadSettings()
-                                    "Backup imported: ${result.logs} logs, ${result.weights} weigh-ins"
+                                    "Backup imported: ${result.logs} logs, ${result.weights} weigh-ins, ${result.recipes} recipes"
                                 }
                             )
                         }
@@ -546,6 +591,7 @@ class MainActivity : ComponentActivity() {
                 if (quickLogHour >= 0) {
                     QuickLogSheet(
                         foods = allFoods,
+                        recipes = recipes,
                         selectedDate = selectedDate,
                         initialHour = quickLogHour,
                         onDismiss = { quickLogHour = -1 },
@@ -557,7 +603,8 @@ class MainActivity : ComponentActivity() {
                             val updated = listOf(food) + customFoods.filterNot { it.id == food.id }
                             customFoods = updated
                             store.saveCustomFoods(updated)
-                        }
+                        },
+                        onDeleteRecipe = { id -> deleteRecipe(id) }
                     )
                 }
             }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,6 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -44,9 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.onlynaren.openmycaltracker.data.COMBO_PRESETS
-import com.onlynaren.openmycaltracker.data.ComboPreset
+import com.onlynaren.openmycaltracker.data.ComboItem
 import com.onlynaren.openmycaltracker.data.FoodItem
 import com.onlynaren.openmycaltracker.data.LogEntry
+import com.onlynaren.openmycaltracker.data.SavedRecipe
 import com.onlynaren.openmycaltracker.engine.parseNutritionText
 import com.onlynaren.openmycaltracker.engine.scaleMacros
 import com.onlynaren.openmycaltracker.engine.searchFoods
@@ -62,11 +65,13 @@ private val DISCRETE_UNIT_RE = Regex(
 @Composable
 fun QuickLogSheet(
     foods: List<FoodItem>,
+    recipes: List<SavedRecipe>,
     selectedDate: String,
     initialHour: Int,
     onDismiss: () -> Unit,
     onLogEntries: (List<LogEntry>) -> Unit,
-    onAddCustomFood: (FoodItem) -> Unit
+    onAddCustomFood: (FoodItem) -> Unit,
+    onDeleteRecipe: (String) -> Unit
 ) {
     val view = LocalView.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -123,12 +128,12 @@ fun QuickLogSheet(
     val results = remember(foods, query, category) { searchFoods(foods, query, category) }
     val foodsById = remember(foods) { foods.associateBy { it.id } }
 
-    // Logs every food in a combo at the sheet's hour, sharing one group id and the combo name, so
-    // the day shows it as one meal the way the web app does.
-    fun logCombo(preset: ComboPreset) {
+    // Logs every food in a combo or a saved recipe at the sheet's hour, sharing one group id and
+    // the meal name, so the day shows it as one meal the way the web app does.
+    fun logItems(name: String, items: List<ComboItem>) {
         val now = System.currentTimeMillis()
         val groupId = "grp_${now}_${(1000..9999).random()}"
-        val entries = preset.items.mapIndexedNotNull { index, item ->
+        val entries = items.mapIndexedNotNull { index, item ->
             val comboFood = foodsById[item.foodId] ?: return@mapIndexedNotNull null
             val comboMacros = scaleMacros(comboFood, item.quantity, item.prepStyle)
             LogEntry(
@@ -136,7 +141,7 @@ fun QuickLogSheet(
                 date = selectedDate,
                 hour = initialHour,
                 groupId = groupId,
-                groupName = preset.name,
+                groupName = name,
                 foodId = comboFood.id,
                 name = comboFood.name,
                 unitLabel = comboFood.unitLabel,
@@ -151,7 +156,7 @@ fun QuickLogSheet(
             )
         }
         if (entries.isEmpty()) {
-            statusText = "This combo's foods are not in the library"
+            statusText = "This meal's foods are not in the library"
             return
         }
         onLogEntries(entries)
@@ -754,7 +759,7 @@ fun QuickLogSheet(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { logCombo(preset) }
+                                    .clickable { logItems(preset.name, preset.items) }
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -781,6 +786,67 @@ fun QuickLogSheet(
                                         )
                                     }
                                     Text("$comboKcal", style = MaterialTheme.typography.titleSmall)
+                                }
+                            }
+                        }
+                        if (recipes.isNotEmpty()) {
+                            Text(
+                                "Your saved recipes",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                            recipes.forEach { recipe ->
+                                val recipeTotals = recipe.items.mapNotNull { item ->
+                                    foodsById[item.foodId]?.let { recipeFood ->
+                                        scaleMacros(recipeFood, item.quantity, item.prepStyle)
+                                    }
+                                }
+                                val recipeKcal = recipeTotals.sumOf { it.kcal }
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                logItems(
+                                                    recipe.name,
+                                                    recipe.items.map {
+                                                        ComboItem(it.foodId, it.quantity, it.prepStyle)
+                                                    }
+                                                )
+                                            }
+                                            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                recipe.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Text(
+                                                "${recipe.items.size} items",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text("$recipeKcal", style = MaterialTheme.typography.titleSmall)
+                                        IconButton(
+                                            onClick = { onDeleteRecipe(recipe.id) },
+                                            modifier = Modifier.minTouchTarget()
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.Close,
+                                                contentDescription = "Delete recipe ${recipe.name}"
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

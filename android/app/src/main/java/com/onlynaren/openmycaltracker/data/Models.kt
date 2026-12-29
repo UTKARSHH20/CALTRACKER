@@ -99,12 +99,30 @@ const val MESS_MENU_INDEX_VERSION = 2
 /** Thrown when a backup file cannot be imported, with a message meant for the user. */
 class BackupImportException(message: String) : Exception(message)
 
+/** One food inside a saved recipe, at the quantity and prep style it is logged at. */
+data class SavedRecipeItem(
+    val foodId: String,
+    val quantity: Double,
+    val prepStyle: String = "standard"
+)
+
+/**
+ * A recipe the user saved from a meal, in the same shape the web app stores (`SavedRecipe` in
+ * `src/types.ts`), so one saved on either platform opens on the other.
+ */
+data class SavedRecipe(
+    val id: String,
+    val name: String,
+    val items: List<SavedRecipeItem>
+)
+
 /** Counts of what an import actually wrote, so the UI can report it. */
 data class ImportResult(
     val logs: Int,
     val dayMeta: Int,
     val weights: Int,
-    val customFoods: Int
+    val customFoods: Int,
+    val recipes: Int
 )
 
 data class TrendPoint(
