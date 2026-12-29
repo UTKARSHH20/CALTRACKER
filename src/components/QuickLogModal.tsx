@@ -4,6 +4,8 @@ import { MessTools } from './MessTools';
 import { COMBO_PRESETS } from '../data/combos';
 import { getFrequentFoods, scaleMacros, searchFoods } from '../engine/search';
 import { parseNutritionText } from '../engine/nutritionParser';
+import { MIN_SEARCH_GAP_MS, lookupBarcode, normalizeBarcode, searchOpenFoodFacts } from '../engine/openFoodFacts';
+import { BarcodeScanner, barcodeScanSupported } from './BarcodeScanner';
 import { formatHour } from '../engine/date';
 import { IconArrowLeft, IconClose } from './Icons';
 import { Switch } from './Switch';
@@ -85,6 +87,14 @@ export function QuickLogModal({
       setQaC('');
       setSaveToLibrary(false);
       setQaError(null);
+      setRemoteOn(false);
+      setRemoteState('idle');
+      setRemoteFoods([]);
+      setRemoteError(null);
+      setBarcodeOpen(false);
+      setBarcodeText('');
+      setBarcodeBusy(false);
+      setBarcodeMsg(null);
       window.setTimeout(() => {
         if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) {
           searchInputRef.current?.focus();
@@ -162,6 +172,19 @@ export function QuickLogModal({
   const [qaError, setQaError] = useState<string | null>(null);
   const [addedToast, setAddedToast] = useState<string | null>(null);
 
+  // Worldwide search (Open Food Facts). Off until the user asks for it, so nothing leaves the
+  // device by default. Results are cached in memory for the session only.
+  const [remoteOn, setRemoteOn] = useState(false);
+  const [remoteState, setRemoteState] = useState<'idle' | 'loading' | 'error' | 'done'>('idle');
+  const [remoteFoods, setRemoteFoods] = useState<FoodItem[]>([]);
+  const [remoteError, setRemoteError] = useState<string | null>(null);
+  const [barcodeOpen, setBarcodeOpen] = useState(false);
+  const [barcodeText, setBarcodeText] = useState('');
+  const [barcodeBusy, setBarcodeBusy] = useState(false);
+  const [barcodeMsg, setBarcodeMsg] = useState<string | null>(null);
+  const remoteCacheRef = useRef(new Map<string, FoodItem[]>());
+  const lastRemoteCallRef = useRef(0);
+
   const foodsById = useMemo(() => new Map(allFoods.map((f) => [f.id, f])), [allFoods]);
   const frequent = useMemo(() => {
     const base = getFrequentFoods(logs, foodsById, 8);
@@ -172,6 +195,82 @@ export function QuickLogModal({
     [allFoods, category]
   );
   const results = useMemo(() => searchFoods(filteredPool, query, 35), [filteredPool, query]);
+
+  useEffect(() => {
+    if (!isOpen || !remoteOn) {
+      setRemoteState('idle');
+      setRemoteFoods([]);
+      setRemoteError(null);
+      return;
+    }
+    const terms = query.trim();
+    if (terms.length < 2) {
+      setRemoteState('idle');
+      setRemoteFoods([]);
+      return;
+    }
+    const cacheKey = terms.toLowerCase();
+    const cached = remoteCacheRef.current.get(cacheKey);
+    if (cached) {
+      setRemoteFoods(cached);
+      setRemoteState('done');
+      return;
+    }
+
+    setRemoteState('loading');
+    setRemoteError(null);
+    const controller = new AbortController();
+    // Typing pauses first, then the rate gap Open Food Facts asks for.
+    const wait = Math.max(500, MIN_SEARCH_GAP_MS - (Date.now() - lastRemoteCallRef.current));
+    const timer = window.setTimeout(() => {
+      lastRemoteCallRef.current = Date.now();
+      searchOpenFoodFacts(terms, { signal: controller.signal })
+        .then((foods) => {
+          remoteCacheRef.current.set(cacheKey, foods);
+          setRemoteFoods(foods);
+          setRemoteState('done');
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) return;
+          setRemoteFoods([]);
+          setRemoteState('error');
+          setRemoteError(
+            err instanceof Error && /answered \d+/.test(err.message)
+              ? 'Open Food Facts is busy right now. Try again in a moment.'
+              : 'No connection to Open Food Facts. Your local foods still work offline.'
+          );
+        });
+    }, wait);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [isOpen, remoteOn, query]);
+
+  const handleBarcodeLookup = async (raw: string) => {
+    const code = normalizeBarcode(raw);
+    if (!code) {
+      setBarcodeMsg('Enter the 8 to 14 digits printed under the barcode.');
+      return;
+    }
+    setBarcodeBusy(true);
+    setBarcodeMsg(null);
+    try {
+      const food = await lookupBarcode(code);
+      if (food) {
+        setBarcodeOpen(false);
+        setBarcodeText('');
+        selectFoodItem(food);
+      } else {
+        setBarcodeMsg('Open Food Facts has no product with that barcode. Quick add still works.');
+      }
+    } catch {
+      setBarcodeMsg('No connection to Open Food Facts. Your local foods still work offline.');
+    } finally {
+      setBarcodeBusy(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -196,6 +295,11 @@ export function QuickLogModal({
 
   const handleAddSelected = async (keepOpen = false) => {
     if (!selectedFood) return;
+    // A food from Open Food Facts is kept in the local library, so it works offline from now on
+    // and the log entry's foodId resolves in future searches and frequent lists.
+    if (selectedFood.imported?.provider === 'openfoodfacts') {
+      onAddCustomFood(selectedFood);
+    }
     const m = scaleMacros(selectedFood, effectiveQuantity, prepStyle);
     const displayLabel =
       portionMode === 'grams' ? `${grams}g` : selectedFood.unitLabel;
@@ -666,6 +770,70 @@ export function QuickLogModal({
                     class="w-full h-11 bg-[var(--surface)] border border-[var(--border)] rounded-[10px] px-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)]"
                   />
 
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setRemoteOn((v) => !v)}
+                      aria-pressed={remoteOn}
+                      class={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium border transition-colors duration-150 ${
+                        remoteOn
+                          ? 'bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]/40'
+                          : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)]'
+                      }`}
+                    >
+                      {remoteOn ? 'Worldwide on' : 'Search worldwide'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBarcodeOpen((v) => !v);
+                        setBarcodeMsg(null);
+                      }}
+                      aria-pressed={barcodeOpen}
+                      class={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium border transition-colors duration-150 ${
+                        barcodeOpen
+                          ? 'bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]/40'
+                          : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)]'
+                      }`}
+                    >
+                      Barcode
+                    </button>
+                    <span class="text-[10px] text-[var(--text-muted)]">Open Food Facts, no account</span>
+                  </div>
+
+                  {barcodeOpen && (
+                    <div class="space-y-2 bg-[var(--surface)] border border-[var(--border)] rounded-xl p-2.5">
+                      {barcodeScanSupported() && (
+                        <BarcodeScanner
+                          onDetect={(code) => void handleBarcodeLookup(code)}
+                          onClose={() => setBarcodeOpen(false)}
+                        />
+                      )}
+                      <div class="flex gap-1.5">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={barcodeText}
+                          onInput={(e) => setBarcodeText((e.target as HTMLInputElement).value)}
+                          placeholder="Barcode number"
+                          aria-label="Barcode number"
+                          class="flex-1 min-w-0 h-10 bg-[var(--bg)] border border-[var(--border)] rounded-[10px] px-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)]"
+                        />
+                        <button
+                          type="button"
+                          disabled={barcodeBusy || !barcodeText.trim()}
+                          onClick={() => void handleBarcodeLookup(barcodeText)}
+                          class="min-h-[40px] px-3 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium disabled:opacity-50"
+                        >
+                          {barcodeBusy ? 'Looking up' : 'Look up'}
+                        </button>
+                      </div>
+                      {barcodeMsg && (
+                        <div class="text-[11px] text-[var(--text-secondary)]">{barcodeMsg}</div>
+                      )}
+                    </div>
+                  )}
+
                   <div class="relative">
                     <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pr-6">
                       {(
@@ -734,9 +902,11 @@ export function QuickLogModal({
                 )}
 
                 <div class="space-y-2">
-                  <div class="text-xs font-medium text-[var(--text-secondary)]">
-                    {query ? `Results (${results.length})` : 'Food library'}
-                  </div>
+                  {(!remoteOn || results.length > 0) && (
+                    <div class="text-xs font-medium text-[var(--text-secondary)]">
+                      {query ? `Results (${results.length})` : 'Food library'}
+                    </div>
+                  )}
                   {results
                     .filter((f) => query || !frequent.some((fq) => fq.id === f.id))
                     .map((f) => (
@@ -753,10 +923,16 @@ export function QuickLogModal({
                                 est.
                               </span>
                             )}
-                            {f.isCustom && (
+                            {f.imported?.provider === 'openfoodfacts' ? (
                               <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--accent)]/15 text-[var(--accent)] shrink-0">
-                                Local
+                                OFF
                               </span>
+                            ) : (
+                              f.isCustom && (
+                                <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--accent)]/15 text-[var(--accent)] shrink-0">
+                                  Local
+                                </span>
+                              )
                             )}
                           </div>
                           <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
@@ -770,7 +946,63 @@ export function QuickLogModal({
                         <span class="text-sm font-medium tabular-nums shrink-0">{f.kcal} kcal</span>
                       </button>
                     ))}
-                  {results.length === 0 && (
+                  {remoteOn && (
+                    <div class="space-y-2 pt-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="text-xs font-medium text-[var(--text-secondary)]">
+                          Worldwide{remoteState === 'done' ? ` (${remoteFoods.length})` : ''}
+                        </div>
+                        <div class="text-[10px] text-[var(--text-muted)]">Open Food Facts</div>
+                      </div>
+                      {remoteState === 'loading' && (
+                        <div class="text-[11px] text-[var(--text-secondary)]">Searching Open Food Facts…</div>
+                      )}
+                      {remoteState === 'error' && remoteError && (
+                        <div class="text-[11px] text-[var(--text-secondary)]">{remoteError}</div>
+                      )}
+                      {remoteState === 'done' && remoteFoods.length === 0 && (
+                        <div class="text-[11px] text-[var(--text-secondary)]">
+                          Nothing matched &ldquo;{query.trim()}&rdquo; there either.
+                        </div>
+                      )}
+                      {remoteFoods.map((f) => (
+                        <button
+                          key={f.id}
+                          onClick={() => selectFoodItem(f)}
+                          class="w-full text-left bg-[var(--surface)] hover:bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl px-3 py-2.5 flex items-center justify-between transition-colors duration-150"
+                        >
+                          <div class="min-w-0 pr-2">
+                            <div class="text-sm font-medium truncate flex items-center gap-1.5">
+                              <span class="truncate">{f.name}</span>
+                              {f.estimated && (
+                                <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-raised)] text-[var(--text-muted)] border border-[var(--border)] shrink-0">
+                                  est.
+                                </span>
+                              )}
+                              <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--accent)]/15 text-[var(--accent)] shrink-0">
+                                OFF
+                              </span>
+                            </div>
+                            <div class="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                              {f.unitLabel}
+                              <span class="mx-1.5 text-[var(--text-muted)]">·</span>
+                              <span class="text-[var(--accent)] font-medium">{f.protein}P</span>
+                              <span class="mx-1">{f.fat}F</span>
+                              <span>{f.carbs}C</span>
+                            </div>
+                          </div>
+                          <span class="text-sm font-medium tabular-nums shrink-0">{f.kcal} kcal</span>
+                        </button>
+                      ))}
+                      {remoteOn && query.trim().length < 2 && (
+                        <div class="text-[11px] text-[var(--text-secondary)]">
+                          Type at least two letters to search the worldwide database.
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {results.length === 0 && remoteFoods.length === 0 && (
                     <div class="text-center py-4 space-y-2.5">
                       <div class="text-xs text-[var(--text-secondary)]">
                         No match found for &ldquo;{query.trim()}&rdquo;.

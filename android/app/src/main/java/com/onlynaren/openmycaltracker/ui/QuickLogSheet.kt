@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -38,10 +39,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -49,10 +52,12 @@ import com.onlynaren.openmycaltracker.data.COMBO_PRESETS
 import com.onlynaren.openmycaltracker.data.ComboItem
 import com.onlynaren.openmycaltracker.data.FoodItem
 import com.onlynaren.openmycaltracker.data.LogEntry
+import com.onlynaren.openmycaltracker.data.RemoteFoods
 import com.onlynaren.openmycaltracker.data.SavedRecipe
 import com.onlynaren.openmycaltracker.engine.parseNutritionText
 import com.onlynaren.openmycaltracker.engine.scaleMacros
 import com.onlynaren.openmycaltracker.engine.searchFoods
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -75,6 +80,7 @@ fun QuickLogSheet(
 ) {
     val view = LocalView.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
 
     var mode by remember { mutableStateOf("search") }
     var query by remember { mutableStateOf("") }
@@ -98,6 +104,25 @@ fun QuickLogSheet(
     var qaC by remember { mutableStateOf("") }
     var saveToLibrary by remember { mutableStateOf(true) }
     var qaError by remember { mutableStateOf<String?>(null) }
+
+    // Worldwide search (Open Food Facts). Nothing leaves the device until the user taps
+    // "Search online" or looks up a barcode, and a chosen food is cached into the local library.
+    var remoteFoods by remember { mutableStateOf<List<FoodItem>>(emptyList()) }
+    var remoteState by remember { mutableStateOf("idle") } // idle | loading | done | error
+    var remoteError by remember { mutableStateOf<String?>(null) }
+    var barcodeOpen by remember { mutableStateOf(false) }
+    var barcodeText by remember { mutableStateOf("") }
+    var barcodeBusy by remember { mutableStateOf(false) }
+    var barcodeMsg by remember { mutableStateOf<String?>(null) }
+
+    fun pick(item: FoodItem) {
+        selectedFood = item
+        val preferUnit = DISCRETE_UNIT_RE.containsMatchIn(item.unitLabel)
+        portionMode = if (preferUnit) "unit" else "grams"
+        gramsText = item.gramsPerUnit.roundToInt().toString()
+        qtyText = "1"
+        prepStyle = "standard"
+    }
 
     fun resetQuickAdd() {
         qaWords = ""
@@ -211,6 +236,14 @@ fun QuickLogSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                if (food.source != null) {
+                    Text(
+                        "Source: ${food.source}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = portionMode == "grams",
@@ -300,6 +333,9 @@ fun QuickLogSheet(
                 ) {
                     OutlinedButton(
                         onClick = {
+                            // Keep an Open Food Facts food in the local library, so it works offline
+                            // from now on and the log entry's foodId resolves in future searches.
+                            if (food.source == RemoteFoods.SOURCE) onAddCustomFood(food)
                             onLogEntries(
                                 listOf(
                                     LogEntry(
@@ -331,6 +367,7 @@ fun QuickLogSheet(
 
                     Button(
                         onClick = {
+                            if (food.source == RemoteFoods.SOURCE) onAddCustomFood(food)
                             onLogEntries(
                                 listOf(
                                     LogEntry(
@@ -415,6 +452,120 @@ fun QuickLogSheet(
                     )
 
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val terms = query.trim()
+                                if (terms.length < 2) {
+                                    statusText = "Type at least two letters to search online"
+                                } else {
+                                    statusText = null
+                                    remoteState = "loading"
+                                    remoteError = null
+                                    scope.launch {
+                                        try {
+                                            remoteFoods = RemoteFoods.search(terms)
+                                            remoteState = "done"
+                                        } catch (e: Exception) {
+                                            remoteFoods = emptyList()
+                                            remoteState = "error"
+                                            remoteError =
+                                                "No connection to Open Food Facts. Your local foods still work offline."
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = remoteState != "loading",
+                            modifier = Modifier.minTouchTarget()
+                        ) {
+                            if (remoteState == "loading") {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text("Search online")
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                barcodeOpen = !barcodeOpen
+                                barcodeMsg = null
+                            },
+                            modifier = Modifier.minTouchTarget()
+                        ) {
+                            Text("Barcode")
+                        }
+                    }
+
+                    if (remoteError != null) {
+                        Text(
+                            remoteError!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    if (barcodeOpen) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = barcodeText,
+                                onValueChange = { barcodeText = it },
+                                label = { Text("Barcode number") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = {
+                                    val code = RemoteFoods.normalizeBarcode(barcodeText)
+                                    if (code == null) {
+                                        barcodeMsg = "Enter the 8 to 14 digits printed under the barcode."
+                                    } else {
+                                        barcodeBusy = true
+                                        barcodeMsg = null
+                                        scope.launch {
+                                            try {
+                                                val found = RemoteFoods.lookupBarcode(code)
+                                                if (found != null) {
+                                                    barcodeOpen = false
+                                                    barcodeText = ""
+                                                    pick(found)
+                                                } else {
+                                                    barcodeMsg =
+                                                        "Open Food Facts has no product with that barcode. Quick add still works."
+                                                }
+                                            } catch (e: Exception) {
+                                                barcodeMsg = "No connection to Open Food Facts."
+                                            } finally {
+                                                barcodeBusy = false
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = !barcodeBusy && barcodeText.isNotBlank(),
+                                modifier = Modifier.minTouchTarget()
+                            ) {
+                                Text(if (barcodeBusy) "Looking" else "Find")
+                            }
+                        }
+                        if (barcodeMsg != null) {
+                            Text(
+                                barcodeMsg!!,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
@@ -430,7 +581,7 @@ fun QuickLogSheet(
                         }
                     }
 
-                    if (results.isEmpty()) {
+                    if (results.isEmpty() && remoteFoods.isEmpty()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -462,50 +613,23 @@ fun QuickLogSheet(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            items(results, key = { it.id }) { item ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .minTouchTarget()
-                                        .clickable {
-                                            selectedFood = item
-                                            val preferUnit = DISCRETE_UNIT_RE.containsMatchIn(item.unitLabel)
-                                            portionMode = if (preferUnit) "unit" else "grams"
-                                            gramsText = item.gramsPerUnit.roundToInt().toString()
-                                            qtyText = "1"
-                                            prepStyle = "standard"
-                                        }
-                                        .padding(vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            val tag = if (item.isCustom) " · Local" else ""
-                                            Text(
-                                                "${item.name}$tag",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                            if (item.estimated) {
-                                                Text(
-                                                    "est.",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                        Text(
-                                            "${item.unitLabel} · ${item.protein}P ${item.fat}F ${item.carbs}C",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Text("${item.kcal}", style = MaterialTheme.typography.titleSmall)
+                            if (remoteFoods.isNotEmpty()) {
+                                item {
+                                    Text(
+                                        "From Open Food Facts (${remoteFoods.size})",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(vertical = 6.dp)
+                                    )
                                 }
+                                items(remoteFoods, key = { "off_" + it.id }) { item ->
+                                    FoodResultRow(item) { pick(item) }
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                }
+                                item { Spacer(Modifier.height(6.dp)) }
+                            }
+                            items(results, key = { it.id }) { item ->
+                                FoodResultRow(item) { pick(item) }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                             }
                         }
@@ -855,5 +979,52 @@ fun QuickLogSheet(
                 }
             }
         }
+    }
+}
+
+/** One search result row, shared by the local library and the worldwide results. */
+@Composable
+private fun FoodResultRow(item: FoodItem, onPick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .minTouchTarget()
+            .clickable(onClick = onPick)
+            .padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    item.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                if (item.estimated) {
+                    Text(
+                        "est.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (item.isCustom) {
+                    Text(
+                        if (item.source == RemoteFoods.SOURCE) "OFF" else "Local",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            Text(
+                "${item.unitLabel} · ${item.protein}P ${item.fat}F ${item.carbs}C",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text("${item.kcal}", style = MaterialTheme.typography.titleSmall)
     }
 }

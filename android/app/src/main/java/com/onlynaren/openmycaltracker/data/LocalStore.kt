@@ -289,7 +289,8 @@ class LocalStore(private val context: Context) {
                 fat = o.optDouble("fat", 0.0),
                 fiber = o.optDouble("fiber", 0.0),
                 prepScalable = o.optBoolean("prepScalable", false),
-                isCustom = true
+                isCustom = true,
+                source = o.optString("source", "").ifEmpty { null }
             )
         }
     }
@@ -312,6 +313,7 @@ class LocalStore(private val context: Context) {
                         put("fat", f.fat)
                         put("fiber", f.fiber)
                         put("prepScalable", f.prepScalable)
+                        if (f.source != null) put("source", f.source)
                         put("isCustom", true)
                     }
                 )

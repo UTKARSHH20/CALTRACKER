@@ -14,7 +14,9 @@ data class FoodItem(
     val fiber: Double = 0.0,
     val prepScalable: Boolean = false,
     val isCustom: Boolean = false,
-    val estimated: Boolean = false
+    val estimated: Boolean = false,
+    // Set for a food cached from Open Food Facts, so the UI can label where it came from.
+    val source: String? = null
 )
 
 data class LogEntry(
