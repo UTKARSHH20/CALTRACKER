@@ -416,31 +416,12 @@ fun QuickLogSheet(
                     )
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = mode == "search",
-                        onClick = { mode = "search" },
-                        label = { Text("Search") },
-                        modifier = Modifier.minTouchTarget()
-                    )
-                    FilterChip(
-                        selected = mode == "quick",
-                        onClick = { mode = "quick" },
-                        label = { Text("Quick add") },
-                        modifier = Modifier.minTouchTarget()
-                    )
-                    FilterChip(
-                        selected = mode == "combos",
-                        onClick = { mode = "combos" },
-                        label = { Text("Combos") },
-                        modifier = Modifier.minTouchTarget()
-                    )
-                }
+                CalSegmented(
+                    options = listOf("search" to "Search", "quick" to "Quick add", "combos" to "Combos"),
+                    value = mode,
+                    onSelect = { mode = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 if (mode == "search") {
                     OutlinedTextField(

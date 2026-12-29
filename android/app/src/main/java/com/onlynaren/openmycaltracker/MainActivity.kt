@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Dashboard
@@ -19,8 +20,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -37,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -371,13 +375,19 @@ class MainActivity : ComponentActivity() {
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     floatingActionButton = {
                         FloatingActionButton(
-                            onClick = { quickLogHour = LocalTime.now().hour }
+                            onClick = { quickLogHour = LocalTime.now().hour },
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = com.onlynaren.openmycaltracker.ui.Cal.extras.accentInk,
+                            shape = RoundedCornerShape(18.dp)
                         ) {
                             Icon(Icons.Outlined.Add, contentDescription = "Quick add food")
                         }
                     },
                     bottomBar = {
-                        NavigationBar {
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 0.dp
+                        ) {
                             val tabs = listOf(
                                 Triple("dashboard", "Dashboard", Icons.Outlined.Dashboard),
                                 Triple("log", "Log", Icons.Outlined.FormatListBulleted),
@@ -399,7 +409,14 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     icon = { Icon(icon, contentDescription = label) },
-                                    label = { Text(label) }
+                                    label = { Text(label, style = com.onlynaren.openmycaltracker.ui.CalType.caption) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = com.onlynaren.openmycaltracker.ui.Cal.extras.accentSoft,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 )
                             }
                         }
