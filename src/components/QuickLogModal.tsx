@@ -140,6 +140,8 @@ export function QuickLogModal({
 
     if (isOpen) {
       setTab('search');
+      setScanOpen(false);
+      setBarcodeOpen(false);
       setHour(initialHour);
       setSelectedFood(null);
       setPortionMode('grams');
