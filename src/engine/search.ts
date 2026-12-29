@@ -1,13 +1,39 @@
 import type { DietaryPreference, FoodItem, LogEntry, PrepStyle } from '../types';
 
+/**
+ * How much the cooking oil or ghee moves a dish, as a multiplier on kcal and on fat.
+ *
+ * This table is the one rule for both apps. The Android engine mirrors it in
+ * `android/app/src/main/java/com/onlynaren/openmycaltracker/engine/Analytics.kt` (`PrepScaling`),
+ * and `shared/prep-scaling-parity.json` pins both to these numbers, so the same food logged at home
+ * or restaurant prep cannot come out different on the phone. Change one, change all three.
+ *
+ * Protein, carbs and fiber do not move with prep: the oil is fat, and the water it displaces is
+ * already inside the base entry.
+ */
+export const PREP_SCALING: Record<PrepStyle, { kcal: number; fat: number }> = {
+  home: { kcal: 0.85, fat: 0.65 },
+  standard: { kcal: 1, fat: 1 },
+  restaurant: { kcal: 1.25, fat: 1.45 }
+};
+
+/** The multipliers for one entry. A food that is not prep-scalable always uses standard. */
+export function prepFactors(
+  food: FoodItem,
+  prepStyle: PrepStyle
+): { kcal: number; fat: number } {
+  if (!food.prepScalable) return PREP_SCALING.standard;
+  return PREP_SCALING[prepStyle] ?? PREP_SCALING.standard;
+}
+
 export function scaleMacros(
   food: FoodItem,
   quantity: number,
   prepStyle: PrepStyle
 ): { kcal: number; protein: number; carbs: number; fat: number; fiber: number } {
-  const applyPrep = food.prepScalable && prepStyle !== 'standard';
-  const kcalFactor = applyPrep ? (prepStyle === 'home' ? 0.85 : 1.25) : 1;
-  const fatFactor = applyPrep ? (prepStyle === 'home' ? 0.65 : 1.45) : 1;
+  const factors = prepFactors(food, prepStyle);
+  const kcalFactor = factors.kcal;
+  const fatFactor = factors.fat;
 
   const protein = Math.round(food.protein * quantity * 10) / 10;
   const carbs = Math.round(food.carbs * quantity * 10) / 10;
