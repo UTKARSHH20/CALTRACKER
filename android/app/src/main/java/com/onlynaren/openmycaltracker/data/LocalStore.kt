@@ -231,6 +231,7 @@ class LocalStore(private val context: Context) {
             lastBackupAt = if (!o.isNull("lastBackupAt")) o.optLong("lastBackupAt") else null,
             profileCompletedAt = if (!o.isNull("profileCompletedAt")) o.optLong("profileCompletedAt") else null,
             messMenu = messMenu,
+            messMenuIndex = o.optInt("messMenuIndex", MESS_MENU_INDEX_VERSION),
             lastHealthSyncAt = if (!o.isNull("lastHealthSyncAt")) o.optLong("lastHealthSyncAt") else null,
             dismissedUpdateAt = if (o.isNull("dismissedUpdateAt")) null else o.optString("dismissedUpdateAt", "").ifEmpty { null }
         )
@@ -254,6 +255,7 @@ class LocalStore(private val context: Context) {
                     }
                     put("messMenu", menuJson)
                 }
+                put("messMenuIndex", MESS_MENU_INDEX_VERSION)
                 if (settings.lastHealthSyncAt != null) put("lastHealthSyncAt", settings.lastHealthSyncAt)
                 if (settings.dismissedUpdateAt != null) put("dismissedUpdateAt", settings.dismissedUpdateAt)
             }
@@ -315,6 +317,9 @@ class LocalStore(private val context: Context) {
     }
 
     fun exportBackupJson(): String {
+        // Mark the weekday convention so a web import reads this menu as Monday-first.
+        val settingsJson = JSONObject(prefs.getString("settings", "{}"))
+            .put("messMenuIndex", MESS_MENU_INDEX_VERSION)
         return JSONObject().apply {
             put("version", 1)
             put("exportedAt", System.currentTimeMillis())
@@ -323,43 +328,67 @@ class LocalStore(private val context: Context) {
             put("weights", JSONArray(prefs.getString("weights", "[]")))
             put("customFoods", JSONArray(prefs.getString("custom_foods", "[]")))
             put("plan", JSONObject(prefs.getString("plan", "{}")))
-            put("settings", JSONObject(prefs.getString("settings", "{}")))
+            put("settings", settingsJson)
         }.toString(2)
     }
 
-    fun importBackupJson(json: String) {
-        val o = JSONObject(json)
-        // Validate top-level arrays/objects before modifying SharedPreferences so a bad
-        // backup file can never leave corrupt data behind or crash on next launch.
-        val logsJson = if (o.has("logs") && !o.isNull("logs")) o.getJSONArray("logs") else null
-        val dayMetaJson = if (o.has("dayMeta") && !o.isNull("dayMeta")) o.getJSONArray("dayMeta") else null
-        val weightsJson = if (o.has("weights") && !o.isNull("weights")) o.getJSONArray("weights") else null
-        val customFoodsJson = if (o.has("customFoods") && !o.isNull("customFoods")) o.getJSONArray("customFoods") else null
-        val planJson = if (o.has("plan") && !o.isNull("plan")) o.getJSONObject("plan") else null
-        val settingsJson = if (o.has("settings") && !o.isNull("settings")) o.getJSONObject("settings") else null
+    /**
+     * Restores a JSON backup written by this app or by the web app.
+     *
+     * Throws [BackupImportException] with a message meant for the user when the file cannot be
+     * restored. An encrypted web backup is refused rather than silently importing nothing.
+     */
+    fun importBackupJson(json: String): ImportResult {
+        val root = try {
+            JSONObject(json)
+        } catch (e: Exception) {
+            throw BackupImportException("That file is not a CALTRACKER backup")
+        }
+        if (root.optBoolean("encrypted", false) || root.has("ciphertext")) {
+            throw BackupImportException(
+                "This backup is encrypted, so the Android app cannot read it. Restore it in the web app " +
+                    "(Settings, Import JSON, enter the passphrase) or export a plain backup without a passphrase."
+            )
+        }
 
-        // Pre-validate every entry's required fields before committing anything.
-        logsJson?.let { arr ->
-            for (i in 0 until arr.length()) {
-                val e = arr.getJSONObject(i)
-                e.getString("id"); e.getString("date"); e.getInt("hour")
-                e.getString("foodId"); e.getString("name"); e.getInt("kcal")
-            }
+        val logsJson = root.optJSONArray("logs")
+        val dayMetaJson = root.optJSONArray("dayMeta")
+        val weightsJson = root.optJSONArray("weights")
+        val customFoodsJson = root.optJSONArray("customFoods")
+        val planJson = root.optJSONObject("plan")
+        val settingsJson = root.optJSONObject("settings")
+        if (logsJson == null && dayMetaJson == null && weightsJson == null &&
+            customFoodsJson == null && planJson == null && settingsJson == null
+        ) {
+            throw BackupImportException("That file has no CALTRACKER data in it")
         }
-        dayMetaJson?.let { arr ->
-            for (i in 0 until arr.length()) arr.getJSONObject(i).getString("date")
-        }
-        weightsJson?.let { arr ->
-            for (i in 0 until arr.length()) {
-                val e = arr.getJSONObject(i)
-                e.getString("date"); e.getDouble("weightKg")
+
+        // Validate every entry before writing anything, so a bad file cannot leave corrupt data behind.
+        try {
+            logsJson?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val e = arr.getJSONObject(i)
+                    e.getString("id"); e.getString("date"); e.getInt("hour")
+                    e.getString("foodId"); e.getString("name"); e.getInt("kcal")
+                }
             }
-        }
-        customFoodsJson?.let { arr ->
-            for (i in 0 until arr.length()) {
-                val e = arr.getJSONObject(i)
-                e.getString("id"); e.getString("name"); e.getInt("kcal")
+            dayMetaJson?.let { arr ->
+                for (i in 0 until arr.length()) arr.getJSONObject(i).getString("date")
             }
+            weightsJson?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val e = arr.getJSONObject(i)
+                    e.getString("date"); e.getDouble("weightKg")
+                }
+            }
+            customFoodsJson?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val e = arr.getJSONObject(i)
+                    e.getString("id"); e.getString("name"); e.getInt("kcal")
+                }
+            }
+        } catch (e: Exception) {
+            throw BackupImportException("That backup is damaged or incomplete; nothing was imported")
         }
 
         prefs.edit().apply {
@@ -371,8 +400,43 @@ class LocalStore(private val context: Context) {
                 putString("plan", planJson.toString())
             }
             if (settingsJson != null && settingsJson.length() > 0) {
-                putString("settings", settingsJson.toString())
+                putString("settings", normalizeImportedSettings(settingsJson).toString())
             }
         }.apply()
+
+        return ImportResult(
+            logs = logsJson?.length() ?: 0,
+            dayMeta = dayMetaJson?.length() ?: 0,
+            weights = weightsJson?.length() ?: 0,
+            customFoods = customFoodsJson?.length() ?: 0
+        )
+    }
+
+    /**
+     * Rewrites Sunday-first mess menus (the old web format) to the Monday-first keys this app uses.
+     * Backups that already carry the marker are left alone.
+     */
+    private fun normalizeImportedSettings(raw: JSONObject): JSONObject {
+        val index = if (raw.has("messMenuIndex") && !raw.isNull("messMenuIndex")) {
+            raw.optInt("messMenuIndex", 0)
+        } else {
+            0
+        }
+        val menu = raw.optJSONObject("messMenu")
+        if (menu == null || index >= MESS_MENU_INDEX_VERSION) {
+            raw.put("messMenuIndex", MESS_MENU_INDEX_VERSION)
+            return raw
+        }
+        val remapped = JSONObject()
+        val keys = menu.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val day = key.toIntOrNull() ?: continue
+            if (day < 0 || day > 6) continue
+            remapped.put(((day + 6) % 7).toString(), menu.optJSONArray(key) ?: JSONArray())
+        }
+        raw.put("messMenu", remapped)
+        raw.put("messMenuIndex", MESS_MENU_INDEX_VERSION)
+        return raw
     }
 }

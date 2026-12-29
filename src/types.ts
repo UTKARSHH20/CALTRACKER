@@ -128,6 +128,8 @@ export type DesktopWidth = 'focused' | 'wide';
 
 export interface AppSettings {
   messMenu?: Record<string, string[]>;
+  /** 2 = weekday keys are Monday-first (Mon 0 .. Sun 6), shared with the Android app. */
+  messMenuIndex?: number;
   profileCompletedAt?: number | null;
   lastBackupAt?: number;
   storagePersisted?: boolean;

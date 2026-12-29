@@ -379,7 +379,7 @@ export function App() {
           </nav>
           <div class="flex items-center gap-2">
             <a
-              href="https://github.com/UTKARSHH20/CALTRACKER/releases/latest/download/CALTRACKER-debug.apk"
+              href="https://github.com/UTKARSHH20/CALTRACKER/releases/latest/download/CALTRACKER-release.apk"
               target="_blank"
               rel="noopener noreferrer"
               class="h-10 px-3 rounded-[10px] border border-[var(--border)] text-[var(--text-primary)] text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]"

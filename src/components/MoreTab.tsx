@@ -558,7 +558,7 @@ export function MoreTab({
         </div>
         <div class="flex flex-wrap gap-2 pt-1">
           <a
-            href="https://github.com/UTKARSHH20/CALTRACKER/releases/latest/download/CALTRACKER-debug.apk"
+            href="https://github.com/UTKARSHH20/CALTRACKER/releases/latest/download/CALTRACKER-release.apk"
             target="_blank"
             rel="noopener noreferrer"
             class="h-10 px-4 rounded-[10px] bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium inline-flex items-center gap-1.5 transition-opacity duration-150 hover:opacity-90"
@@ -886,7 +886,7 @@ export function MoreTab({
 
       {/* Footer & Rights */}
       <footer class="pt-2 pb-4 text-center text-[11px] text-[var(--text-muted)]">
-        © 2026 OpenMyCalTracker · All rights reserved ·{' '}
+        © 2026 CALTRACKER · MIT licensed · based on OpenMyCalTracker by{' '}
         <a
           href="https://github.com/onlynaren?tab=repositories"
           target="_blank"

@@ -148,6 +148,16 @@
   color: var(--text-muted);
 }
 
+/* Compact eyebrow for narrow three-up stat cards on phones. */
+.eyebrow-sm {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
 @keyframes sheetUp {
   from {
     opacity: 0;
@@ -189,48 +199,8 @@
 }
 
 
-/* Mess Tracker uses a cool, high-contrast palette and a softer editorial rhythm. */
-:root {
-  --bg: #101b26;
-  --surface: #172635;
-  --surface-raised: #203447;
-  --border: rgba(165, 199, 220, .16);
-  --border-strong: rgba(165, 199, 220, .30);
-  --text-primary: #e9f4fa;
-  --text-secondary: #b4cad8;
-  --text-muted: #91aebe;
-  --accent: #63d9c3;
-  --accent-ink: #102a2b;
-  --positive: #63d9c3;
-  --shadow-card: 0 8px 24px rgba(4, 14, 23, .18);
-}
-:root[data-theme="light"] {
-  --bg: #eaf2f4;
-  --surface: #f8fcfd;
-  --surface-raised: #dcebee;
-  --border: rgba(35, 78, 96, .16);
-  --border-strong: rgba(35, 78, 96, .30);
-  --text-primary: #17323e;
-  --text-secondary: #365868;
-  --text-muted: #496b79;
-  --accent: #087966;
-  --accent-ink: #fff;
-}
-body {
-  background-image: radial-gradient(ellipse at 15% 0%, rgba(41, 124, 137, .16), transparent 48%);
-  background-attachment: fixed;
-  font-family: "Segoe UI", system-ui, sans-serif;
-}
-.card-surface, .card-hero {
-  border-radius: 18px;
-  box-shadow: var(--shadow-card);
-}
-.card-hero {
-  background: linear-gradient(125deg, var(--surface-raised), var(--surface));
-  border-left: 4px solid var(--accent);
-}
-header { border-bottom-color: var(--border-strong) !important; }
-header nav button[aria-current="page"] { box-shadow: inset 0 -2px var(--accent); }
+/* Mess menu panel. Colours come from the theme variables above; nothing here
+   may redefine the palette, or it would override the accent picker. */
 .mess-tools { min-height: 0; color: var(--text-primary); }
 .mess-tools h2 { font-size: 1.35rem; font-weight: 700; letter-spacing: -.035em; }
 .mess-tools p, .mess-tools small { color: var(--text-secondary); font-size: .82rem; }
@@ -257,8 +227,6 @@ header nav button[aria-current="page"] { box-shadow: inset 0 -2px var(--accent);
 }
 .mess-row strong { font-size: .9rem; font-weight: 600; }
 .mess-row button, .mess-tools summary { color: var(--accent); font-size: .8rem; cursor: pointer; }
-.price-input { display: grid; gap: .15rem; font-size: .7rem; color: var(--text-secondary); flex-shrink: 0; }
-.price-input input { width: 5.2rem; }
 .mess-action {
   width: 100%;
   border-radius: 12px;

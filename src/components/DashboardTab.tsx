@@ -479,13 +479,13 @@ export function DashboardTab({
           class="min-w-0 text-left card-surface rounded-2xl p-3.5 sm:p-4 transition-colors duration-150 hover:bg-[var(--surface-raised)] flex flex-col justify-between"
         >
           <div class="flex items-center justify-between gap-1">
-            <span class="eyebrow truncate">Daily burn</span>
+            <span class="eyebrow-sm">Daily burn</span>
             <IconChevronRight size={12} class="text-[var(--text-muted)] shrink-0" />
           </div>
           <div class="text-base sm:text-lg font-semibold tracking-tight tabular-nums mt-1.5 truncate">
             {expenditure.kcal}
           </div>
-          <div class="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
+          <div class="text-[11px] leading-tight text-[var(--text-muted)] mt-0.5">
             {expenditure.isCalibrated ? `±${expenditure.confidenceRange} kcal/d` : 'kcal/day'}
           </div>
         </button>
@@ -495,13 +495,13 @@ export function DashboardTab({
           class="min-w-0 text-left card-surface rounded-2xl p-3.5 sm:p-4 transition-colors duration-150 hover:bg-[var(--surface-raised)] flex flex-col justify-between"
         >
           <div class="flex items-center justify-between gap-1">
-            <span class="eyebrow truncate">Weight</span>
+            <span class="eyebrow-sm">Weight</span>
             <IconChevronRight size={12} class="text-[var(--text-muted)] shrink-0" />
           </div>
           <div class="text-base sm:text-lg font-semibold tracking-tight tabular-nums mt-1.5 truncate">
             {latestTrend ? `${latestTrend.trendKg.toFixed(1)} kg` : '—'}
           </div>
-          <div class="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums truncate">
+          <div class="text-[11px] leading-tight text-[var(--text-muted)] mt-0.5 tabular-nums">
             {weekDelta
               ? `${weekDelta.change > 0 ? '+' : ''}${weekDelta.change.toFixed(1)} kg / 7d`
               : estWeeks > 0
@@ -511,11 +511,11 @@ export function DashboardTab({
         </button>
 
         <div class="min-w-0 card-surface rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
-          <div class="eyebrow truncate">Balance</div>
+          <div class="eyebrow-sm">Balance</div>
           <div class="text-base sm:text-lg font-semibold tracking-tight tabular-nums mt-1.5 truncate">
             {loggedDays7 >= 3 ? `${energyBalance > 0 ? '+' : ''}${energyBalance}` : '—'}
           </div>
-          <div class="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
+          <div class="text-[11px] leading-tight text-[var(--text-muted)] mt-0.5">
             {loggedDays7 >= 3 ? 'kcal/day avg' : `${loggedDays7}/3 days logged`}
           </div>
         </div>

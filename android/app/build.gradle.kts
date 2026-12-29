@@ -4,6 +4,20 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Release signing is supplied by the environment so every build is signed with the
+// same key. See "Signing the release APK" in the README for the keystore and secrets.
+val releaseKeystorePath: String? = System.getenv("CALTRACKER_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+val releaseKeystorePassword: String? = System.getenv("CALTRACKER_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+val releaseKeyAlias: String? = System.getenv("CALTRACKER_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+val releaseKeyPassword: String? = System.getenv("CALTRACKER_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+val hasReleaseSigning = releaseKeystorePath != null && releaseKeystorePassword != null &&
+    releaseKeyAlias != null && releaseKeyPassword != null
+
+// versionCode has to grow with every published build or Android will not accept it
+// as an update. CI passes the workflow run number; local builds fall back to 2.
+val buildVersionCode: Int = System.getenv("CALTRACKER_VERSION_CODE")?.toIntOrNull() ?: 2
+val buildVersionName: String = System.getenv("CALTRACKER_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.2.0"
+
 android {
     namespace = "com.onlynaren.openmycaltracker"
     compileSdk = 35
@@ -12,15 +26,28 @@ android {
         applicationId = "com.utkarshh20.caltracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = buildVersionCode
+        versionName = buildVersionName
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -54,4 +81,19 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.4")
     implementation("androidx.health.connect:connect-client:1.1.0-alpha11")
     debugImplementation("androidx.compose.ui:ui-tooling")
+}
+
+// Refuse to produce a debug-signed release APK: a different signer on each build
+// makes Android reject the update with "App not installed".
+gradle.taskGraph.whenReady {
+    val buildingRelease = allTasks.any { task ->
+        task.name.startsWith("assemble") && task.name.contains("Release")
+    }
+    if (buildingRelease && !hasReleaseSigning) {
+        throw GradleException(
+            "Release signing is not configured. Set CALTRACKER_KEYSTORE_PATH, " +
+                "CALTRACKER_KEYSTORE_PASSWORD, CALTRACKER_KEY_ALIAS and CALTRACKER_KEY_PASSWORD " +
+                "(see README, 'Signing the release APK'). Refusing to build a debug-signed release APK."
+        )
+    }
 }

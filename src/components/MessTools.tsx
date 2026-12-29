@@ -17,7 +17,8 @@ export function MessTools({ foods, settings, onUpdateSettings, selectedDate, hou
   const [date, setDate] = useState(selectedDate);
   const [query, setQuery] = useState('');
   const [checked, setChecked] = useState<string[]>([]);
-  const weekday = new Date(date + 'T12:00:00').getDay();
+  // Monday = 0, the same convention the Android app stores, so a menu means the same day on both.
+  const weekday = (new Date(date + 'T12:00:00').getDay() + 6) % 7;
   const menu = settings.messMenu?.[String(weekday)] ?? [];
   const byId = useMemo(() => new Map(foods.map(f => [f.id, f])), [foods]);
   const matches = useMemo(() => {
@@ -45,7 +46,7 @@ export function MessTools({ foods, settings, onUpdateSettings, selectedDate, hou
           if (!f) return null;
           return <div class="mess-row" key={id}>
             <label class="flex items-center gap-3"><input type="checkbox" checked={checked.includes(id)} onChange={e => { const selected = e.currentTarget.checked; setChecked(prev => selected ? [...prev, id] : prev.filter(x => x !== id)); }} />
-              <span><strong>{f.name}</strong><small>{f.unitLabel} ? {f.kcal} kcal</small></span>
+              <span><strong>{f.name}</strong><small>{f.unitLabel} · {f.kcal} kcal</small></span>
             </label>
             <button type="button" onClick={() => { saveMenu(menu.filter(x => x !== id)); setChecked(prev => prev.filter(x => x !== id)); }}>Remove</button>
           </div>;

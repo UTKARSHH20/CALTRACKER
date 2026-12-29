@@ -510,16 +510,14 @@ class MainActivity : ComponentActivity() {
                                 onEditProfile = { showEditProfile = true },
                                 onExportJson = { store.exportBackupJson() },
                                 onImportJson = { raw ->
-                                    runCatching {
-                                        store.importBackupJson(raw)
-                                        logs = store.loadLogs()
-                                        dayMeta = store.loadDayMeta()
-                                        weights = store.loadWeights()
-                                        customFoods = store.loadCustomFoods()
-                                        plan = store.loadPlan()
-                                        settings = store.loadSettings()
-                                        true
-                                    }.getOrDefault(false)
+                                    val result = store.importBackupJson(raw)
+                                    logs = store.loadLogs()
+                                    dayMeta = store.loadDayMeta()
+                                    weights = store.loadWeights()
+                                    customFoods = store.loadCustomFoods()
+                                    plan = store.loadPlan()
+                                    settings = store.loadSettings()
+                                    "Backup imported: ${result.logs} logs, ${result.weights} weigh-ins"
                                 }
                             )
                         }

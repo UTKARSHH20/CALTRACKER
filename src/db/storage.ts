@@ -50,6 +50,21 @@ export const DEFAULT_PLAN: PlanConfig = {
   profile: DEFAULT_PROFILE
 };
 
+const MESS_MENU_INDEX_VERSION = 2;
+
+/** Older backups stored weekday 0 as Sunday. Remap once to Monday-first keys. */
+function migrateMessMenuIndex(settings: AppSettings): AppSettings | null {
+  if (settings.messMenuIndex === MESS_MENU_INDEX_VERSION) return null;
+  const menu = settings.messMenu ?? {};
+  const remapped: Record<string, string[]> = {};
+  for (const [key, ids] of Object.entries(menu)) {
+    const day = Number(key);
+    if (!Number.isInteger(day) || day < 0 || day > 6) continue;
+    remapped[String((day + 6) % 7)] = ids;
+  }
+  return { ...settings, messMenu: remapped, messMenuIndex: MESS_MENU_INDEX_VERSION };
+}
+
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 function openDb(): Promise<IDBDatabase> {
@@ -168,7 +183,15 @@ export const db = {
   getPlan: async (): Promise<PlanConfig> => (await txGetKv<PlanConfig>('plan')) ?? DEFAULT_PLAN,
   putPlan: (plan: PlanConfig) => txPut(STORES.KV, plan, 'plan'),
 
-  getSettings: async (): Promise<AppSettings> => (await txGetKv<AppSettings>('settings')) ?? {},
+  getSettings: async (): Promise<AppSettings> => {
+    const stored = (await txGetKv<AppSettings>('settings')) ?? {};
+    const migrated = migrateMessMenuIndex(stored);
+    if (migrated) {
+      await txPut(STORES.KV, migrated, 'settings');
+      return migrated;
+    }
+    return stored;
+  },
   putSettings: (settings: AppSettings) => txPut(STORES.KV, settings, 'settings'),
 
   exportBackup: async (): Promise<BackupPayload> => {
@@ -216,6 +239,8 @@ export const db = {
     ) {
       throw new Error('Invalid backup format');
     }
+    const importedSettings = payload.settings ?? {};
+    const settings = migrateMessMenuIndex(importedSettings) ?? importedSettings;
     const idb = await openDb();
     const storeNames = [
       STORES.LOGS,
@@ -234,7 +259,7 @@ export const db = {
       for (const f of payload.customFoods ?? []) tx.objectStore(STORES.CUSTOM_FOODS).put(f);
       for (const r of payload.recipes ?? []) tx.objectStore(STORES.RECIPES).put(r);
       tx.objectStore(STORES.KV).put(payload.plan ?? DEFAULT_PLAN, 'plan');
-      tx.objectStore(STORES.KV).put(payload.settings ?? {}, 'settings');
+      tx.objectStore(STORES.KV).put(settings, 'settings');
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });

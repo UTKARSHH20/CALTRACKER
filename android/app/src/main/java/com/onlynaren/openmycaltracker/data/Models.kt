@@ -83,8 +83,24 @@ data class AppSettings(
     val lastBackupAt: Long? = null,
     val profileCompletedAt: Long? = null,
     val messMenu: Map<Int, List<String>> = emptyMap(),
+    // 2 = weekday keys are Monday-first (Mon 0 .. Sun 6), shared with the web app.
+    // Backups without this marker came from the Sunday-first web format and are remapped on import.
+    val messMenuIndex: Int = MESS_MENU_INDEX_VERSION,
     val lastHealthSyncAt: Long? = null,
     val dismissedUpdateAt: String? = null
+)
+
+const val MESS_MENU_INDEX_VERSION = 2
+
+/** Thrown when a backup file cannot be imported, with a message meant for the user. */
+class BackupImportException(message: String) : Exception(message)
+
+/** Counts of what an import actually wrote, so the UI can report it. */
+data class ImportResult(
+    val logs: Int,
+    val dayMeta: Int,
+    val weights: Int,
+    val customFoods: Int
 )
 
 data class TrendPoint(

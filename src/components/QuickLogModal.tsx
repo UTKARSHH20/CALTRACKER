@@ -490,7 +490,7 @@ export function QuickLogModal({
                             : 'bg-[var(--surface-raised)] text-[var(--text-secondary)]'
                         }`}
                       >
-                        {q}Ã—
+                        {q}×
                       </button>
                     ))}
                   </div>
@@ -877,7 +877,7 @@ export function QuickLogModal({
                     rows={2}
                     value={qaWords}
                     onInput={(e) => handleQaWordsInput((e.target as HTMLTextAreaElement).value)}
-                    placeholder="e.g. 165 calories, 31 g of protein, 3.6â€“4 g of fat, and 0 g of carbs"
+                    placeholder="e.g. 165 calories, 31 g of protein, 3.6–4 g of fat, and 0 g of carbs"
                     class="w-full bg-[var(--surface)] border border-[var(--border)] rounded-[10px] px-3 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] resize-none"
                   />
                 </div>

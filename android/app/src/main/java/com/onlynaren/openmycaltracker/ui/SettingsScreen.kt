@@ -56,7 +56,7 @@ fun SettingsScreen(
     onUpdatePlan: (PlanConfig) -> Unit,
     onEditProfile: () -> Unit,
     onExportJson: () -> String,
-    onImportJson: (String) -> Boolean
+    onImportJson: (String) -> String
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -125,14 +125,12 @@ fun SettingsScreen(
         if (uri != null) {
             runCatching {
                 val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
-                if (onImportJson(text)) {
-                    performActionHaptic(view)
-                    statusText = "Backup imported"
-                } else {
-                    statusText = "Invalid backup file"
-                }
-            }.onFailure {
-                statusText = "Import failed"
+                onImportJson(text)
+            }.onSuccess { message ->
+                performActionHaptic(view)
+                statusText = message
+            }.onFailure { error ->
+                statusText = error.message ?: "Import failed"
             }
         }
     }
