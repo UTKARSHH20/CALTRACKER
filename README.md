@@ -13,7 +13,7 @@
 
 **[Download APK](https://github.com/UTKARSHH20/CALTRACKER/releases/download/build-latest/CALTRACKER-release.apk)** · [Screenshots](#screenshots) · [Stack](#stack) · [Run locally](#run-locally)
 
-<img width="860" src="docs/screenshots/dashboard.png" alt="CALTRACKER dashboard">
+<img width="820" src="docs/screenshots/dashboard.png" alt="CALTRACKER dashboard">
 
 </div>
 
@@ -39,25 +39,25 @@ Most trackers assume packaged food and a barcode. This one assumes a katori of s
 
 | Log | Quick log |
 | --- | --- |
-| ![Daily log](docs/screenshots/log.png) | ![Quick log](docs/screenshots/quick-log.png) |
+| <img width="360" src="docs/screenshots/log.png" alt="Daily log"> | <img width="360" src="docs/screenshots/quick-log.png" alt="Quick log"> |
 
 | Mess menu | Weight trend |
 | --- | --- |
-| ![Mess menu](docs/screenshots/mess-menu.png) | ![Weight trend](docs/screenshots/weight-trend.png) |
+| <img width="360" src="docs/screenshots/mess-menu.png" alt="Mess menu"> | <img width="360" src="docs/screenshots/weight-trend.png" alt="Weight trend"> |
 
 | Plan | Settings |
 | --- | --- |
-| ![Plan](docs/screenshots/plan.png) | ![Settings](docs/screenshots/settings.png) |
+| <img width="360" src="docs/screenshots/plan.png" alt="Plan"> | <img width="360" src="docs/screenshots/settings.png" alt="Settings"> |
 
 **On a phone:** bottom nav, bottom-sheet logger, 390 × 844.
 
 | First run | Dashboard | Log |
 | --- | --- | --- |
-| ![First run](docs/screenshots/onboarding.png) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.png) | ![Mobile log](docs/screenshots/mobile-log.png) |
+| <img width="240" src="docs/screenshots/onboarding.png" alt="First run"> | <img width="240" src="docs/screenshots/mobile-dashboard.png" alt="Mobile dashboard"> | <img width="240" src="docs/screenshots/mobile-log.png" alt="Mobile log"> |
 
 | Quick log | Mess menu |
 | --- | --- |
-| ![Mobile quick log](docs/screenshots/mobile-quick-log.png) | ![Mobile mess menu](docs/screenshots/mobile-mess-menu.png) |
+| <img width="360" src="docs/screenshots/mobile-quick-log.png" alt="Mobile quick log"> | <img width="360" src="docs/screenshots/mobile-mess-menu.png" alt="Mobile mess menu"> |
 
 ## Stack
 
