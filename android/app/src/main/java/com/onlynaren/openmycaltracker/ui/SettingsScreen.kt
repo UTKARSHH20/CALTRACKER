@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,11 +37,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.onlynaren.openmycaltracker.data.AppSettings
 import com.onlynaren.openmycaltracker.data.FoodItem
 import com.onlynaren.openmycaltracker.data.PlanConfig
 import com.onlynaren.openmycaltracker.engine.parseNutritionText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -55,12 +60,17 @@ fun SettingsScreen(
     onUpdateSettings: (AppSettings) -> Unit,
     onUpdatePlan: (PlanConfig) -> Unit,
     onEditProfile: () -> Unit,
-    onExportJson: () -> String,
-    onImportJson: (String) -> String
+    onExportJson: (String?) -> String,
+    onExportCsv: () -> String,
+    onImportJson: (String, String?) -> String
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val scope = rememberCoroutineScope()
     var statusText by remember { mutableStateOf<String?>(null) }
+    var passphrase by remember { mutableStateOf("") }
+    var pendingExport by remember { mutableStateOf<String?>(null) }
+    var backupBusy by remember { mutableStateOf(false) }
     var startWeightText by remember(settings.startWeightKg) {
         mutableStateOf(settings.startWeightKg?.toString() ?: "")
     }
@@ -105,16 +115,53 @@ fun SettingsScreen(
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri != null) {
+        val text = pendingExport
+        pendingExport = null
+        if (uri != null && text != null) {
             runCatching {
                 context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(onExportJson().toByteArray(Charsets.UTF_8))
+                    out.write(text.toByteArray(Charsets.UTF_8))
                 }
                 onUpdateSettings(settings.copy(lastBackupAt = System.currentTimeMillis()))
                 performActionHaptic(view)
-                statusText = "Backup exported"
+                statusText = if (passphrase.isBlank()) "Backup exported" else "Encrypted backup exported"
             }.onFailure {
                 statusText = "Export failed"
+            }
+        }
+    }
+
+    val csvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val csv = onExportCsv()
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(csv.toByteArray(Charsets.UTF_8))
+                }
+                performActionHaptic(view)
+                statusText = "Log CSV exported"
+            }.onFailure {
+                statusText = "CSV export failed"
+            }
+        }
+    }
+
+    fun startExport() {
+        if (backupBusy) return
+        backupBusy = true
+        val pass = passphrase.trim().ifEmpty { null }
+        val fileName = "caltracker-backup-${LocalDate.now()}${if (pass == null) "" else ".enc"}.json"
+        scope.launch {
+            // Encrypting at 600k PBKDF2 rounds takes a moment; keep it off the main thread.
+            val result = withContext(Dispatchers.Default) { runCatching { onExportJson(pass) } }
+            backupBusy = false
+            result.onSuccess { text ->
+                pendingExport = text
+                exportLauncher.launch(fileName)
+            }.onFailure { error ->
+                statusText = error.message ?: "Export failed"
             }
         }
     }
@@ -123,14 +170,25 @@ fun SettingsScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
-                onImportJson(text)
-            }.onSuccess { message ->
-                performActionHaptic(view)
-                statusText = message
-            }.onFailure { error ->
-                statusText = error.message ?: "Import failed"
+            backupBusy = true
+            val pass = passphrase.trim().ifEmpty { null }
+            scope.launch {
+                val result = withContext(Dispatchers.Default) {
+                    runCatching {
+                        val text = context.contentResolver.openInputStream(uri)
+                            ?.bufferedReader()
+                            ?.use { it.readText() }
+                            ?: ""
+                        onImportJson(text, pass)
+                    }
+                }
+                backupBusy = false
+                result.onSuccess { message ->
+                    performActionHaptic(view)
+                    statusText = message
+                }.onFailure { error ->
+                    statusText = error.message ?: "Import failed"
+                }
             }
         }
     }
@@ -229,25 +287,48 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    OutlinedTextField(
+                        value = passphrase,
+                        onValueChange = { passphrase = it },
+                        label = { Text("Backup passphrase (optional)") },
+                        supportingText = {
+                            Text(
+                                "Encrypts the export. Leave it empty for a plain JSON file. " +
+                                    "The same passphrase restores a backup made in the web app."
+                            )
+                        },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = {
-                                exportLauncher.launch("caltracker-backup-${LocalDate.now()}.json")
-                            },
+                            onClick = { startExport() },
+                            enabled = !backupBusy,
                             modifier = Modifier
                                 .weight(1f)
                                 .minTouchTarget()
                         ) {
-                            Text("Export JSON")
+                            Text(if (passphrase.isBlank()) "Export JSON" else "Export encrypted")
                         }
                         OutlinedButton(
                             onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                            enabled = !backupBusy,
                             modifier = Modifier
                                 .weight(1f)
                                 .minTouchTarget()
                         ) {
                             Text("Import JSON")
                         }
+                    }
+                    OutlinedButton(
+                        onClick = { csvLauncher.launch("openmycaltracker-logs-${LocalDate.now()}.csv") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minTouchTarget()
+                    ) {
+                        Text("Export logs as CSV")
                     }
                 }
             }

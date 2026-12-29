@@ -47,6 +47,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.onlynaren.openmycaltracker.data.DayMeta
+import com.onlynaren.openmycaltracker.data.CsvExport
 import com.onlynaren.openmycaltracker.data.HealthConnectManager
 import com.onlynaren.openmycaltracker.data.LocalStore
 import com.onlynaren.openmycaltracker.data.WeightEntry
@@ -436,6 +437,23 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 },
+                                onDeleteGroup = { entries ->
+                                    val ids = entries.map { it.id }.toSet()
+                                    val label = entries.firstOrNull()?.groupName ?: "meal"
+                                    logs = logs.filterNot { it.id in ids }
+                                    store.saveLogs(logs)
+                                    scope.launch {
+                                        val res = snackbarHostState.showSnackbar(
+                                            message = "Removed $label",
+                                            actionLabel = "Undo",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                        if (res == SnackbarResult.ActionPerformed) {
+                                            logs = logs + entries
+                                            store.saveLogs(logs)
+                                        }
+                                    }
+                                },
                                 onAddWater = { date, ml ->
                                     val existing = dayMeta.find { it.date == date } ?: DayMeta(date)
                                     val updated = dayMeta.filterNot { it.date == date } +
@@ -508,9 +526,10 @@ class MainActivity : ComponentActivity() {
                                     store.savePlan(next)
                                 },
                                 onEditProfile = { showEditProfile = true },
-                                onExportJson = { store.exportBackupJson() },
-                                onImportJson = { raw ->
-                                    val result = store.importBackupJson(raw)
+                                onExportJson = { passphrase -> store.exportBackupJson(passphrase) },
+                                onExportCsv = { CsvExport.buildLogsCsv(logs) },
+                                onImportJson = { raw, passphrase ->
+                                    val result = store.importBackupJson(raw, passphrase)
                                     logs = store.loadLogs()
                                     dayMeta = store.loadDayMeta()
                                     weights = store.loadWeights()
@@ -530,8 +549,8 @@ class MainActivity : ComponentActivity() {
                         selectedDate = selectedDate,
                         initialHour = quickLogHour,
                         onDismiss = { quickLogHour = -1 },
-                        onLogEntry = { entry ->
-                            logs = logs + entry
+                        onLogEntries = { entries ->
+                            logs = logs + entries
                             store.saveLogs(logs)
                         },
                         onAddCustomFood = { food ->

@@ -1,5 +1,6 @@
 package com.onlynaren.openmycaltracker.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -49,6 +51,7 @@ fun LogScreen(
     plan: PlanConfig,
     settings: AppSettings,
     onDeleteLog: (LogEntry) -> Unit,
+    onDeleteGroup: (List<LogEntry>) -> Unit,
     onAddWater: (String, Int) -> Unit,
     onSetDayStatus: (String, String) -> Unit,
     onToggleFast: () -> Unit,
@@ -67,6 +70,7 @@ fun LogScreen(
     val totalC = dayLogs.sumOf { it.carbs }.roundToInt()
 
     var showAllHours by remember { mutableStateOf(false) }
+    var expandedGroups by remember { mutableStateOf(setOf<String>()) }
     val anchorHours = remember { setOf(8, 13, 17, 20) }
     val loggedHours = remember(dayLogs) { dayLogs.map { it.hour }.toSet() }
     val visibleHours = remember(showAllHours, loggedHours) {
@@ -228,7 +232,100 @@ fun LogScreen(
                     }
                 }
 
-                hourLogs.forEach { entry ->
+                hourLogs.filter { !it.groupId.isNullOrBlank() }
+                    .groupBy { it.groupId!! }
+                    .forEach { (groupId, items) ->
+                        val isOpen = groupId in expandedGroups
+                        val sumKcal = items.sumOf { it.kcal }
+                        val sumP = items.sumOf { it.protein }.roundToInt()
+                        val sumF = items.sumOf { it.fat }.roundToInt()
+                        val sumC = items.sumOf { it.carbs }.roundToInt()
+                        val groupTitle = items.firstOrNull()?.groupName ?: "Meal"
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                            Column(modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable {
+                                                expandedGroups = if (isOpen) expandedGroups - groupId else expandedGroups + groupId
+                                            }
+                                    ) {
+                                        Text(groupTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                        Text(
+                                            "${items.size} items · ${sumP}P ${sumF}F ${sumC}C",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text(
+                                        "$sumKcal",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.padding(horizontal = 8.dp)
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            expandedGroups = if (isOpen) expandedGroups - groupId else expandedGroups + groupId
+                                        },
+                                        modifier = Modifier.minTouchTarget()
+                                    ) {
+                                        Icon(
+                                            if (isOpen) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.ChevronRight,
+                                            contentDescription = if (isOpen) "Collapse $groupTitle" else "Expand $groupTitle"
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            onDeleteGroup(items)
+                                            performActionHaptic(view, isDestructive = true)
+                                        },
+                                        modifier = Modifier.minTouchTarget()
+                                    ) {
+                                        Icon(Icons.Outlined.Close, contentDescription = "Delete $groupTitle")
+                                    }
+                                }
+
+                                if (isOpen) {
+                                    items.forEach { entry ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(end = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                "${entry.name} (${entry.quantity} × ${entry.unitLabel})",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                "${entry.kcal}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                modifier = Modifier.padding(horizontal = 8.dp)
+                                            )
+                                            IconButton(
+                                                onClick = {
+                                                    onDeleteLog(entry)
+                                                    performActionHaptic(view, isDestructive = true)
+                                                },
+                                                modifier = Modifier.minTouchTarget()
+                                            ) {
+                                                Icon(Icons.Outlined.Close, contentDescription = "Delete ${entry.name}")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                hourLogs.filter { it.groupId.isNullOrBlank() }.forEach { entry ->
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Row(
                             modifier = Modifier

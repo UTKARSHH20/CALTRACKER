@@ -48,6 +48,8 @@ class LocalStore(private val context: Context) {
                 id = o.getString("id"),
                 date = o.getString("date"),
                 hour = o.getInt("hour"),
+                groupId = o.optString("groupId", "").ifEmpty { null },
+                groupName = o.optString("groupName", "").ifEmpty { null },
                 foodId = o.getString("foodId"),
                 name = o.getString("name"),
                 unitLabel = o.getString("unitLabel"),
@@ -72,6 +74,8 @@ class LocalStore(private val context: Context) {
                         put("id", l.id)
                         put("date", l.date)
                         put("hour", l.hour)
+                        if (l.groupId != null) put("groupId", l.groupId)
+                        if (l.groupName != null) put("groupName", l.groupName)
                         put("foodId", l.foodId)
                         put("name", l.name)
                         put("unitLabel", l.unitLabel)
@@ -316,11 +320,15 @@ class LocalStore(private val context: Context) {
         }
     }
 
-    fun exportBackupJson(): String {
+    /**
+     * Writes the whole store as a backup. With a passphrase the JSON is wrapped in the same
+     * AES-GCM envelope the web app writes, so either app can restore it.
+     */
+    fun exportBackupJson(passphrase: String? = null): String {
         // Mark the weekday convention so a web import reads this menu as Monday-first.
         val settingsJson = JSONObject(prefs.getString("settings", "{}"))
             .put("messMenuIndex", MESS_MENU_INDEX_VERSION)
-        return JSONObject().apply {
+        val plain = JSONObject().apply {
             put("version", 1)
             put("exportedAt", System.currentTimeMillis())
             put("logs", JSONArray(prefs.getString("logs", "[]")))
@@ -330,25 +338,38 @@ class LocalStore(private val context: Context) {
             put("plan", JSONObject(prefs.getString("plan", "{}")))
             put("settings", settingsJson)
         }.toString(2)
+        val pass = passphrase?.trim().orEmpty()
+        if (pass.isEmpty()) return plain
+        return BackupCrypto.encrypt(plain, pass).toString(2)
     }
 
     /**
-     * Restores a JSON backup written by this app or by the web app.
+     * Restores a JSON backup written by this app or by the web app, encrypted or plain.
      *
      * Throws [BackupImportException] with a message meant for the user when the file cannot be
-     * restored. An encrypted web backup is refused rather than silently importing nothing.
+     * restored. An encrypted backup without its passphrase is refused rather than half-imported.
      */
-    fun importBackupJson(json: String): ImportResult {
-        val root = try {
+    fun importBackupJson(json: String, passphrase: String? = null): ImportResult {
+        val parsed = try {
             JSONObject(json)
         } catch (e: Exception) {
             throw BackupImportException("That file is not a CALTRACKER backup")
         }
-        if (root.optBoolean("encrypted", false) || root.has("ciphertext")) {
-            throw BackupImportException(
-                "This backup is encrypted, so the Android app cannot read it. Restore it in the web app " +
-                    "(Settings, Import JSON, enter the passphrase) or export a plain backup without a passphrase."
-            )
+        val root = if (BackupCrypto.isEncrypted(parsed)) {
+            val pass = passphrase?.trim().orEmpty()
+            if (pass.isEmpty()) {
+                throw BackupImportException(
+                    "This backup is encrypted. Enter its passphrase above, then import it again."
+                )
+            }
+            val plain = BackupCrypto.decrypt(parsed, pass)
+            try {
+                JSONObject(plain)
+            } catch (e: Exception) {
+                throw BackupImportException("That backup is not a CALTRACKER backup")
+            }
+        } else {
+            parsed
         }
 
         val logsJson = root.optJSONArray("logs")
