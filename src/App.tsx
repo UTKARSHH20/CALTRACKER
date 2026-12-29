@@ -44,17 +44,20 @@ export function App() {
   const [customFoods, setCustomFoods] = useState<FoodItem[]>([]);
   const [recipes, setRecipes] = useState<SavedRecipe[]>([]);
   const [settings, setSettings] = useState<AppSettings>({});
+  /** Kept out of `settings` on purpose: it is never written into a backup. */
+  const [photoScanKey, setPhotoScanKey] = useState('');
   const [loaded, setLoaded] = useState(false);
 
   const loadAll = useCallback(async () => {
-    const [l, dm, w, p, cf, r, s] = await Promise.all([
+    const [l, dm, w, p, cf, r, s, scanKey] = await Promise.all([
       db.getAllLogs(),
       db.getAllDayMeta(),
       db.getAllWeights(),
       db.getPlan(),
       db.getAllCustomFoods(),
       db.getAllRecipes(),
-      db.getSettings()
+      db.getSettings(),
+      db.getPhotoScanKey()
     ]);
     setLogs(l);
     setDayMeta(dm);
@@ -63,6 +66,7 @@ export function App() {
     setCustomFoods(cf);
     setRecipes(r);
     setSettings(s);
+    setPhotoScanKey(scanKey);
     setLoaded(true);
   }, []);
 
@@ -151,6 +155,20 @@ export function App() {
     const next = { ...settings, ...patch };
     await db.putSettings(next);
     setSettings(next);
+  };
+
+  const handleSavePhotoScanKey = async (key: string) => {
+    const trimmed = key.trim();
+    await db.putPhotoScanKey(trimmed);
+    setPhotoScanKey(trimmed);
+  };
+
+  const handleClearPhotoScanKey = async () => {
+    await db.clearPhotoScanKey();
+    setPhotoScanKey('');
+    if (settings.photoScanEnabled) {
+      await handleUpdateSettings({ photoScanEnabled: false });
+    }
   };
 
   const handleLogItems = async (entries: Omit<LogEntry, 'id' | 'createdAt'>[]) => {
@@ -457,6 +475,9 @@ export function App() {
             onUpdateSettings={handleUpdateSettings}
             onNavigateTab={setTab}
             onReloadAll={loadAll}
+            photoScanKey={photoScanKey}
+            onSavePhotoScanKey={handleSavePhotoScanKey}
+            onClearPhotoScanKey={handleClearPhotoScanKey}
           />
         )}
       </main>
@@ -532,6 +553,8 @@ export function App() {
         onUpdateSettings={handleUpdateSettings}
         onAddCustomFood={handleAddCustomFood}
         onDeleteRecipe={handleDeleteRecipe}
+        photoScanKey={photoScanKey}
+        onSavePhotoScanKey={handleSavePhotoScanKey}
       />
     </div>
   );

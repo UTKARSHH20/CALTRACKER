@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#121210" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://world.openfoodfacts.org; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://world.openfoodfacts.org https://generativelanguage.googleapis.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';"
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -69,7 +69,13 @@
           native Android app.
         </p>
         <ul>
-          <li>100% local storage in IndexedDB with zero external API calls or tracking.</li>
+          <li>
+            Your logs, weights and foods live in IndexedDB on this device. No account, no tracking,
+            no analytics. Two things can reach the internet, and only when you ask for them: a
+            worldwide food lookup (Open Food Facts), and optional photo scanning, which sends the
+            one photo you choose to Google's Gemini API with an API key you own. Photo scanning is
+            off until you turn it on.
+          </li>
           <li>Built-in Indian and South Indian food library with home, standard, and hotel/ghee modifiers.</li>
           <li>Adaptive TDEE and EWMA weight trend analytics, hourly timeline, fasting timer, and encrypted JSON backups.</li>
         </ul>
