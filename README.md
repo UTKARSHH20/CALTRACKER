@@ -117,5 +117,4 @@ Release builds need four repository secrets (`CALTRACKER_KEYSTORE_BASE64`, `CALT
 - Saved combos, user-made recipes, CSV export and encrypted backup restore work on both web and Android.
 
 ## License
-
-MIT. Built on [OpenMyCalTracker](https://github.com/onlynaren/OpenMyCalTracker) by [@onlynaren](https://github.com/onlynaren); the original notice is kept in [LICENSE](LICENSE).
+MIT
