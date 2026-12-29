@@ -220,15 +220,7 @@ fun LogScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         CalChip(
-                            label = "Water ${meta.waterMl} ml",
-                            selected = false,
-                            onClick = {
-                                onAddWater(selectedDate, 250)
-                                performActionHaptic(view)
-                            }
-                        )
-                        CalChip(
-                            label = "+250 ml",
+                            label = "Water ${meta.waterMl} ml · add 250",
                             selected = false,
                             onClick = {
                                 onAddWater(selectedDate, 250)
@@ -390,7 +382,7 @@ fun LogScreen(
                                                         color = Cal.text
                                                     )
                                                     Text(
-                                                        "${items.size} items · ${sumP}P ${sumF}F ${sumC}C",
+                                                        "${items.size} ${if (items.size == 1) "item" else "items"} · ${sumP}P ${sumF}F ${sumC}C",
                                                         style = CalType.caption,
                                                         color = Cal.secondaryText
                                                     )
