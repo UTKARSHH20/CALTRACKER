@@ -59,14 +59,15 @@ fun PhotoScanSettingsCard(
                 )
             }
             if (settings.photoScanEnabled) {
+                // No floating label on the field: the label sat on the field's own border.
+                Text("API key", style = CalType.caption, color = Cal.secondaryText)
                 CalTextField(
                     value = keyText,
                     onValueChange = { text ->
                         keyText = text
                         onSaveKey(text.trim())
                     },
-                    label = "Google AI Studio API key",
-                    placeholder = "AIza…",
+                    placeholder = "Paste your Google AI Studio key",
                     visualTransformation = PasswordVisualTransformation()
                 )
                 Text(

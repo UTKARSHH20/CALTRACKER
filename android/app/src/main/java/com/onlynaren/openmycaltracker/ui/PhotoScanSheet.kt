@@ -310,7 +310,12 @@ internal fun ColumnScope.ReviewStage(
         }
         Spacer(Modifier.height(10.dp))
         CalCard {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column(Modifier.weight(1f)) {
                     CalEyebrow("Total for ${items.count { it.included }} items")
                     Text(
@@ -345,7 +350,9 @@ private fun ScanRow(
 ) {
     var gramsText by remember(item.key, item.grams) { mutableStateOf(item.grams.roundToInt().toString()) }
     CalCard {
-        Column {
+        Column(
+            modifier = Modifier.padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = item.included, onCheckedChange = { onToggle() })
                 Column(Modifier.weight(1f)) {
@@ -371,14 +378,16 @@ private fun ScanRow(
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(96.dp)) {
+                // No floating label on the field: the label sat on the field's own border.
+                Column(Modifier.width(104.dp)) {
+                    Text("Grams", style = CalType.caption, color = Cal.secondaryText)
+                    Spacer(Modifier.height(4.dp))
                     CalTextField(
                         value = gramsText,
                         onValueChange = { text ->
                             gramsText = text.filter { it.isDigit() }
                             gramsText.toDoubleOrNull()?.let { if (it > 0) onGrams(it) }
                         },
-                        label = "Grams",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
