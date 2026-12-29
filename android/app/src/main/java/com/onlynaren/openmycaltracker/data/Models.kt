@@ -21,6 +21,10 @@ data class LogEntry(
     val id: String,
     val date: String, // YYYY-MM-DD
     val hour: Int,    // 0..23
+    // Entries logged together (a saved combo) share a group id and carry the combo name.
+    // Same fields the web app writes, so a combo logged on either platform groups the same way.
+    val groupId: String? = null,
+    val groupName: String? = null,
     val foodId: String,
     val name: String,
     val unitLabel: String,

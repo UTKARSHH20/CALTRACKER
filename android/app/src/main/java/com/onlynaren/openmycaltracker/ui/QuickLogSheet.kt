@@ -18,6 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -41,6 +43,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.onlynaren.openmycaltracker.data.COMBO_PRESETS
+import com.onlynaren.openmycaltracker.data.ComboPreset
 import com.onlynaren.openmycaltracker.data.FoodItem
 import com.onlynaren.openmycaltracker.data.LogEntry
 import com.onlynaren.openmycaltracker.engine.parseNutritionText
@@ -61,7 +65,7 @@ fun QuickLogSheet(
     selectedDate: String,
     initialHour: Int,
     onDismiss: () -> Unit,
-    onLogEntry: (LogEntry) -> Unit,
+    onLogEntries: (List<LogEntry>) -> Unit,
     onAddCustomFood: (FoodItem) -> Unit
 ) {
     val view = LocalView.current
@@ -117,6 +121,43 @@ fun QuickLogSheet(
     }
 
     val results = remember(foods, query, category) { searchFoods(foods, query, category) }
+    val foodsById = remember(foods) { foods.associateBy { it.id } }
+
+    // Logs every food in a combo at the sheet's hour, sharing one group id and the combo name, so
+    // the day shows it as one meal the way the web app does.
+    fun logCombo(preset: ComboPreset) {
+        val now = System.currentTimeMillis()
+        val groupId = "grp_${now}_${(1000..9999).random()}"
+        val entries = preset.items.mapIndexedNotNull { index, item ->
+            val comboFood = foodsById[item.foodId] ?: return@mapIndexedNotNull null
+            val comboMacros = scaleMacros(comboFood, item.quantity, item.prepStyle)
+            LogEntry(
+                id = "log_${now}_$index",
+                date = selectedDate,
+                hour = initialHour,
+                groupId = groupId,
+                groupName = preset.name,
+                foodId = comboFood.id,
+                name = comboFood.name,
+                unitLabel = comboFood.unitLabel,
+                quantity = item.quantity,
+                prepStyle = item.prepStyle,
+                kcal = comboMacros.kcal,
+                protein = comboMacros.protein,
+                carbs = comboMacros.carbs,
+                fat = comboMacros.fat,
+                fiber = comboMacros.fiber,
+                createdAt = now + index
+            )
+        }
+        if (entries.isEmpty()) {
+            statusText = "This combo's foods are not in the library"
+            return
+        }
+        onLogEntries(entries)
+        performActionHaptic(view)
+        onDismiss()
+    }
     val categories = remember {
         listOf(
             "all" to "All",
@@ -254,22 +295,24 @@ fun QuickLogSheet(
                 ) {
                     OutlinedButton(
                         onClick = {
-                            onLogEntry(
-                                LogEntry(
-                                    id = "log_${System.currentTimeMillis()}",
-                                    date = selectedDate,
-                                    hour = initialHour,
-                                    foodId = food.id,
-                                    name = food.name,
-                                    unitLabel = displayUnit,
-                                    quantity = displayQty,
-                                    prepStyle = prepStyle,
-                                    kcal = scaled.kcal,
-                                    protein = scaled.protein,
-                                    carbs = scaled.carbs,
-                                    fat = scaled.fat,
-                                    fiber = scaled.fiber,
-                                    createdAt = System.currentTimeMillis()
+                            onLogEntries(
+                                listOf(
+                                    LogEntry(
+                                        id = "log_${System.currentTimeMillis()}",
+                                        date = selectedDate,
+                                        hour = initialHour,
+                                        foodId = food.id,
+                                        name = food.name,
+                                        unitLabel = displayUnit,
+                                        quantity = displayQty,
+                                        prepStyle = prepStyle,
+                                        kcal = scaled.kcal,
+                                        protein = scaled.protein,
+                                        carbs = scaled.carbs,
+                                        fat = scaled.fat,
+                                        fiber = scaled.fiber,
+                                        createdAt = System.currentTimeMillis()
+                                    )
                                 )
                             )
                             performActionHaptic(view)
@@ -283,22 +326,24 @@ fun QuickLogSheet(
 
                     Button(
                         onClick = {
-                            onLogEntry(
-                                LogEntry(
-                                    id = "log_${System.currentTimeMillis()}",
-                                    date = selectedDate,
-                                    hour = initialHour,
-                                    foodId = food.id,
-                                    name = food.name,
-                                    unitLabel = displayUnit,
-                                    quantity = displayQty,
-                                    prepStyle = prepStyle,
-                                    kcal = scaled.kcal,
-                                    protein = scaled.protein,
-                                    carbs = scaled.carbs,
-                                    fat = scaled.fat,
-                                    fiber = scaled.fiber,
-                                    createdAt = System.currentTimeMillis()
+                            onLogEntries(
+                                listOf(
+                                    LogEntry(
+                                        id = "log_${System.currentTimeMillis()}",
+                                        date = selectedDate,
+                                        hour = initialHour,
+                                        foodId = food.id,
+                                        name = food.name,
+                                        unitLabel = displayUnit,
+                                        quantity = displayQty,
+                                        prepStyle = prepStyle,
+                                        kcal = scaled.kcal,
+                                        protein = scaled.protein,
+                                        carbs = scaled.carbs,
+                                        fat = scaled.fat,
+                                        fiber = scaled.fiber,
+                                        createdAt = System.currentTimeMillis()
+                                    )
                                 )
                             )
                             performActionHaptic(view)
@@ -329,7 +374,12 @@ fun QuickLogSheet(
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     FilterChip(
                         selected = mode == "search",
                         onClick = { mode = "search" },
@@ -340,6 +390,12 @@ fun QuickLogSheet(
                         selected = mode == "quick",
                         onClick = { mode = "quick" },
                         label = { Text("Quick add") },
+                        modifier = Modifier.minTouchTarget()
+                    )
+                    FilterChip(
+                        selected = mode == "combos",
+                        onClick = { mode = "combos" },
+                        label = { Text("Combos") },
                         modifier = Modifier.minTouchTarget()
                     )
                 }
@@ -449,7 +505,7 @@ fun QuickLogSheet(
                             }
                         }
                     }
-                } else {
+                } else if (mode == "quick") {
                     val pVal = qaP.toDoubleOrNull() ?: 0.0
                     val fVal = qaF.toDoubleOrNull() ?: 0.0
                     val cVal = qaC.toDoubleOrNull() ?: 0.0
@@ -637,21 +693,23 @@ fun QuickLogSheet(
                                         ).also { onAddCustomFood(it) }
                                     } else null
 
-                                    onLogEntry(
-                                        LogEntry(
-                                            id = "log_${System.currentTimeMillis()}",
-                                            date = selectedDate,
-                                            hour = initialHour,
-                                            foodId = custom?.id ?: "quick_add",
-                                            name = custom?.name ?: qaName.trim().ifEmpty { "Quick Add" },
-                                            unitLabel = custom?.unitLabel ?: unitLabel,
-                                            quantity = 1.0,
-                                            prepStyle = "standard",
-                                            kcal = computedKcal,
-                                            protein = pVal,
-                                            carbs = cVal,
-                                            fat = fVal,
-                                            createdAt = System.currentTimeMillis()
+                                    onLogEntries(
+                                        listOf(
+                                            LogEntry(
+                                                id = "log_${System.currentTimeMillis()}",
+                                                date = selectedDate,
+                                                hour = initialHour,
+                                                foodId = custom?.id ?: "quick_add",
+                                                name = custom?.name ?: qaName.trim().ifEmpty { "Quick Add" },
+                                                unitLabel = custom?.unitLabel ?: unitLabel,
+                                                quantity = 1.0,
+                                                prepStyle = "standard",
+                                                kcal = computedKcal,
+                                                protein = pVal,
+                                                carbs = cVal,
+                                                fat = fVal,
+                                                createdAt = System.currentTimeMillis()
+                                            )
                                         )
                                     )
                                     performActionHaptic(view)
@@ -664,6 +722,66 @@ fun QuickLogSheet(
                                     .minTouchTarget()
                             ) {
                                 Text(if (saveToLibrary && qaName.isNotBlank()) "Save & log" else "Log quick add")
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "1-tap combos",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        COMBO_PRESETS.forEach { preset ->
+                            val totals = preset.items.mapNotNull { item ->
+                                foodsById[item.foodId]?.let { comboFood ->
+                                    scaleMacros(comboFood, item.quantity, item.prepStyle)
+                                }
+                            }
+                            val comboKcal = totals.sumOf { it.kcal }
+                            val comboP = totals.sumOf { it.protein }.roundToInt()
+                            val comboF = totals.sumOf { it.fat }.roundToInt()
+                            val comboC = totals.sumOf { it.carbs }.roundToInt()
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { logCombo(preset) }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            preset.name,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        Text(
+                                            preset.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            "${preset.items.size} items · ${comboP}P ${comboF}F ${comboC}C",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text("$comboKcal", style = MaterialTheme.typography.titleSmall)
+                                }
                             }
                         }
                         Spacer(Modifier.height(16.dp))
