@@ -20,27 +20,42 @@ data class ScaledMacros(
     val fiber: Double
 )
 
+/**
+ * How much the cooking oil or ghee moves a dish, as a multiplier on kcal and on fat.
+ *
+ * These are the web app's numbers, the original implementation: `PREP_SCALING` in
+ * `src/engine/search.ts`. They used to differ here (-15 / +45 kcal per unit and 0.85 / 1.35 on fat),
+ * which is why the same food logged at home or restaurant prep showed different macros on the phone
+ * than on the web. `shared/prep-scaling-parity.json` pins both apps to these values; change one,
+ * change all three.
+ *
+ * Protein, carbs and fiber do not move with prep: the oil is fat, and the water it displaces is
+ * already inside the base entry.
+ */
+object PrepScaling {
+    data class Factor(val kcal: Double, val fat: Double)
+
+    val STANDARD = Factor(kcal = 1.0, fat = 1.0)
+    val HOME = Factor(kcal = 0.85, fat = 0.65)
+    val RESTAURANT = Factor(kcal = 1.25, fat = 1.45)
+
+    /** The multipliers for one entry. A food that is not prep-scalable always uses standard. */
+    fun factors(prepScalable: Boolean, prepStyle: String): Factor = when {
+        !prepScalable -> STANDARD
+        prepStyle == "home" -> HOME
+        prepStyle == "restaurant" -> RESTAURANT
+        else -> STANDARD
+    }
+}
+
 fun scaleMacros(food: FoodItem, quantity: Double, prepStyle: String): ScaledMacros {
     val q = max(0.0, quantity)
-    var fatMult = 1.0
-    var kcalBonus = 0.0
-    if (food.prepScalable) {
-        when (prepStyle) {
-            "home" -> {
-                fatMult = 0.85
-                kcalBonus = -15.0 * q
-            }
-            "restaurant" -> {
-                fatMult = 1.35
-                kcalBonus = 45.0 * q
-            }
-        }
-    }
+    val factor = PrepScaling.factors(food.prepScalable, prepStyle)
     val protein = ((food.protein * q) * 10.0).roundToInt() / 10.0
     val carbs = ((food.carbs * q) * 10.0).roundToInt() / 10.0
-    val fat = ((food.fat * q * fatMult) * 10.0).roundToInt() / 10.0
+    val fat = ((food.fat * q * factor.fat) * 10.0).roundToInt() / 10.0
     val fiber = ((food.fiber * q) * 10.0).roundToInt() / 10.0
-    val kcal = max(0, (food.kcal * q + kcalBonus).roundToInt())
+    val kcal = max(0, (food.kcal * q * factor.kcal).roundToInt())
     return ScaledMacros(kcal, protein, carbs, fat, fiber)
 }
 

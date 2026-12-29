@@ -67,6 +67,15 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // The prep-scaling fixture is shared with the web test, so the unit tests read the one file at
+    // the repo root instead of keeping a second copy here. It lands on the test classpath as
+    // /prep-scaling-parity.json.
+    sourceSets {
+        getByName("test") {
+            resources.srcDir("../../shared")
+        }
+    }
 }
 
 dependencies {
