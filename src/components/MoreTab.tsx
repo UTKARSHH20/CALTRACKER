@@ -12,6 +12,7 @@ import { decryptBackupJson, encryptBackupJson, type EncryptedBackupEnvelope } fr
 import { computeMacroTargets } from '../engine/analytics';
 import { toDateKey } from '../engine/date';
 import { parseNutritionText } from '../engine/nutritionParser';
+import { PHOTO_SCAN_DEFAULT_MODEL } from '../engine/photoScan';
 import { IconChevronDown, IconClose, IconDownload } from './Icons';
 import { Switch } from './Switch';
 import { ProfileSetup } from './ProfileSetup';
@@ -29,6 +30,9 @@ interface Props {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onNavigateTab: (tab: 'dashboard' | 'log' | 'plan' | 'more') => void;
   onReloadAll: () => void;
+  photoScanKey: string;
+  onSavePhotoScanKey: (key: string) => Promise<void>;
+  onClearPhotoScanKey: () => Promise<void>;
 }
 
 const ACCENT_OPTIONS: Array<{ id: AccentColor; label: string; swatch: string }> = [
@@ -58,7 +62,10 @@ export function MoreTab({
   onUpdatePlan,
   onUpdateSettings,
   onNavigateTab,
-  onReloadAll
+  onReloadAll,
+  photoScanKey,
+  onSavePhotoScanKey,
+  onClearPhotoScanKey
 }: Props) {
   const [weightDate, setWeightDate] = useState(toDateKey());
   const [weightVal, setWeightVal] = useState('');
@@ -68,6 +75,10 @@ export function MoreTab({
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [showWeightForm, setShowWeightForm] = useState(false);
   const [showFoodForm, setShowFoodForm] = useState(false);
+  const [showScanSettings, setShowScanSettings] = useState(false);
+  const [scanKeyDraft, setScanKeyDraft] = useState('');
+  const [scanKeyReplacing, setScanKeyReplacing] = useState(false);
+  const [scanKeyBusy, setScanKeyBusy] = useState(false);
 
   // Starting state & goal drafts
   const [startWeightInput, setStartWeightInput] = useState(
@@ -335,7 +346,11 @@ export function MoreTab({
   return (
     <div class="space-y-4 md:space-y-5">
       <div>
-        <p class="eyebrow">Everything stays on this device</p>
+        <p class="eyebrow">
+          {settings.photoScanEnabled
+            ? 'Data stays here · scanned photos go to Google'
+            : 'Everything stays on this device'}
+        </p>
         <h1 class="t-title mt-1">Settings</h1>
       </div>
 
@@ -606,6 +621,140 @@ export function MoreTab({
           </Card>
 
           <SectionTitle title="Tools" />
+          <Card class="overflow-hidden">
+            <button
+              onClick={() => setShowScanSettings((v) => !v)}
+              aria-expanded={showScanSettings}
+              class="w-full flex items-center justify-between gap-3 px-5 py-4 text-left"
+            >
+              <span class="min-w-0">
+                <span class="t-body font-medium block">Photo scan</span>
+                <span class="t-caption block mt-0.5">
+                  {!settings.photoScanEnabled
+                    ? 'Off · no photo leaves this device'
+                    : photoScanKey
+                      ? 'On · your key is saved on this device'
+                      : 'On · add your key to use it'}
+                </span>
+              </span>
+              <IconChevronDown
+                size={16}
+                class={`shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${showScanSettings ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {showScanSettings && (
+              <div class="px-5 pb-5 pt-1 space-y-3 border-t border-[var(--border)]">
+                <Switch
+                  checked={settings.photoScanEnabled ?? false}
+                  onChange={(checked) => onUpdateSettings({ photoScanEnabled: checked })}
+                  label="Read foods from a photo"
+                />
+                <p class="t-caption">
+                  When this is on and you use it, the photo you pick is sent to Google's Gemini API
+                  with your own key, so that one photo leaves this device. Nothing else does: logs,
+                  weights and foods stay here. The model only names the food and guesses the
+                  portion; the numbers are matched to your food table, everything is shown to you
+                  first, and nothing is logged until you confirm.
+                </p>
+
+                {photoScanKey ? (
+                  <div class="space-y-2">
+                    <p class="t-caption text-[var(--accent)]">A key is saved on this device.</p>
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScanKeyDraft('');
+                          setScanKeyReplacing(true);
+                        }}
+                        class="btn btn-secondary btn-sm"
+                      >
+                        Replace key
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void onClearPhotoScanKey().then(() => setStatusMsg('Photo scan key removed'));
+                        }}
+                        class="btn btn-ghost btn-sm text-[var(--danger)]"
+                      >
+                        Remove key
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {(!photoScanKey || scanKeyReplacing) && (
+                  <div class="space-y-2">
+                    <label class="label" for="scan-key">
+                      Google AI Studio API key
+                    </label>
+                    <input
+                      id="scan-key"
+                      type="password"
+                      autocomplete="off"
+                      placeholder="Paste your key"
+                      value={scanKeyDraft}
+                      onInput={(e) => setScanKeyDraft((e.target as HTMLInputElement).value)}
+                      class="field field-sm"
+                    />
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={scanKeyBusy || !scanKeyDraft.trim()}
+                        onClick={() => {
+                          setScanKeyBusy(true);
+                          void onSavePhotoScanKey(scanKeyDraft)
+                            .then(() => {
+                              setScanKeyDraft('');
+                              setScanKeyReplacing(false);
+                              setStatusMsg('Photo scan key saved');
+                            })
+                            .finally(() => setScanKeyBusy(false));
+                        }}
+                        class="btn btn-primary btn-sm"
+                      >
+                        {scanKeyBusy ? 'Saving' : 'Save key'}
+                      </button>
+                      <a
+                        href="https://aistudio.google.com/apikey"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="btn btn-secondary btn-sm"
+                      >
+                        Get a key
+                      </a>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label class="label" for="scan-model">
+                    Model
+                  </label>
+                  <input
+                    id="scan-model"
+                    type="text"
+                    value={settings.photoScanModel ?? ''}
+                    placeholder={PHOTO_SCAN_DEFAULT_MODEL}
+                    onInput={(e) =>
+                      onUpdateSettings({ photoScanModel: (e.target as HTMLInputElement).value })
+                    }
+                    class="field field-sm"
+                  />
+                  <p class="t-caption text-[var(--text-muted)] mt-1">
+                    Leave it empty for {PHOTO_SCAN_DEFAULT_MODEL}.
+                  </p>
+                </div>
+
+                <p class="t-caption text-[var(--text-muted)]">
+                  The key is stored in this browser, never written into a backup file, and never
+                  sent anywhere except Google, as the request header.
+                </p>
+              </div>
+            )}
+          </Card>
+
           <Card class="overflow-hidden">
             <button
               onClick={() => setShowWeightForm((v) => !v)}

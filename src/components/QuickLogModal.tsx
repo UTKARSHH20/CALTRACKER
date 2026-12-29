@@ -6,10 +6,12 @@ import { getFrequentFoods, scaleMacros, searchFoods } from '../engine/search';
 import { parseNutritionText } from '../engine/nutritionParser';
 import { MIN_SEARCH_GAP_MS, lookupBarcode, normalizeBarcode, searchOpenFoodFacts } from '../engine/openFoodFacts';
 import { BarcodeScanner, barcodeScanSupported } from './BarcodeScanner';
+import { PhotoScanSheet } from './PhotoScanSheet';
 import { formatHour } from '../engine/date';
 import {
   IconArrowLeft,
   IconBarcode,
+  IconCamera,
   IconChevronDown,
   IconChevronRight,
   IconClose,
@@ -32,6 +34,8 @@ interface Props {
   onLogItems: (entries: Omit<LogEntry, 'id' | 'createdAt'>[]) => Promise<void>;
   onAddCustomFood: (food: FoodItem) => void;
   onDeleteRecipe: (id: string) => void;
+  photoScanKey: string;
+  onSavePhotoScanKey: (key: string) => Promise<void>;
 }
 
 const CATEGORIES: Array<{ id: 'all' | FoodCategory; label: string }> = [
@@ -103,7 +107,9 @@ export function QuickLogModal({
   initialHour,
   onLogItems,
   onAddCustomFood,
-  onDeleteRecipe
+  onDeleteRecipe,
+  photoScanKey,
+  onSavePhotoScanKey
 }: Props) {
   const [tab, setTab] = useState<'search' | 'quick' | 'library' | 'mess'>('search');
   const [query, setQuery] = useState('');
@@ -245,6 +251,7 @@ export function QuickLogModal({
   const [remoteFoods, setRemoteFoods] = useState<FoodItem[]>([]);
   const [remoteError, setRemoteError] = useState<string | null>(null);
   const [barcodeOpen, setBarcodeOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const [barcodeText, setBarcodeText] = useState('');
   const [barcodeBusy, setBarcodeBusy] = useState(false);
   const [barcodeMsg, setBarcodeMsg] = useState<string | null>(null);
@@ -878,6 +885,16 @@ export function QuickLogModal({
                       <IconBarcode size={14} />
                       <span>Barcode</span>
                     </button>
+                    {settings.photoScanEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => setScanOpen(true)}
+                        class="chip shrink-0"
+                      >
+                        <IconCamera size={14} />
+                        <span>Scan photo</span>
+                      </button>
+                    )}
                     <span class="w-px h-5 bg-[var(--border)] shrink-0" />
                     {CATEGORIES.map((c) => (
                       <button
@@ -1187,6 +1204,22 @@ export function QuickLogModal({
           </>
         )}
       </div>
+
+      <PhotoScanSheet
+        isOpen={scanOpen}
+        onClose={() => setScanOpen(false)}
+        onLogged={() => {
+          setScanOpen(false);
+          onClose();
+        }}
+        allFoods={allFoods}
+        settings={settings}
+        apiKey={photoScanKey}
+        onSaveKey={onSavePhotoScanKey}
+        selectedDate={selectedDate}
+        hour={hour}
+        onLogItems={onLogItems}
+      />
     </div>
   );
 }

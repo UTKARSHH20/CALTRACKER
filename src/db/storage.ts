@@ -194,6 +194,15 @@ export const db = {
   },
   putSettings: (settings: AppSettings) => txPut(STORES.KV, settings, 'settings'),
 
+  /**
+   * The photo-scan API key lives in the key-value store, deliberately not in `settings`, so it is
+   * never written into a backup file. A restore therefore leaves it empty, which is the safe
+   * direction: the person pastes their key again rather than the key travelling in a JSON export.
+   */
+  getPhotoScanKey: async (): Promise<string> => (await txGetKv<string>('photo_scan_key')) ?? '',
+  putPhotoScanKey: (key: string) => txPut(STORES.KV, key, 'photo_scan_key'),
+  clearPhotoScanKey: () => txDelete(STORES.KV, 'photo_scan_key'),
+
   exportBackup: async (): Promise<BackupPayload> => {
     const [logs, dayMeta, weights, plan, customFoods, recipes, settings] = await Promise.all([
       db.getAllLogs(),

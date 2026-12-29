@@ -143,6 +143,10 @@ export interface AppSettings {
   showFastingTimer?: boolean;
   startWeightKg?: number;
   startDate?: string;
+  /** Photo scanning is off until the person turns it on. */
+  photoScanEnabled?: boolean;
+  /** Vision model id for photo scanning. The key itself is never stored in settings or backups. */
+  photoScanModel?: string;
 }
 
 export interface BackupPayload {

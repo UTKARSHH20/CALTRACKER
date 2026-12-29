@@ -213,3 +213,12 @@ export function IconFlame({ size = 16, class: className }: IconProps) {
     </Svg>
   );
 }
+
+export function IconCamera({ size = 16, class: className }: IconProps) {
+  return (
+    <Svg size={size} class={className}>
+      <path d="M4 8h3l1.5-2h7L17 8h3v11H4z" />
+      <circle cx="12" cy="13.5" r="3.2" />
+    </Svg>
+  );
+}
