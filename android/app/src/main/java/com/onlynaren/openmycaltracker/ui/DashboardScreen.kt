@@ -83,6 +83,8 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit,
     // The add-food flow the floating button used to open, now the control in the title row.
     onAddFood: () -> Unit = {},
+    // Which app the activity figures came from, once a sync has told us.
+    healthSourceLabel: String? = null,
     // The day the screen shows. Injectable so a render can pin a date the calendar has not
     // reached yet; the app always passes nothing and gets today.
     today: LocalDate = LocalDate.now()
@@ -174,8 +176,12 @@ fun DashboardScreen(
                     label = "Save",
                     onClick = {
                         val b = burnInput.toIntOrNull()?.coerceAtLeast(0) ?: todayActiveBurn
+                        // A manual day stores total = active, so the field means one thing: the
+                        // burn the net is measured against is exactly what he typed. The old
+                        // max(existing total, active) quietly made the same field mean two
+                        // different things depending on whether a sync had run.
                         val s = stepsInput.toIntOrNull()?.coerceAtLeast(0) ?: todaySteps
-                        onSaveActivity(b, todayTotalBurn.takeIf { it > b } ?: b, s)
+                        onSaveActivity(b, b, s)
                         performActionHaptic(view)
                         showBurnDialog = false
                     }
@@ -461,7 +467,7 @@ fun DashboardScreen(
                 CalStatTile(
                     label = "Daily burn",
                     value = "$estBurn",
-                    hint = if (isCalibrated) "kcal/day" else "$validDays of 10 days",
+                    hint = if (isCalibrated) "estimated kcal/day" else "$validDays of 10 days",
                     modifier = Modifier.weight(1f)
                 )
                 CalStatTile(
@@ -523,7 +529,23 @@ fun DashboardScreen(
                             )
                             if (relativeSyncText != null) {
                                 Spacer(Modifier.height(2.dp))
-                                Text(relativeSyncText, style = CalType.caption, color = Cal.extras.textMuted)
+                                Text(
+                                    text = if (healthSourceLabel.isNullOrBlank()) relativeSyncText
+                                    else "$relativeSyncText · $healthSourceLabel",
+                                    style = CalType.caption,
+                                    color = Cal.extras.textMuted
+                                )
+                            }
+                            // The total burn the net below is measured against, on the same card
+                            // and under its own label: two numbers, no ambiguity about which is
+                            // which, and -860 can be checked against both.
+                            if (todayTotalBurn > 0) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "Total burn $todayTotalBurn kcal",
+                                    style = CalType.caption,
+                                    color = Cal.secondaryText
+                                )
                             }
                         }
                         Spacer(Modifier.width(12.dp))
@@ -533,7 +555,7 @@ fun DashboardScreen(
                                 style = CalType.stat,
                                 color = Cal.accent
                             )
-                            CalEyebrow("net")
+                            CalEyebrow("net vs total burn")
                         }
                     }
                     if (!healthStatusText.isNullOrBlank() && !healthStatusText.startsWith("Synced from Health Connect")) {

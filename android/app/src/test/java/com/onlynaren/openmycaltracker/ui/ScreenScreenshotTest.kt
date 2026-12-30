@@ -162,15 +162,12 @@ class ScreenScreenshotTest {
                 onRunCheckIn = {},
                 onOpenLog = {},
                 onOpenMess = {},
-                onOpenSettings = {}
+                onOpenSettings = {},
+                healthSourceLabel = "Google Health"
             )
         }
     }
 
-    /**
-     * The title line now carries the log shortcut, so it is checked at its busiest: a two-digit
-     * entry count and the weigh-in card open under it.
-     */
     /**
      * The bottom of the dashboard inside the app shell, scrolled to its last item: the check that
      * the floating button never sits on the last card and that the band under it is only as tall

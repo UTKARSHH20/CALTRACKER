@@ -125,6 +125,12 @@ class MainActivity : ComponentActivity() {
             val snackbarHostState = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
             val lifecycleOwner = LocalLifecycleOwner.current
+            // Which app the activity numbers came from, shown on the card so he can compare it
+            // with the screen he is looking at. Null until a sync has told us.
+            var healthSourceLabel by remember { mutableStateOf<String?>(null) }
+            // Health Connect's "what changed since this" token, so the periodic refresh only
+            // re-reads when something actually changed.
+            var healthChangesToken by remember { mutableStateOf<String?>(null) }
 
             fun saveActivity(date: String, active: Int, total: Int, steps: Int, manual: Boolean) {
                 val existing = dayMeta.find { it.date == date } ?: DayMeta(date)
@@ -195,6 +201,7 @@ class MainActivity : ComponentActivity() {
                             settings = nextSettings
                             store.saveSettings(nextSettings)
                             val shownBurn = if (summary.totalBurnedKcal > 0) summary.totalBurnedKcal else summary.activeBurnedKcal
+                            healthSourceLabel = summary.sourceLabel
                             healthStatusText = "Synced from Health Connect: $shownBurn kcal, ${summary.steps} steps"
                         } else if (!isAutomatic) {
                             healthStatusText = "Health Connect is not installed on this device"
@@ -378,7 +385,15 @@ class MainActivity : ComponentActivity() {
                     while (true) {
                         delay(60_000L)
                         if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                            tryAutoSyncHealth()
+                            // Ask Health Connect what changed rather than re-reading the day
+                            // every minute: the token costs one cheap call and only a real change
+                            // triggers the read. If the call fails it answers "changed", so a
+                            // failure shows fresh numbers rather than stale ones.
+                            val (changed, nextToken) = runCatching {
+                                HealthConnectManager.hasChanges(applicationContext, healthChangesToken)
+                            }.getOrDefault(true to null)
+                            healthChangesToken = nextToken
+                            if (changed) tryAutoSyncHealth()
                         }
                     }
                 }
@@ -507,6 +522,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 healthStatusText = healthStatusText,
+                                healthSourceLabel = healthSourceLabel,
                                 onRunCheckIn = {
                                     runCheckIn()
                                     navController.navigate("plan")
