@@ -193,7 +193,7 @@ fun LogScreen(
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Text("$totalKcal", style = CalType.title, color = Cal.text)
+                            Text("${animatedCount(totalKcal)}", style = CalType.title, color = Cal.text)
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 "/ ${plan.targetCalories} kcal",

@@ -31,6 +31,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +71,7 @@ import com.onlynaren.openmycaltracker.ui.DashboardScreen
 import com.onlynaren.openmycaltracker.ui.LogScreen
 import com.onlynaren.openmycaltracker.ui.MessScreen
 import com.onlynaren.openmycaltracker.ui.OpenMyCalTrackerTheme
+import com.onlynaren.openmycaltracker.ui.rememberReduceMotion
 import com.onlynaren.openmycaltracker.ui.PlanScreen
 import com.onlynaren.openmycaltracker.ui.ProfileSetupScreen
 import com.onlynaren.openmycaltracker.ui.QuickLogSheet
@@ -375,6 +382,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // Tab changes are a move, not a repaint. With reduce motion on, the screens
+                // simply swap: nothing is lost, the app still answers every tap.
+                val reduceMotion = rememberReduceMotion()
+
                 Scaffold(
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     floatingActionButton = {
@@ -429,6 +440,13 @@ class MainActivity : ComponentActivity() {
                     NavHost(
                         navController = navController,
                         startDestination = "dashboard",
+                        enterTransition = {
+                            if (reduceMotion) EnterTransition.None
+                            else fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 60 }
+                        },
+                        exitTransition = {
+                            if (reduceMotion) ExitTransition.None else fadeOut(tween(160))
+                        },
                         // innerPadding covers the navigation bar but not the floating add button,
                         // which floats over the content. Without this the last card on every
                         // screen ends up underneath it and its bottom row cannot be tapped.
