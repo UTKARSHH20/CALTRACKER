@@ -236,6 +236,7 @@ class LocalStore(private val context: Context) {
             profileCompletedAt = if (!o.isNull("profileCompletedAt")) o.optLong("profileCompletedAt") else null,
             messMenu = messMenu,
             messMenuIndex = o.optInt("messMenuIndex", MESS_MENU_INDEX_VERSION),
+            messWeekJson = o.optString("messWeekJson", ""),
             lastHealthSyncAt = if (!o.isNull("lastHealthSyncAt")) o.optLong("lastHealthSyncAt") else null,
             dismissedUpdateAt = if (o.isNull("dismissedUpdateAt")) null else o.optString("dismissedUpdateAt", "").ifEmpty { null },
             photoScanEnabled = o.optBoolean("photoScanEnabled", false),
@@ -262,6 +263,7 @@ class LocalStore(private val context: Context) {
                     put("messMenu", menuJson)
                 }
                 put("messMenuIndex", MESS_MENU_INDEX_VERSION)
+                if (settings.messWeekJson.isNotEmpty()) put("messWeekJson", settings.messWeekJson)
                 if (settings.lastHealthSyncAt != null) put("lastHealthSyncAt", settings.lastHealthSyncAt)
                 if (settings.dismissedUpdateAt != null) put("dismissedUpdateAt", settings.dismissedUpdateAt)
                 if (settings.photoScanEnabled) put("photoScanEnabled", true)

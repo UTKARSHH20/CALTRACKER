@@ -534,6 +534,10 @@ class MainActivity : ComponentActivity() {
                                     messStartOnToday = startOnToday
                                     navController.navigate("mess")
                                 },
+                                onLogMess = { entries ->
+                                    logs = logs + entries
+                                    store.saveLogs(logs)
+                                },
                                 onOpenSettings = { navController.navigate("settings") }
                             )
                         }
@@ -602,7 +606,6 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("mess") {
                             MessScreen(
-                                foods = allFoods,
                                 settings = settings,
                                 onUpdateSettings = { next ->
                                     settings = next

@@ -92,6 +92,9 @@ data class AppSettings(
     // 2 = weekday keys are Monday-first (Mon 0 .. Sun 6), shared with the web app.
     // Backups without this marker came from the Sunday-first web format and are remapped on import.
     val messMenuIndex: Int = MESS_MENU_INDEX_VERSION,
+    // The four-meal weekly mess menu (day -> meal -> dishes) as JSON, so one dish and its kcal can
+    // be edited. Empty until the first edit; the transcribed poster is the default in MessMenu.
+    val messWeekJson: String = "",
     val lastHealthSyncAt: Long? = null,
     val dismissedUpdateAt: String? = null,
     // Photo food scanning is off until the person turns it on: it needs their own API key and it

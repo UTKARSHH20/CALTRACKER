@@ -49,6 +49,7 @@ import com.onlynaren.openmycaltracker.data.AppSettings
 import com.onlynaren.openmycaltracker.data.DayMeta
 import com.onlynaren.openmycaltracker.data.FoodItem
 import com.onlynaren.openmycaltracker.data.LogEntry
+import com.onlynaren.openmycaltracker.data.MessMenu
 import com.onlynaren.openmycaltracker.data.PlanConfig
 import com.onlynaren.openmycaltracker.data.WeightEntry
 import com.onlynaren.openmycaltracker.engine.computeAdaptiveExpenditure
@@ -81,6 +82,8 @@ fun DashboardScreen(
     onRunCheckIn: () -> Unit,
     onOpenLog: () -> Unit,
     onOpenMess: (startOnToday: Boolean) -> Unit,
+    // Logging a mess meal from the dashboard card, so a meal is one tap from here.
+    onLogMess: (List<LogEntry>) -> Unit = {},
     onOpenSettings: () -> Unit,
     // The add-food flow the floating button used to open, now the control in the title row.
     onAddFood: () -> Unit = {},
@@ -119,8 +122,9 @@ fun DashboardScreen(
     val netCalories = todayKcal - effectiveBurn
     val todayWeekday = today.dayOfWeek.value - 1
     val foodsById = remember(foods) { foods.associateBy { it.id } }
-    val todayMessFoods = remember(settings.messMenu, foodsById, todayWeekday) {
-        settings.messMenu[todayWeekday].orEmpty().mapNotNull { foodsById[it] }
+    // Today's meals come from the same week the Mess tab edits, so there is one menu, not two.
+    val todayMess = remember(settings.messWeekJson, todayWeekday) {
+        MessMenu.week(settings)[todayWeekday].orEmpty()
     }
     val relativeSyncText = settings.lastHealthSyncAt?.let { syncedAt ->
         val diffMin = max(0L, (System.currentTimeMillis() - syncedAt) / 60_000L)
@@ -589,51 +593,49 @@ fun DashboardScreen(
             }
         }
 
-        // Mess menu for today.
+        // Today's mess: the same four meal cards the Mess tab uses, read from that week.
         item {
-            CalCard(onClick = { onOpenMess(todayMessFoods.isNotEmpty()) }) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        CalEyebrow("Mess · ${MessMenu.WEEKDAY_LABELS[todayWeekday]}")
+                        Spacer(Modifier.height(4.dp))
                         Text("Today's mess", style = CalType.headline, color = Cal.text)
-                        Text(
-                            if (todayMessFoods.isEmpty()) "Set up  ›" else "Log  ›",
-                            style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
-                            color = Cal.accent
-                        )
                     }
-                    if (todayMessFoods.isEmpty()) {
-                        Text(
-                            "No menu for today yet. Add today's dishes once and log them in a tap.",
-                            style = CalType.caption,
-                            color = Cal.secondaryText
-                        )
-                    } else {
-                        todayMessFoods.forEach { food ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = food.name,
-                                    style = CalType.sub,
-                                    color = Cal.text,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "${food.kcal} kcal · ${food.protein.roundToInt()}P",
-                                    style = CalType.caption,
-                                    color = Cal.secondaryText
-                                )
-                            }
+                    CalButton(
+                        label = "Edit menu",
+                        onClick = { onOpenMess(false) },
+                        variant = CalButtonVariant.Ghost,
+                        small = true
+                    )
+                }
+                if (todayMess.isEmpty()) {
+                    CalCard(onClick = { onOpenMess(false) }) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("No mess menu for today", style = CalType.sub, color = Cal.text)
+                            Text(
+                                "The Mess tab holds the week. Fill today in once and logging a meal is one tap.",
+                                style = CalType.caption,
+                                color = Cal.secondaryText
+                            )
                         }
                     }
+                } else {
+                    MessDayMeals(
+                        dayIndex = todayWeekday,
+                        meals = todayMess,
+                        editable = false,
+                        logDate = today,
+                        onLogEntries = onLogMess,
+                        onUpdateMeal = { _, _ -> }
+                    )
                 }
             }
         }

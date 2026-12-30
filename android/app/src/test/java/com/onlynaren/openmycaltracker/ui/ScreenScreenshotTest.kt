@@ -138,10 +138,15 @@ class ScreenScreenshotTest {
         profile = UserProfile()
     )
 
-    private fun render(name: String, content: @Composable () -> Unit) {
+    private fun render(
+        name: String,
+        action: (() -> Unit)? = null,
+        content: @Composable () -> Unit
+    ) {
         composeRule.setContent {
             OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") { content() }
         }
+        action?.invoke()
         composeRule.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
@@ -447,11 +452,98 @@ class ScreenScreenshotTest {
     fun messScreen() {
         render("mess") {
             MessScreen(
-                foods = listOf(idli, sambar, dosa),
                 settings = settings,
                 onUpdateSettings = {},
                 onLogEntries = {},
                 startOnToday = true
+            )
+        }
+    }
+
+    /** Wednesday 30 Dec 2026, so "today" is a real weekday of the transcribed poster. */
+    private val messDay = LocalDate.of(2026, 12, 30)
+
+    @Composable
+    private fun messScreenContent(onLog: (List<LogEntry>) -> Unit = {}) {
+        MessScreen(
+            settings = AppSettings(profileCompletedAt = 1L),
+            onUpdateSettings = {},
+            onLogEntries = onLog,
+            startOnToday = true,
+            today = messDay
+        )
+    }
+
+    /** The Mess tab: the week's Wednesday, four meal cards from the poster. */
+    @Test
+    fun messWeek() {
+        render("mess-week") { messScreenContent() }
+    }
+
+    /** One meal opened: every dish ticked, the Rice/Roti switch, one Log button. */
+    @Test
+    fun messMealOpen() {
+        render("mess-meal-open", action = {
+            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Lunch"))
+            composeRule.onNode(hasText("Lunch")).performClick()
+            composeRule.waitForIdle()
+        }) { messScreenContent() }
+    }
+
+    /** The same meal after its Log button: the card closes and says what went in. */
+    @Test
+    fun messAfterLog() {
+        val logged = mutableListOf<LogEntry>()
+        render("mess-after-log", action = {
+            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Lunch"))
+            composeRule.onNode(hasText("Lunch")).performClick()
+            composeRule.waitForIdle()
+            composeRule.onNode(hasText("Log lunch", substring = true)).performClick()
+            composeRule.waitForIdle()
+            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Lunch"))
+        }) { messScreenContent(onLog = { logged.addAll(it) }) }
+        check(logged.isNotEmpty()) { "Log button wrote no entries" }
+        check(logged.all { it.groupId != null }) { "a mess meal should log as one group" }
+    }
+
+    /** Editing the week in the Mess tab: a dish's kcal is a field, and dishes can go or be added. */
+    @Test
+    fun messMealEditing() {
+        render("mess-meal-edit", action = {
+            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Lunch"))
+            composeRule.onNode(hasText("Lunch")).performClick()
+            composeRule.waitForIdle()
+            composeRule.onNode(hasText("Edit dishes")).performClick()
+            composeRule.waitForIdle()
+        }) { messScreenContent() }
+    }
+
+    /** The dashboard's Today's mess card, reading today's meals from that same week. */
+    @Test
+    fun dashboardMess() {
+        render("dashboard-mess", action = {
+            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Today's mess"))
+            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Dinner"))
+            composeRule.waitForIdle()
+        }) {
+            DashboardScreen(
+                logs = logs,
+                dayMeta = dayMeta,
+                weights = weights,
+                foods = listOf(idli, sambar, dosa),
+                plan = plan,
+                settings = AppSettings(profileCompletedAt = 1L),
+                onSaveWeight = {},
+                onSaveActivity = { _, _, _ -> },
+                onSyncHealthConnect = {},
+                healthStatusText = null,
+                onRunCheckIn = {},
+                onOpenLog = {},
+                onOpenMess = {},
+                onOpenSettings = {},
+                onLogMess = {},
+                healthSourceLabel = "Google Health",
+                today = messDay
             )
         }
     }
