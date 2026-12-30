@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.onlynaren.openmycaltracker.data.AppSettings
 import com.onlynaren.openmycaltracker.data.DayMeta
 import com.onlynaren.openmycaltracker.data.FoodItem
@@ -334,11 +335,23 @@ fun DashboardScreen(
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
-                            CalorieRing(
-                                eaten = animatedCount(todayKcal),
-                                target = plan.targetCalories,
-                                modifier = Modifier.size(84.dp)
-                            )
+                            Column(horizontalAlignment = Alignment.End) {
+                                CalorieRing(
+                                    eaten = animatedCount(todayKcal),
+                                    target = plan.targetCalories,
+                                    modifier = Modifier.size(84.dp)
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                // The week, small: seven bars, today last and accented, the target
+                                // under them as the one reference. Weekday letters would be about
+                                // 5dp wide here, so the order does the labelling instead.
+                                WeekStrip(
+                                    values = weekValues,
+                                    days = weekDays,
+                                    today = today,
+                                    target = plan.targetCalories
+                                )
+                            }
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -365,60 +378,6 @@ fun DashboardScreen(
                             )
                         }
 
-                    }
-                }
-            }
-        }
-
-        // The week.
-        item {
-            CalCard {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Text("This week", style = CalType.headline, color = Cal.text)
-                        Text(
-                            "Target ${plan.targetCalories} kcal",
-                            style = CalType.caption,
-                            color = Cal.secondaryText
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    if (weekValues.all { it == 0 }) {
-                        CalEmptyState(
-                            title = "No meals logged this week",
-                            body = "Bars appear here as you log. Your daily target is ${plan.targetCalories} kcal.",
-                            action = {
-                                CalButton(
-                                    label = "Log a meal",
-                                    onClick = onOpenLog,
-                                    variant = CalButtonVariant.Secondary,
-                                    small = true
-                                )
-                            }
-                        )
-                    } else {
-                        WeekBars(
-                            values = weekValues,
-                            days = weekDays,
-                            today = today,
-                            target = plan.targetCalories
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            weekDays.forEach { d ->
-                                Text(
-                                    text = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                                    style = CalType.caption,
-                                    color = if (d == today) Cal.text else Cal.extras.textMuted,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -653,53 +612,50 @@ private fun CalorieRing(eaten: Int, target: Int, modifier: Modifier = Modifier) 
     }
 }
 
+/**
+ * The week in the corner of the intake card. Seven bars, oldest first, today last and in the
+ * accent colour. No weekday letters: at this size each would be about 5dp wide, so the position
+ * and the accent say which day is which, and the target sits under the bars as the one reference.
+ * A day with nothing logged keeps a short stub so an empty week still reads as a week.
+ */
 @Composable
-private fun WeekBars(
+private fun WeekStrip(
     values: List<Int>,
     days: List<LocalDate>,
     today: LocalDate,
-    target: Int
+    target: Int,
+    modifier: Modifier = Modifier
 ) {
-    val extras = Cal.extras
     val accent = Cal.accent
     val mutedBar = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     val maxValue = maxOf(target * 1.15f, (values.maxOrNull() ?: 100).toFloat())
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(104.dp)
-        ) {
+    Column(modifier = modifier.width(84.dp), horizontalAlignment = Alignment.End) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(26.dp)) {
             val slot = size.width / values.size
-            val barWidth = min(22.dp.toPx(), slot * 0.5f)
-            // Target line: the same reference on every bar, so a day reads against it.
-            val targetY = size.height - (target / maxValue) * size.height
-            drawLine(
-                color = extras.borderStrong,
-                start = Offset(0f, targetY),
-                end = Offset(size.width, targetY),
-                strokeWidth = 1f,
-                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                    floatArrayOf(6f, 6f),
-                    0f
-                )
-            )
+            val barWidth = slot * 0.62f
             values.forEachIndexed { index, kcal ->
-                val fraction = if (kcal == 0) 0.03f else min(1f, kcal / maxValue)
+                val fraction = if (kcal == 0) 0.10f else min(1f, kcal / maxValue)
                 val barHeight = size.height * fraction
                 val x = index * slot + (slot - barWidth) / 2f
                 drawRoundRect(
                     color = when {
                         kcal == 0 -> CalTokens.surfaceSunken
-                        days[index] == today -> accent
+                        days.getOrNull(index) == today -> accent
                         else -> mutedBar
                     },
                     topLeft = Offset(x, size.height - barHeight),
                     size = Size(barWidth, barHeight),
-                    cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                 )
             }
         }
+        Spacer(Modifier.height(5.dp))
+        Text(
+            "target $target",
+            style = CalType.caption.copy(fontSize = 10.sp),
+            color = Cal.extras.textMuted
+        )
     }
 }
+
 

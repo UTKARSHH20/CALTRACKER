@@ -156,6 +156,72 @@ class ScreenScreenshotTest {
      * The title line now carries the log shortcut, so it is checked at its busiest: a two-digit
      * entry count and the weigh-in card open under it.
      */
+    /**
+     * The week strip in the corner of the intake card, at its busiest: every day of the last week
+     * carries a different total, one day has nothing logged, and today is the shortest bar.
+     */
+    @Test
+    fun dashboardWeekBusy() {
+        val day0 = LocalDate.now()
+        val weekKcal = listOf(1450, 2100, 0, 1850, 2400, 1600, 1019)
+        val weekLogs = weekKcal.mapIndexedNotNull { i, kcal ->
+            if (kcal == 0) null else LogEntry(
+                id = "wk-$i", date = day0.minusDays((6 - i).toLong()).toString(), hour = 13,
+                foodId = "meal-$i", name = "Day $i plate", unitLabel = "1 plate", quantity = 1.0,
+                prepStyle = "standard", kcal = kcal, protein = 30.0, fat = 20.0, carbs = 60.0,
+                createdAt = i.toLong()
+            )
+        }
+        render("dashboard-week-busy") {
+            DashboardScreen(
+                logs = weekLogs,
+                dayMeta = dayMeta,
+                weights = weights,
+                foods = listOf(idli, sambar, dosa),
+                plan = plan,
+                settings = settings,
+                onSaveWeight = {},
+                onSaveActivity = { _, _, _ -> },
+                onSyncHealthConnect = {},
+                healthStatusText = null,
+                onRunCheckIn = {},
+                onOpenLog = {},
+                onOpenMess = {},
+                onOpenSettings = {}
+            )
+        }
+    }
+
+    /** The same strip with nothing logged all week: seven stubs and the target, nothing invented. */
+    @Test
+    fun dashboardWeekEmpty() {
+        // One entry ten days back keeps the account out of the first-run card, so the intake card
+        // and its strip render the way they do for a real user who has stopped logging.
+        val older = LogEntry(
+            id = "old", date = LocalDate.now().minusDays(10).toString(), hour = 13, foodId = "idli",
+            name = "Idli", unitLabel = "1 idli", quantity = 2.0, prepStyle = "standard",
+            kcal = 116, protein = 4.0, fat = 0.6, carbs = 24.0, createdAt = 1L
+        )
+        render("dashboard-week-empty") {
+            DashboardScreen(
+                logs = listOf(older),
+                dayMeta = emptyList(),
+                weights = weights,
+                foods = listOf(idli, sambar, dosa),
+                plan = plan,
+                settings = settings,
+                onSaveWeight = {},
+                onSaveActivity = { _, _, _ -> },
+                onSyncHealthConnect = {},
+                healthStatusText = null,
+                onRunCheckIn = {},
+                onOpenLog = {},
+                onOpenMess = {},
+                onOpenSettings = {}
+            )
+        }
+    }
+
     /** The title line with a date that is not today, and the longest one the format allows. */
     @Test
     fun dashboardLongDate() {
