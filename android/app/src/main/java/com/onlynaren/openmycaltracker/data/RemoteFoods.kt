@@ -1,6 +1,9 @@
 package com.onlynaren.openmycaltracker.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import kotlin.math.roundToInt
@@ -30,6 +33,46 @@ object RemoteFoods {
     // Open Food Facts asks clients to identify themselves with a contactable UA.
     private const val USER_AGENT =
         "CALTRACKER/0.2 (Android; https://github.com/UTKARSHH20/CALTRACKER)"
+
+    /**
+     * The same floor the web app uses. Open Food Facts answers 503 to a burst of searches, which
+     * is what "no connection" was really reporting: six back-to-back requests all came back 503,
+     * while the same request spaced three seconds apart answers normally.
+     */
+    internal const val MIN_SEARCH_GAP_MS = 3000L
+
+    /** One retry, because a 503 from Open Food Facts is usually a momentary throttle. */
+    internal const val RETRY_DELAY_MS = 1500L
+
+    private val searchGate = Mutex()
+    private var lastSearchAt = 0L
+
+    /** Serialises searches and keeps them at least [MIN_SEARCH_GAP_MS] apart. */
+    private suspend fun awaitSearchSlot() {
+        searchGate.withLock {
+            val since = System.currentTimeMillis() - lastSearchAt
+            val wait = MIN_SEARCH_GAP_MS - since
+            if (wait > 0) delay(wait)
+            lastSearchAt = System.currentTimeMillis()
+        }
+    }
+
+    /** True when Open Food Facts answered but was not willing to serve us right now. */
+    internal fun isServerBusy(error: Throwable): Boolean =
+        Regex("answered 5\\d\\d").containsMatchIn(error.message ?: "")
+
+    private fun getJsonWithRetry(url: String): JSONObject {
+        var attempt = 0
+        while (true) {
+            try {
+                return getJson(url)
+            } catch (error: IOException) {
+                attempt++
+                if (attempt >= 2 || !isServerBusy(error)) throw error
+                Thread.sleep(RETRY_DELAY_MS)
+            }
+        }
+    }
 
     /** EAN-8, UPC-A, EAN-13 and GTIN-14 are the lengths the product API answers for. */
     fun normalizeBarcode(raw: String): String? {
@@ -150,8 +193,7 @@ object RemoteFoods {
      * Open Food Facts answering 503, which sends you looking at your wifi for no reason.
      */
     fun describeFailure(error: Throwable): String {
-        val message = error.message ?: ""
-        return if (Regex("answered \\d+").containsMatchIn(message)) {
+        return if (isServerBusy(error)) {
             "Open Food Facts is busy right now. Try again in a moment."
         } else {
             "No connection to Open Food Facts. Your local foods still work offline."
@@ -183,7 +225,8 @@ object RemoteFoods {
         val terms = query.trim()
         if (terms.length < 2) return@withContext emptyList()
 
-        val products = getJson(searchUrl(terms, limit)).optJSONArray("products") ?: return@withContext emptyList()
+        awaitSearchSlot()
+        val products = getJsonWithRetry(searchUrl(terms, limit)).optJSONArray("products") ?: return@withContext emptyList()
         val seen = HashSet<String>()
         val foods = ArrayList<FoodItem>()
         for (i in 0 until products.length()) {
@@ -198,7 +241,7 @@ object RemoteFoods {
     /** One product by barcode, or null when Open Food Facts does not know the code. */
     suspend fun lookupBarcode(barcode: String): FoodItem? = withContext(Dispatchers.IO) {
         val code = normalizeBarcode(barcode) ?: return@withContext null
-        val payload = getJson(productUrl(code))
+        val payload = getJsonWithRetry(productUrl(code))
         if (payload.optInt("status", 0) == 0) return@withContext null
         mapProduct(payload.optJSONObject("product"))
     }
