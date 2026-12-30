@@ -32,6 +32,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -54,6 +62,7 @@ import com.onlynaren.openmycaltracker.data.PlanConfig
 import com.onlynaren.openmycaltracker.data.WeightEntry
 import com.onlynaren.openmycaltracker.engine.computeAdaptiveExpenditure
 import com.onlynaren.openmycaltracker.engine.computeTrendWeights
+import java.time.format.DateTimeFormatter
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -108,6 +117,15 @@ fun DashboardScreen(
 
     val weekDays = remember(today) { (6 downTo 0).map { offset -> today.minusDays(offset.toLong()) } }
     val weekValues = remember(weekDays, kcalByDate) { weekDays.map { kcalByDate[it.toString()] ?: 0 } }
+    // Which day of the week chart is open, if any. It lives in the chart card, not a sheet, so he
+    // can tap across days and compare without leaving the dashboard.
+    var weekSelection by remember { mutableStateOf<LocalDate?>(null) }
+    val entriesByDate = remember(logs) { logs.groupBy { it.date }.mapValues { (_, list) -> list.size } }
+    val burnByDate = remember(dayMeta) {
+        dayMeta.associate { meta ->
+            meta.date to (if (meta.totalBurnedKcal > 0) meta.totalBurnedKcal else meta.activeBurnedKcal)
+        }
+    }
     val trend = remember(weights) { computeTrendWeights(weights) }
     val latestTrend = trend.lastOrNull()
     val (estBurn, validDays, isCalibrated) = remember(logs, dayMeta, weights, plan, todayKey) {
@@ -415,7 +433,15 @@ fun DashboardScreen(
         // The week.
         item {
             CalCard {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        // A tap on the card outside a bar or a button closes the open day. The bars
+                        // and the Close button consume their own taps, so this only sees the rest.
+                        .pointerInput(Unit) {
+                            detectTapGestures { weekSelection = null }
+                        }
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -447,7 +473,12 @@ fun DashboardScreen(
                             values = weekValues,
                             days = weekDays,
                             today = today,
-                            target = plan.targetCalories
+                            target = plan.targetCalories,
+                            selected = weekSelection,
+                            onSelect = { picked ->
+                                weekSelection = if (picked == weekSelection) null else picked
+                                if (picked != null) performActionHaptic(view)
+                            }
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth()) {
@@ -455,11 +486,26 @@ fun DashboardScreen(
                                 Text(
                                     text = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
                                     style = CalType.caption,
-                                    color = if (d == today) Cal.text else Cal.extras.textMuted,
+                                    color = when {
+                                        d == weekSelection -> Cal.accent
+                                        d == today -> Cal.text
+                                        else -> Cal.extras.textMuted
+                                    },
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
+                        }
+                        weekSelection?.let { day ->
+                            Spacer(Modifier.height(10.dp))
+                            WeekDayDetail(
+                                day = day,
+                                kcal = kcalByDate[day.toString()] ?: 0,
+                                entries = entriesByDate[day.toString()] ?: 0,
+                                target = plan.targetCalories,
+                                burn = burnByDate[day.toString()] ?: 0,
+                                onClose = { weekSelection = null }
+                            )
                         }
                     }
                 }
@@ -717,12 +763,15 @@ private fun WeekBars(
     values: List<Int>,
     days: List<LocalDate>,
     today: LocalDate,
-    target: Int
+    target: Int,
+    selected: LocalDate? = null,
+    onSelect: (LocalDate?) -> Unit = {}
 ) {
     val extras = Cal.extras
     val accent = Cal.accent
     val mutedBar = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     val maxValue = maxOf(target * 1.15f, (values.maxOrNull() ?: 100).toFloat())
+    val selectedIndex = days.indexOf(selected)
     Box(modifier = Modifier.fillMaxWidth()) {
         Canvas(
             modifier = Modifier
@@ -743,9 +792,36 @@ private fun WeekBars(
                     0f
                 )
             )
+            // Geometry first, so the open day's frame can hug its own bar.
+            val barHeights = values.map { kcal ->
+                size.height * (if (kcal == 0) 0.03f else min(1f, kcal / maxValue))
+            }
+            if (selectedIndex in values.indices) {
+                // A frame around the chosen bar, not the whole slot: a day with nothing logged
+                // keeps its small stub instead of looking like a tall bar.
+                val pad = 4.dp.toPx()
+                val frameHeight = if (barHeights[selectedIndex] + pad * 2 > 18.dp.toPx()) {
+                    barHeights[selectedIndex] + pad * 2
+                } else 18.dp.toPx()
+                val frameTop = (size.height - frameHeight).coerceAtLeast(0f)
+                val frameLeft = selectedIndex * slot + (slot - barWidth) / 2f - pad
+                val frameSize = Size(barWidth + pad * 2, frameHeight)
+                drawRoundRect(
+                    color = extras.accentSoft.copy(alpha = 0.30f),
+                    topLeft = Offset(frameLeft, frameTop),
+                    size = frameSize,
+                    cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                )
+                drawRoundRect(
+                    color = accent.copy(alpha = 0.55f),
+                    topLeft = Offset(frameLeft, frameTop),
+                    size = frameSize,
+                    cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
             values.forEachIndexed { index, kcal ->
-                val fraction = if (kcal == 0) 0.03f else min(1f, kcal / maxValue)
-                val barHeight = size.height * fraction
+                val barHeight = barHeights[index]
                 val x = index * slot + (slot - barWidth) / 2f
                 drawRoundRect(
                     color = when {
@@ -759,6 +835,127 @@ private fun WeekBars(
                 )
             }
         }
+        // A tap slot per day across the whole chart: at seven bars the slot is about 50dp wide, so
+        // even the few-pixel stub of a day with nothing logged is easy to hit.
+        Row(modifier = Modifier.fillMaxWidth().height(104.dp)) {
+            days.forEachIndexed { index, day ->
+                val label = day.format(DateTimeFormatter.ofPattern("EEE d MMM"))
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable { onSelect(day) }
+                        .semantics {
+                            contentDescription = "Calories for $label"
+                            role = Role.Button
+                        }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The day behind one bar: what was eaten, the target it is measured against, and the balance
+ * against that day's burn. A day with nothing logged says so instead of showing a zero.
+ */
+@Composable
+private fun WeekDayDetail(
+    day: LocalDate,
+    kcal: Int,
+    entries: Int,
+    target: Int,
+    burn: Int,
+    onClose: () -> Unit
+) {
+    val extras = Cal.extras
+    val net = kcal - burn
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(extras.sunken)
+            .border(1.dp, extras.border, shape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    day.format(DateTimeFormatter.ofPattern("EEEE d MMMM")),
+                    style = CalType.sub.copy(fontWeight = FontWeight.SemiBold),
+                    color = Cal.text
+                )
+                Text(
+                    when {
+                        entries == 0 -> "Nothing logged"
+                        entries == 1 -> "1 entry"
+                        else -> "$entries entries"
+                    },
+                    style = CalType.caption,
+                    color = Cal.secondaryText
+                )
+            }
+            CalButton(
+                label = "Close",
+                onClick = onClose,
+                variant = CalButtonVariant.Ghost,
+                small = true
+            )
+        }
+
+        if (entries == 0) {
+            Text(
+                "Nothing logged this day. The bar is a placeholder, not a zero.",
+                style = CalType.caption,
+                color = Cal.secondaryText
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                WeekDayStat(
+                    label = "Eaten",
+                    value = "$kcal",
+                    hint = "kcal",
+                    modifier = Modifier.weight(1f)
+                )
+                WeekDayStat(
+                    label = "Target",
+                    value = "$target",
+                    hint = "kcal",
+                    modifier = Modifier.weight(1f)
+                )
+                WeekDayStat(
+                    label = "Balance",
+                    value = if (burn > 0) "${if (net >= 0) "+" else ""}$net" else "—",
+                    hint = if (burn > 0) "kcal vs burn" else "no burn recorded",
+                    valueColor = if (burn > 0) Cal.accent else Cal.text,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekDayStat(
+    label: String,
+    value: String,
+    hint: String,
+    modifier: Modifier = Modifier,
+    valueColor: androidx.compose.ui.graphics.Color = Cal.text
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label.uppercase(), style = CalType.caption, color = Cal.extras.textMuted)
+        Text(value, style = CalType.title, color = valueColor)
+        Text(hint, style = CalType.caption, color = Cal.secondaryText)
     }
 }
 

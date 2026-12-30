@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollAction
@@ -456,6 +457,80 @@ class ScreenScreenshotTest {
                 onUpdateSettings = {},
                 onLogEntries = {},
                 startOnToday = true
+            )
+        }
+    }
+
+    /** The week chart with one day opened: a day that has entries, then a day that has none. */
+    private fun weekChartLogs(day: LocalDate): Pair<List<LogEntry>, List<DayMeta>> {
+        val todayKey = day.toString()
+        val yesterdayKey = day.minusDays(1).toString()
+        val weekLogs = listOf(
+            logs[0].copy(id = "wd1", date = todayKey, createdAt = 11L),
+            logs[2].copy(id = "wd2", date = todayKey, createdAt = 12L),
+            logs[1].copy(id = "wd3", date = yesterdayKey, kcal = 1490, protein = 60.0, createdAt = 13L)
+        )
+        val weekMeta = listOf(
+            DayMeta(date = todayKey, activeBurnedKcal = 320, totalBurnedKcal = 2100, steps = 6420),
+            DayMeta(date = yesterdayKey, activeBurnedKcal = 300, totalBurnedKcal = 2706, steps = 5100)
+        )
+        return weekLogs to weekMeta
+    }
+
+    @Test
+    fun dashboardWeekDayWithData() {
+        val day = LocalDate.of(2026, 12, 30)
+        val (weekLogs, weekMeta) = weekChartLogs(day)
+        render("dashboard-week-day", action = {
+            composeRule.onNodeWithContentDescription("Calories for Tue 29 Dec").performClick()
+            composeRule.waitForIdle()
+        }) {
+            DashboardScreen(
+                logs = weekLogs,
+                dayMeta = weekMeta,
+                weights = weights,
+                foods = listOf(idli, sambar, dosa),
+                plan = plan,
+                settings = AppSettings(profileCompletedAt = 1L),
+                onSaveWeight = {},
+                onSaveActivity = { _, _, _ -> },
+                onSyncHealthConnect = {},
+                healthStatusText = null,
+                onRunCheckIn = {},
+                onOpenLog = {},
+                onOpenMess = {},
+                onOpenSettings = {},
+                healthSourceLabel = "Google Health",
+                today = day
+            )
+        }
+    }
+
+    @Test
+    fun dashboardWeekDayEmpty() {
+        val day = LocalDate.of(2026, 12, 30)
+        val (weekLogs, weekMeta) = weekChartLogs(day)
+        render("dashboard-week-empty", action = {
+            composeRule.onNodeWithContentDescription("Calories for Fri 25 Dec").performClick()
+            composeRule.waitForIdle()
+        }) {
+            DashboardScreen(
+                logs = weekLogs,
+                dayMeta = weekMeta,
+                weights = weights,
+                foods = listOf(idli, sambar, dosa),
+                plan = plan,
+                settings = AppSettings(profileCompletedAt = 1L),
+                onSaveWeight = {},
+                onSaveActivity = { _, _, _ -> },
+                onSyncHealthConnect = {},
+                healthStatusText = null,
+                onRunCheckIn = {},
+                onOpenLog = {},
+                onOpenMess = {},
+                onOpenSettings = {},
+                healthSourceLabel = "Google Health",
+                today = day
             )
         }
     }
