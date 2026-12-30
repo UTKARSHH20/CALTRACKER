@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { AnimatedNumber, useReducedMotion } from './motion';
+import { SwipeRow } from './SwipeRow';
+import { toast } from './Toast';
 import type {
   AppSettings,
   DayMeta,
@@ -91,8 +94,8 @@ export function LogTab({
 }: Props) {
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [savedToast, setSavedToast] = useState<string | null>(null);
-  const [undoDelete, setUndoDelete] = useState<{ label: string; items: LogEntry[] } | null>(null);
+  const [leaving, setLeaving] = useState<string[]>([]);
+  const reduced = useReducedMotion();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [showAllHours, setShowAllHours] = useState(false);
@@ -152,11 +155,21 @@ export function LogTab({
   const elapsedHrs = fastingStart ? Math.max(0, (nowMs - fastingStart) / 3_600_000) : 0;
 
   const deleteWithUndo = (label: string, items: LogEntry[]) => {
-    items.forEach((i) => onDeleteLog(i.id));
-    setUndoDelete({ label, items });
-    window.setTimeout(() => {
-      setUndoDelete((curr) => (curr?.items === items ? null : curr));
-    }, 5000);
+    // The row plays its exit first, then the entry goes and the undo takes over.
+    const ids = items.map((i) => i.id);
+    setLeaving((prev) => [...prev, ...ids]);
+    window.setTimeout(
+      () => {
+        items.forEach((i) => onDeleteLog(i.id));
+        setLeaving((prev) => prev.filter((id) => !ids.includes(id)));
+        toast(`Removed ${label}`, {
+          tone: 'danger',
+          action: { label: 'Undo', onClick: () => onRestoreLogs(items) },
+          ttl: 6000
+        });
+      },
+      reduced ? 0 : 180
+    );
   };
 
   const kcalByDate = new Map<string, number>();
@@ -210,8 +223,7 @@ export function LogTab({
                   onClick={() => {
                     const name = `${formatHour(hour)} Meal`;
                     onSaveRecipe(name, singles);
-                    setSavedToast(`Saved "${name}" to Combos & Library`);
-                    setTimeout(() => setSavedToast(null), 2500);
+                    toast(`Saved "${name}" to Combos & Library`, { tone: 'success' });
                   }}
                   class="btn btn-ghost btn-sm px-2 text-[var(--accent)]"
                 >
@@ -319,8 +331,7 @@ export function LogTab({
                       onClick={() => {
                         const name = items[0].groupName ?? 'Saved Meal';
                         onSaveRecipe(name, items);
-                        setSavedToast(`Saved "${name}" to Combos & Library`);
-                        setTimeout(() => setSavedToast(null), 2500);
+                        toast(`Saved "${name}" to Combos & Library`, { tone: 'success' });
                       }}
                       class="btn btn-ghost btn-sm px-0 text-[var(--accent)]"
                     >
@@ -348,9 +359,15 @@ export function LogTab({
               });
             };
             return (
-              <div
+              <SwipeRow
                 key={item.id}
-                class="rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5"
+                label={`Delete ${item.name}`}
+                onDelete={() => deleteWithUndo(item.name, [item])}
+              >
+              <div
+                class={`rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 row-enter ${
+                  leaving.includes(item.id) ? 'row-leave' : ''
+                }`}
               >
                 <div class="flex items-center justify-between gap-2">
                   <button
@@ -400,6 +417,7 @@ export function LogTab({
                   </div>
                 )}
               </div>
+              </SwipeRow>
             );
           })}
         </div>
@@ -482,14 +500,22 @@ export function LogTab({
           <div class="min-w-0">
             <p class="eyebrow">Eaten</p>
             <div class="flex items-baseline gap-2 mt-1.5">
-              <span class="t-display">{fmt(totals.kcal)}</span>
+              <span class="t-display"><AnimatedNumber value={totals.kcal} /></span>
               <span class="t-sub">/ {fmt(dayTargets.targetCalories)} kcal</span>
             </div>
           </div>
           <span
             class={`chip shrink-0 ${remaining >= 0 ? '' : 'text-[var(--warning)] border-[var(--warning)]/50'}`}
           >
-            {remaining >= 0 ? `${fmt(remaining)} left` : `${fmt(Math.abs(remaining))} over`}
+            {remaining >= 0 ? (
+              <>
+                <AnimatedNumber value={remaining} /> left
+              </>
+            ) : (
+              <>
+                <AnimatedNumber value={Math.abs(remaining)} /> over
+              </>
+            )}
           </span>
         </div>
 
@@ -499,7 +525,7 @@ export function LogTab({
               <div class="flex items-baseline justify-between gap-1">
                 <span class="t-caption truncate">{m.label}</span>
                 <span class="t-caption text-[var(--text-primary)] tabular-nums">
-                  {Math.round(m.value)}
+                  <AnimatedNumber value={m.value} />
                   <span class="text-[var(--text-muted)]">/{m.target}</span>
                 </span>
               </div>
@@ -642,12 +668,6 @@ export function LogTab({
         </button>
       </div>
 
-      {savedToast && (
-        <div class="rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-4 py-2.5 t-caption text-[var(--accent)]">
-          {savedToast}
-        </div>
-      )}
-
       {/* Timeline */}
       {dayLogs.length === 0 ? (
         <EmptyState
@@ -738,26 +758,6 @@ export function LogTab({
         </button>
       </div>
 
-      {/* Undo */}
-      {undoDelete && (
-        <div
-          role="status"
-          class="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 rounded-full border border-[var(--border-strong)] bg-[var(--surface-raised)] px-4 py-2.5 shadow-[var(--shadow-2)] animate-[toastIn_var(--dur-2)_var(--ease-out)]"
-        >
-          <span class="t-caption text-[var(--text-primary)] truncate max-w-[60vw]">
-            Removed {undoDelete.label}
-          </span>
-          <button
-            onClick={() => {
-              onRestoreLogs(undoDelete.items);
-              setUndoDelete(null);
-            }}
-            class="t-caption font-semibold text-[var(--accent)] shrink-0"
-          >
-            Undo
-          </button>
-        </div>
-      )}
     </div>
   );
 }

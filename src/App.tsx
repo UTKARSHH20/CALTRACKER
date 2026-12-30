@@ -26,6 +26,7 @@ import { MoreTab } from './components/MoreTab';
 import { ProfileSetup } from './components/ProfileSetup';
 import { IconDashboard, IconDownload, IconLog, IconMore, IconPlan, IconPlus } from './components/Icons';
 import { LoadingScreen } from './components/ui';
+import { ToastHost } from './components/Toast';
 
 type Tab = 'dashboard' | 'log' | 'plan' | 'more';
 
@@ -415,6 +416,8 @@ export function App() {
       </header>
 
       <main class={`${widthClass} mx-auto px-4 md:px-6 pt-[calc(1.25rem+env(safe-area-inset-top))] md:pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-16`}>
+        {/* Keyed on the tab so switching reads as a change of place, not a repaint. */}
+        <div key={tab} class="tab-enter">
         {tab === 'dashboard' && (
           <DashboardTab
             logs={logs}
@@ -480,6 +483,7 @@ export function App() {
             onClearPhotoScanKey={handleClearPhotoScanKey}
           />
         )}
+        </div>
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
@@ -556,6 +560,8 @@ export function App() {
         photoScanKey={photoScanKey}
         onSavePhotoScanKey={handleSavePhotoScanKey}
       />
+
+      <ToastHost />
     </div>
   );
 }

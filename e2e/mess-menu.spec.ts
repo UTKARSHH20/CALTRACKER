@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { seedProfile } from './fixtures';
 
 test('weekday menu logs a standard portion and survives reload', async ({ page }) => {
-  await page.goto('/');
+  await seedProfile(page);
   await page.getByRole('button', { name: 'Log food' }).click();
   const dialog = page.getByRole('dialog', { name: 'Log food' });
   await dialog.getByRole('button', { name: 'Mess menu', exact: true }).click();
