@@ -1,0 +1,1898 @@
+From 9c63830c14aa5e782c24f2ddbe9468455b1157fb Mon Sep 17 00:00:00 2001
+From: Instinct Agent <agent@instinct.com>
+Date: Thu, 31 Dec 2026 00:36:46 +0530
+Subject: [PATCH] feat: the dashboard as design direction I, Gauge Premium
+ Colour
+
+The dashboard is now the gauge, on both builds that ship it.
+
+Android (the APK): a 240-degree arc with the kcal figure inside it, the three macros nested
+as thinner rings in muted rose, tan and sage, and the scale at the two ends. Every panel moves
+onto one glass surface over one warm wash with a single radius, hairline and shadow. Kept as it
+was: the week chart and its day detail, the weigh-in card, activity sync and manual entry, the
+check-in card, the mess meals with one-tap logging, the title row and the first-run state.
+
+Web: the same design on the Preact build, so the two do not drift.
+
+Verified by rendering, not assumed: the Roborazzi suite passes for every screen (24 renders),
+plus a new dashboard-light render so the light theme is looked at too; the web build type-checks,
+builds and passes its 107 tests.
+---
+ .../openmycaltracker/ui/DashboardPremium.kt   | 430 +++++++++++++
+ .../openmycaltracker/ui/DashboardScreen.kt    | 153 +++--
+ .../ui/ScreenScreenshotTest.kt                |  27 +
+ src/App.tsx                                   |   2 +
+ src/components/Charts.tsx                     | 215 ++++++-
+ src/components/DashboardTab.tsx               | 571 ++++++++++--------
+ src/index.css                                 | 209 +++++++
+ 7 files changed, 1255 insertions(+), 352 deletions(-)
+ create mode 100644 android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardPremium.kt
+
+diff --git a/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardPremium.kt b/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardPremium.kt
+new file mode 100644
+index 0000000..4d1c91a
+--- /dev/null
++++ b/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardPremium.kt
+@@ -0,0 +1,430 @@
++package com.onlynaren.openmycaltracker.ui
++
++import androidx.compose.animation.core.FastOutSlowInEasing
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.snap
++import androidx.compose.animation.core.tween
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.ColumnScope
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.IntrinsicSize
++import androidx.compose.foundation.layout.fillMaxHeight
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.offset
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.draw.drawBehind
++import androidx.compose.ui.draw.shadow
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import kotlin.math.min
++import kotlin.math.roundToInt
++import kotlin.random.Random
++
++/**
++ * Direction I, "Gauge Premium Colour", on Android.
++ *
++ * The web build carries the same design; this is the Compose reading of it. Three rules hold the
++ * look together and are why the values live here instead of in each card:
++ *
++ *  - one surface: every panel is the same translucent glass over the same warm wash, one radius,
++ *    one hairline, one shadow;
++ *  - one accent: amber does the work, the three macro hues stay muted underneath it and exist
++ *    only so the rings are readable by colour;
++ *  - one entrance: the gauge draws, the number counts, nothing else moves.
++ *
++ * Blur-behind-glass is not available for arbitrary composables, so the panels sit on the wash at
++ * low alpha with a light edge instead of sampling what is behind them. Over this wash the result
++ * is the same thing the eye reads: a pane, not a plate.
++ */
++object Dash {
++    // Dark: a warm near-black with the light coming from the top left.
++    val washTop = Color(0xFF1B1815)
++    val washBottom = Color(0xFF0A0A09)
++    val glassTop = Color(0x14FFFFFF)
++    val glassBottom = Color(0x08FFFFFF)
++    val edge = Color(0x1FFFFFFF)
++    val edgeSoft = Color(0x14FFFFFF)
++    val sheen = Color(0x0FFFFFFF)
++    val track = Color(0x0DFFFFFF)
++    val grain = Color(0x0AFFFFFF)
++
++    // Light: the same design on paper, so the app's light theme is not a fallback.
++    val washTopLight = Color(0xFFF6F2EA)
++    val washBottomLight = Color(0xFFEDE8DE)
++    val glassTopLight = Color(0xCCFFFFFF)
++    val glassBottomLight = Color(0x99FFFFFF)
++    val edgeLight = Color(0x14181816)
++    val edgeSoftLight = Color(0x10181816)
++    val sheenLight = Color(0xE6FFFFFF)
++    val trackLight = Color(0x0D181816)
++    val grainLight = Color(0x0D000000)
++
++    // Macro hues: muted enough to sit under amber, distinct enough to read without the labels.
++    val mProtein = Color(0xFFC29595)
++    val mFat = Color(0xFFC0A273)
++    val mCarbs = Color(0xFF93A98F)
++}
++
++private val DashShape = RoundedCornerShape(20.dp)
++
++@Composable
++private fun dark(): Boolean = Cal.extras.isDark
++
++/**
++ * The wash behind the whole dashboard: a warm vertical gradient, an amber bloom in the top left,
++ * and grain fine enough to read as material rather than dirt.
++ */
++@Composable
++fun DashBackdrop(modifier: Modifier = Modifier) {
++    val isDark = dark()
++    val top = if (isDark) Dash.washTop else Dash.washTopLight
++    val bottom = if (isDark) Dash.washBottom else Dash.washBottomLight
++    val bloom = Cal.accent.copy(alpha = if (isDark) 0.10f else 0.07f)
++    val specks = if (isDark) Dash.grain else Dash.grainLight
++    Canvas(modifier.fillMaxSize()) {
++        drawRect(Brush.verticalGradient(listOf(top, bottom)))
++        drawRect(
++            Brush.radialGradient(
++                colors = listOf(bloom, Color.Transparent),
++                center = Offset(size.width * 0.18f, size.height * 0.02f),
++                radius = size.width * 1.5f
++            )
++        )
++        // Grain: a fixed lattice with a little jitter, so it never crawls between frames.
++        val rnd = Random(1917)
++        val step = 5f
++        var y = 0f
++        while (y < size.height) {
++            var x = 0f
++            while (x < size.width) {
++                val jx = x + rnd.nextFloat() * step
++                val jy = y + rnd.nextFloat() * step
++                drawCircle(specks, radius = 0.7f, center = Offset(jx, jy))
++                x += step
++            }
++            y += step
++        }
++    }
++}
++
++/**
++ * The one panel shape. `hero` adds the amber bloom and a slightly stronger edge, which is the only
++ * elevation change in the design.
++ */
++@Composable
++fun DashCard(
++    modifier: Modifier = Modifier,
++    hero: Boolean = false,
++    onClick: (() -> Unit)? = null,
++    content: @Composable ColumnScope.() -> Unit
++) {
++    val isDark = dark()
++    val accent = Cal.accent
++    val edge = when {
++        hero && isDark -> Dash.edge
++        hero -> Dash.edgeLight
++        isDark -> Dash.edgeSoft
++        else -> Dash.edgeSoftLight
++    }
++    val fillTop = if (isDark) Dash.glassTop else Dash.glassTopLight
++    val fillBottom = if (isDark) Dash.glassBottom else Dash.glassBottomLight
++    val sheen = if (isDark) Dash.sheen else Dash.sheenLight
++    val shape = DashShape
++
++    val surface = Modifier
++        .shadow(
++            elevation = if (hero) 22.dp else 12.dp,
++            shape = shape,
++            clip = false,
++            ambientColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.16f),
++            spotColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.16f)
++        )
++        .clip(shape)
++        .background(Brush.verticalGradient(listOf(fillTop, fillBottom)))
++        .drawWithSheen(hero = hero, sheen = sheen, accent = accent)
++
++    Column(
++        modifier = modifier
++            .then(surface)
++            .border(1.dp, edge, shape)
++            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
++    ) {
++        content()
++    }
++}
++
++/** The hairline highlight along the top edge: the thing that makes a pane read as glass. */
++private fun Modifier.drawWithSheen(hero: Boolean, sheen: Color, accent: Color): Modifier =
++    this.then(
++        Modifier.drawBehind {
++            drawLine(
++                color = sheen,
++                start = Offset(0f, 0.5f),
++                end = Offset(size.width, 0.5f),
++                strokeWidth = 1f
++            )
++            if (hero) {
++                drawRect(
++                    Brush.radialGradient(
++                        colors = listOf(accent.copy(alpha = 0.07f), Color.Transparent),
++                        center = Offset(size.width * 0.10f, 0f),
++                        radius = size.width * 1.2f
++                    )
++                )
++            }
++        }
++    )
++
++/**
++ * The hero: a 240-degree gauge with the three macros nested inside it as thinner rings, the kcal
++ * figure in the middle, and the scale at the two ends of the arc.
++ */
++@Composable
++fun DashGauge(
++    eaten: Int,
++    target: Int,
++    protein: Double,
++    proteinTarget: Double,
++    fat: Double,
++    fatTarget: Double,
++    carbs: Double,
++    carbsTarget: Double,
++    remaining: Int,
++    modifier: Modifier = Modifier
++) {
++    val isDark = dark()
++    val accent = Cal.accent
++    val track = if (isDark) Dash.track else Dash.trackLight
++    val reduce = rememberReduceMotion()
++
++    fun fraction(value: Double, goal: Double): Float =
++        if (goal > 0.0) (value / goal).toFloat().coerceIn(0f, 1f) else 0f
++
++    val mainPct by animateFloatAsState(
++        targetValue = if (target > 0) (eaten.toFloat() / target).coerceIn(0f, 1f) else 0f,
++        animationSpec = if (reduce) snap() else tween(900, easing = FastOutSlowInEasing),
++        label = "gauge"
++    )
++    val proteinPct by animateFloatAsState(
++        targetValue = fraction(protein, proteinTarget),
++        animationSpec = if (reduce) snap() else tween(900, easing = FastOutSlowInEasing),
++        label = "protein"
++    )
++    val fatPct by animateFloatAsState(
++        targetValue = fraction(fat, fatTarget),
++        animationSpec = if (reduce) snap() else tween(900, easing = FastOutSlowInEasing),
++        label = "fat"
++    )
++    val carbsPct by animateFloatAsState(
++        targetValue = fraction(carbs, carbsTarget),
++        animationSpec = if (reduce) snap() else tween(900, easing = FastOutSlowInEasing),
++        label = "carbs"
++    )
++
++    val start = 150f
++    val sweep = 240f
++
++    Box(
++        modifier = modifier.fillMaxWidth().height(220.dp),
++        contentAlignment = Alignment.Center
++    ) {
++        Canvas(Modifier.fillMaxSize()) {
++            val mainStroke = 15.dp.toPx()
++            // The arc spans 240 degrees, so it is 2r wide but only 1.5r tall: size it by height so
++            // the ends of the arc land on the labels instead of floating above them.
++            // Leave a band under the arc ends for the 0 / target labels.
++            val labelBand = 22.dp.toPx()
++            val radius = min(
++                (size.width - mainStroke) / 2f,
++                (size.height - mainStroke - labelBand) / 1.5f
++            )
++            val c = Offset(size.width / 2f, size.height / 2f + radius * 0.25f)
++
++            fun ring(r: Float, stroke: Float, color: Color, pct: Float) {
++                val topLeft = Offset(c.x - r, c.y - r)
++                val box = Size(r * 2f, r * 2f)
++                drawArc(
++                    color = track,
++                    startAngle = start,
++                    sweepAngle = sweep,
++                    useCenter = false,
++                    topLeft = topLeft,
++                    size = box,
++                    style = Stroke(width = stroke, cap = StrokeCap.Round)
++                )
++                if (pct > 0f) {
++                    drawArc(
++                        color = color,
++                        startAngle = start,
++                        sweepAngle = sweep * pct,
++                        useCenter = false,
++                        topLeft = topLeft,
++                        size = box,
++                        style = Stroke(width = stroke, cap = StrokeCap.Round)
++                    )
++                }
++            }
++
++            ring(radius, mainStroke, accent, mainPct)
++            ring(radius - 20.dp.toPx(), 6.dp.toPx(), Dash.mProtein, proteinPct)
++            ring(radius - 31.dp.toPx(), 6.dp.toPx(), Dash.mFat, fatPct)
++            ring(radius - 42.dp.toPx(), 6.dp.toPx(), Dash.mCarbs, carbsPct)
++        }
++
++        Column(
++            modifier = Modifier.offset(y = 26.dp),
++            horizontalAlignment = Alignment.CenterHorizontally
++        ) {
++            Text(
++                text = "${animatedCount(if (remaining >= 0) remaining else -remaining)}",
++                style = CalType.display.copy(fontSize = 46.sp, lineHeight = 48.sp, letterSpacing = (-1.6).sp),
++                color = Cal.text
++            )
++            Spacer(Modifier.height(2.dp))
++            Text(
++                text = if (remaining >= 0) "kcal left" else "kcal over",
++                style = CalType.sub,
++                color = Cal.secondaryText
++            )
++            Spacer(Modifier.height(6.dp))
++            Text(
++                text = "${animatedCount(eaten)} / $target eaten",
++                style = CalType.caption,
++                color = Cal.extras.textMuted
++            )
++        }
++
++        Row(
++            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 30.dp),
++            horizontalArrangement = Arrangement.SpaceBetween
++        ) {
++            Text("0", style = CalType.caption, color = Cal.extras.textMuted)
++            Text("$target", style = CalType.caption, color = Cal.extras.textMuted)
++        }
++    }
++}
++
++/** Protein, fat and carbs under the gauge: a colour, a figure, and what is left of it. */
++@Composable
++fun DashMacroStrip(
++    protein: Double,
++    proteinTarget: Double,
++    fat: Double,
++    fatTarget: Double,
++    carbs: Double,
++    carbsTarget: Double,
++    modifier: Modifier = Modifier
++) {
++    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++        DashMacro("Protein", protein, proteinTarget, Dash.mProtein, Modifier.weight(1f))
++        DashMacro("Fat", fat, fatTarget, Dash.mFat, Modifier.weight(1f))
++        DashMacro("Carbs", carbs, carbsTarget, Dash.mCarbs, Modifier.weight(1f))
++    }
++}
++
++@Composable
++private fun DashMacro(
++    label: String,
++    value: Double,
++    target: Double,
++    color: Color,
++    modifier: Modifier = Modifier
++) {
++    Column(modifier) {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            Box(Modifier.size(6.dp).clip(CircleShape).background(color))
++            Spacer(Modifier.width(6.dp))
++            Text(label, style = CalType.caption, color = Cal.secondaryText)
++        }
++        Spacer(Modifier.height(5.dp))
++        Row(verticalAlignment = Alignment.Bottom) {
++            Text(
++                "${value.roundToInt()}",
++                style = CalType.stat,
++                color = Cal.text
++            )
++            Text(
++                "/${target.roundToInt()} g",
++                style = CalType.caption,
++                color = Cal.extras.textMuted,
++                modifier = Modifier.padding(start = 2.dp, bottom = 1.dp)
++            )
++        }
++    }
++}
++
++/**
++ * Daily burn, weight and balance in one pane, split by hairlines rather than three separate cards:
++ * they are one thought (how the day is going), so they read as one object.
++ */
++@Composable
++fun DashStatRow(
++    burn: String,
++    burnHint: String,
++    weight: String,
++    weightHint: String,
++    balance: String,
++    balanceHint: String,
++    modifier: Modifier = Modifier,
++    balanceColor: Color = Cal.text
++) {
++    DashCard(modifier = modifier) {
++        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
++            DashStatCell("Daily burn", burn, burnHint, Modifier.weight(1f))
++            DashHairline()
++            DashStatCell("Weight", weight, weightHint, Modifier.weight(1f))
++            DashHairline()
++            DashStatCell("Balance", balance, balanceHint, Modifier.weight(1f), valueColor = balanceColor)
++        }
++    }
++}
++
++@Composable
++private fun DashHairline() {
++    val color = if (dark()) Dash.edgeSoft else Dash.edgeSoftLight
++    Box(Modifier.width(1.dp).fillMaxHeight().background(color))
++}
++
++@Composable
++private fun DashStatCell(
++    label: String,
++    value: String,
++    hint: String,
++    modifier: Modifier = Modifier,
++    valueColor: Color = Cal.text
++) {
++    Column(modifier.padding(horizontal = 14.dp, vertical = 13.dp)) {
++        CalEyebrow(label)
++        Spacer(Modifier.height(6.dp))
++        Text(value, style = CalType.stat, color = valueColor, maxLines = 1)
++        Spacer(Modifier.height(3.dp))
++        Text(hint, style = CalType.caption, color = Cal.extras.textMuted, maxLines = 2)
++    }
++}
+diff --git a/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardScreen.kt b/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardScreen.kt
+index 1699159..8810c5a 100644
+--- a/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardScreen.kt
++++ b/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardScreen.kt
+@@ -220,6 +220,8 @@ fun DashboardScreen(
+         )
+     }
+ 
++    Box(modifier = Modifier.fillMaxSize()) {
++    DashBackdrop()
+     LazyColumn(
+         modifier = Modifier.fillMaxSize(),
+         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
+@@ -295,7 +297,7 @@ fun DashboardScreen(
+ 
+         if (showWeighIn) {
+             item {
+-                CalCard {
++                DashCard {
+                     Row(
+                         modifier = Modifier.padding(12.dp),
+                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+@@ -333,9 +335,9 @@ fun DashboardScreen(
+             }
+         }
+ 
+-        // Hero: the one number that matters today.
++        // Hero: the one number that matters today, drawn as the gauge.
+         item {
+-            CalCard(hero = true) {
++            DashCard(hero = true) {
+                 if (isFreshAccount) {
+                     Column(
+                         modifier = Modifier.padding(20.dp),
+@@ -359,72 +361,64 @@ fun DashboardScreen(
+                     }
+                 } else {
+                     Column(
+-                        modifier = Modifier.padding(20.dp),
+-                        verticalArrangement = Arrangement.spacedBy(14.dp)
++                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
++                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                     ) {
+                         Row(
+                             modifier = Modifier.fillMaxWidth(),
+                             horizontalArrangement = Arrangement.SpaceBetween,
+-                            verticalAlignment = Alignment.Top
++                            verticalAlignment = Alignment.CenterVertically
+                         ) {
+-                            Column(modifier = Modifier.weight(1f)) {
+-                                CalEyebrow("Today's intake")
+-                                Spacer(Modifier.height(6.dp))
+-                                Row(verticalAlignment = Alignment.Bottom) {
+-                                    // The number travels to its new value instead of jumping, and
+-                                    // snaps when the system asks for less motion.
+-                                    Text(
+-                                        text = "${animatedCount(if (remaining >= 0) remaining else -remaining)}",
+-                                        style = CalType.display,
+-                                        color = Cal.text
+-                                    )
+-                                    Spacer(Modifier.width(6.dp))
+-                                    Text(
+-                                        text = if (remaining >= 0) "kcal left" else "kcal over",
+-                                        style = CalType.body,
+-                                        color = Cal.secondaryText,
+-                                        modifier = Modifier.padding(bottom = 4.dp)
+-                                    )
+-                                }
+-                                Spacer(Modifier.height(2.dp))
++                            CalEyebrow("Today's intake")
++                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                 Text(
+-                                    "${animatedCount(todayKcal)} / ${plan.targetCalories} kcal eaten",
+-                                    style = CalType.sub,
+-                                    color = Cal.secondaryText
++                                    text = if (todayLogs.isEmpty()) "Nothing logged"
++                                    else "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"}",
++                                    style = CalType.caption,
++                                    color = Cal.extras.textMuted
+                                 )
+                             }
+-                            Spacer(Modifier.width(12.dp))
+-                            CalorieRing(
+-                                eaten = animatedCount(todayKcal),
+-                                target = plan.targetCalories,
+-                                modifier = Modifier.size(84.dp)
+-                            )
+                         }
+-
+-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+-                            MacroMeter(
+-                                label = "Protein",
+-                                value = todayProtein,
+-                                target = plan.targetProtein.toDouble(),
+-                                color = CalTokens.macroProtein,
+-                                modifier = Modifier.weight(1f)
+-                            )
+-                            MacroMeter(
+-                                label = "Fat",
+-                                value = todayFat,
+-                                target = plan.targetFat.toDouble(),
+-                                color = CalTokens.macroFat,
+-                                modifier = Modifier.weight(1f)
++                        DashGauge(
++                            eaten = animatedCount(todayKcal),
++                            target = plan.targetCalories,
++                            protein = todayProtein,
++                            proteinTarget = plan.targetProtein.toDouble(),
++                            fat = todayFat,
++                            fatTarget = plan.targetFat.toDouble(),
++                            carbs = todayCarbs,
++                            carbsTarget = plan.targetCarbs.toDouble(),
++                            remaining = remaining
++                        )
++                        DashMacroStrip(
++                            protein = todayProtein,
++                            proteinTarget = plan.targetProtein.toDouble(),
++                            fat = todayFat,
++                            fatTarget = plan.targetFat.toDouble(),
++                            carbs = todayCarbs,
++                            carbsTarget = plan.targetCarbs.toDouble()
++                        )
++                        Row(
++                            modifier = Modifier
++                                .fillMaxWidth()
++                                .clip(RoundedCornerShape(CalTokens.radiusControl))
++                                .clickable(onClick = onOpenLog)
++                                .padding(vertical = 4.dp),
++                            horizontalArrangement = Arrangement.SpaceBetween,
++                            verticalAlignment = Alignment.CenterVertically
++                        ) {
++                            Text(
++                                if (todayLogs.isEmpty()) "Nothing logged today yet"
++                                else "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"} logged today",
++                                style = CalType.caption,
++                                color = Cal.extras.textMuted
+                             )
+-                            MacroMeter(
+-                                label = "Carbs",
+-                                value = todayCarbs,
+-                                target = plan.targetCarbs.toDouble(),
+-                                color = CalTokens.macroCarbs,
+-                                modifier = Modifier.weight(1f)
++                            Text(
++                                "Open today's log ›",
++                                style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
++                                color = Cal.accent
+                             )
+                         }
+-
+                     }
+                 }
+             }
+@@ -432,7 +426,7 @@ fun DashboardScreen(
+ 
+         // The week.
+         item {
+-            CalCard {
++            DashCard {
+                 Column(
+                     modifier = Modifier
+                         .padding(16.dp)
+@@ -512,34 +506,22 @@ fun DashboardScreen(
+             }
+         }
+ 
+-        // The three supporting numbers.
++        // The three supporting numbers, in one pane split by hairlines.
+         item {
+-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                CalStatTile(
+-                    label = "Daily burn",
+-                    value = "$estBurn",
+-                    hint = if (isCalibrated) "estimated kcal/day" else "$validDays of 10 days",
+-                    modifier = Modifier.weight(1f)
+-                )
+-                CalStatTile(
+-                    label = "Weight",
+-                    value = latestTrend?.let { "${"%.1f".format(it.trendKg)} kg" } ?: "—",
+-                    hint = if (latestTrend == null) "No weigh-ins yet" else "trend",
+-                    modifier = Modifier.weight(1f)
+-                )
+-                CalStatTile(
+-                    label = "Balance",
+-                    value = if (effectiveBurn > 0) "${if (netCalories >= 0) "+" else ""}$netCalories" else "—",
+-                    hint = if (effectiveBurn > 0) "kcal vs burn" else "No activity yet",
+-                    valueColor = if (effectiveBurn > 0) Cal.accent else Cal.text,
+-                    modifier = Modifier.weight(1f)
+-                )
+-            }
++            DashStatRow(
++                burn = "$estBurn",
++                burnHint = if (isCalibrated) "est. kcal/day" else "$validDays of 10 days",
++                weight = latestTrend?.let { "${"%.1f".format(it.trendKg)} kg" } ?: "—",
++                weightHint = if (latestTrend == null) "No weigh-ins yet" else "trend",
++                balance = if (effectiveBurn > 0) "${if (netCalories >= 0) "+" else ""}$netCalories" else "—",
++                balanceHint = if (effectiveBurn > 0) "kcal vs burn" else "No activity yet",
++                balanceColor = if (effectiveBurn > 0) Cal.accent else Cal.text
++            )
+         }
+ 
+         // Check-in: quiet until there is enough data to act on.
+         item {
+-            CalCard {
++            DashCard {
+                 CalQuietRow(
+                     title = if (isCalibrated) "Weekly check-in ready" else "Building your baseline",
+                     detail = if (isCalibrated) "Review the week and update your targets"
+@@ -556,7 +538,7 @@ fun DashboardScreen(
+ 
+         // Activity.
+         item {
+-            CalCard {
++            DashCard {
+                 Column(
+                     modifier = Modifier.padding(16.dp),
+                     verticalArrangement = Arrangement.spacedBy(10.dp)
+@@ -660,7 +642,7 @@ fun DashboardScreen(
+                     )
+                 }
+                 if (todayMess.isEmpty()) {
+-                    CalCard(onClick = { onOpenMess(false) }) {
++                    DashCard(onClick = { onOpenMess(false) }) {
+                         Column(
+                             modifier = Modifier.padding(16.dp),
+                             verticalArrangement = Arrangement.spacedBy(6.dp)
+@@ -688,7 +670,7 @@ fun DashboardScreen(
+ 
+         if (backupWarning != null) {
+             item {
+-                CalCard {
++                DashCard {
+                     CalQuietRow(
+                         title = backupWarning,
+                         actionLabel = "Export",
+@@ -700,6 +682,7 @@ fun DashboardScreen(
+             }
+         }
+     }
++    }
+ }
+ 
+ @Composable
+@@ -776,7 +759,7 @@ private fun WeekBars(
+         Canvas(
+             modifier = Modifier
+                 .fillMaxWidth()
+-                .height(104.dp)
++                .height(88.dp)
+         ) {
+             val slot = size.width / values.size
+             val barWidth = min(22.dp.toPx(), slot * 0.5f)
+diff --git a/android/app/src/test/java/com/onlynaren/openmycaltracker/ui/ScreenScreenshotTest.kt b/android/app/src/test/java/com/onlynaren/openmycaltracker/ui/ScreenScreenshotTest.kt
+index 3f11393..f3613ad 100644
+--- a/android/app/src/test/java/com/onlynaren/openmycaltracker/ui/ScreenScreenshotTest.kt
++++ b/android/app/src/test/java/com/onlynaren/openmycaltracker/ui/ScreenScreenshotTest.kt
+@@ -352,6 +352,33 @@ class ScreenScreenshotTest {
+         }
+     }
+ 
++    /** The same dashboard in the light theme: the wash, the glass and the ring all have to hold. */
++    @Test
++    fun dashboardLight() {
++        composeRule.setContent {
++            OpenMyCalTrackerTheme(themeMode = "light", accentColor = "amber") {
++                DashboardScreen(
++                    logs = logs,
++                    dayMeta = dayMeta,
++                    weights = weights,
++                    foods = listOf(idli, sambar, dosa),
++                    plan = plan,
++                    settings = settings,
++                    onSaveWeight = {},
++                    onSaveActivity = { _, _, _ -> },
++                    onSyncHealthConnect = {},
++                    healthStatusText = null,
++                    onRunCheckIn = {},
++                    onOpenLog = {},
++                    onOpenMess = {},
++                    onOpenSettings = {},
++                    healthSourceLabel = "Google Health"
++                )
++            }
++        }
++        composeRule.onRoot().captureRoboImage("build/screenshots/dashboard-light.png")
++    }
++
+     @Composable
+     private fun logScreenContent() {
+         LogScreen(
+diff --git a/src/App.tsx b/src/App.tsx
+index 2494990..d4922cb 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -430,6 +430,8 @@ export function App() {
+             onRunCheckIn={handleRunCheckIn}
+             onNavigateTab={setTab}
+             onOpenQuickLog={() => setQuickLogHour(new Date().getHours())}
++            foods={allFoods}
++            onLogItems={handleLogItems}
+             resetKey={dashboardResetKey}
+           />
+         )}
+diff --git a/src/components/Charts.tsx b/src/components/Charts.tsx
+index 4e10e41..3b9922b 100644
+--- a/src/components/Charts.tsx
++++ b/src/components/Charts.tsx
+@@ -1,4 +1,4 @@
+-import { useState } from 'preact/hooks';
++import { useEffect, useState } from 'preact/hooks';
+ import type { TrendPoint } from '../engine/analytics';
+ 
+ export function CalorieRing({
+@@ -59,8 +59,8 @@ export function WeekBarChart({
+   target: number;
+ }) {
+   const [activeIdx, setActiveIdx] = useState<number | null>(null);
+-  const maxVal = Math.max(target * 1.15, ...days.map((d) => d.kcal), 100);
+-  const targetPct = Math.min(92, (target / maxVal) * 100);
++  const maxVal = Math.max(target * 1.06, ...days.map((d) => d.kcal), 100);
++  const targetPct = Math.min(94, (target / maxVal) * 100);
+ 
+   const summary = `${days.map((d) => `${d.label} ${d.kcal} kcal`).join(', ')}. Target ${target} kcal.`;
+ 
+@@ -211,3 +211,212 @@ export function WeightTrendChart({
+     </svg>
+   );
+ }
++
++/* ----------------------------------------------------------------------------
++   Gauge dial and week strip for the Gauge Premium dashboard.
++   The dial is one 240 degree arc for the day, with the three macros as rings
++   nested inside it, so the whole day reads in one place.
++   -------------------------------------------------------------------------- */
++
++const SWEEP = (240 / 360) * Math.PI * 2;
++
++function arcLen(r: number) {
++  return 2 * Math.PI * r * (240 / 360);
++}
++
++function useReducedMotion() {
++  const [reduced, setReduced] = useState(false);
++  useEffect(() => {
++    if (typeof window === 'undefined' || !window.matchMedia) return;
++    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
++    setReduced(mq.matches);
++    const onChange = () => setReduced(mq.matches);
++    mq.addEventListener?.('change', onChange);
++    return () => mq.removeEventListener?.('change', onChange);
++  }, []);
++  return reduced;
++}
++
++/** Counts a number up once on mount, unless motion is reduced. */
++function useCountUp(value: number, resetKey?: number) {
++  const reduced = useReducedMotion();
++  const [shown, setShown] = useState(reduced ? value : 0);
++  useEffect(() => {
++    if (reduced) {
++      setShown(value);
++      return;
++    }
++    let frame = 0;
++    const start = performance.now();
++    const tick = (now: number) => {
++      const p = Math.min(1, (now - start) / 400);
++      setShown(Math.round(value * (1 - Math.pow(1 - p, 3))));
++      if (p < 1) frame = requestAnimationFrame(tick);
++    };
++    frame = requestAnimationFrame(tick);
++    return () => cancelAnimationFrame(frame);
++  }, [value, reduced, resetKey]);
++  return shown;
++}
++
++export function GaugeDial({
++  eaten,
++  target,
++  remaining,
++  protein,
++  fat,
++  carbs,
++  resetKey
++}: {
++  eaten: number;
++  target: number;
++  remaining: number;
++  protein: { value: number; target: number };
++  fat: { value: number; target: number };
++  carbs: { value: number; target: number };
++  resetKey?: number;
++}) {
++  const shown = useCountUp(Math.abs(remaining), resetKey);
++  const over = remaining < 0;
++  const pct = (v: number, t: number) => (t > 0 ? Math.min(1, Math.max(0, v / t)) : 0);
++
++  const mainLen = arcLen(92);
++  const rings = [
++    { r: 76, len: arcLen(76), value: protein.value, max: protein.target, color: 'var(--dash-m-protein)' },
++    { r: 65, len: arcLen(65), value: fat.value, max: fat.target, color: 'var(--dash-m-fat)' },
++    { r: 54, len: arcLen(54), value: carbs.value, max: carbs.target, color: 'var(--dash-m-carbs)' }
++  ];
++
++  return (
++    <div class="relative mx-auto w-[300px] max-w-full" style={{ aspectRatio: '300 / 196' }}>
++      <svg
++        viewBox="0 0 300 196"
++        class="absolute inset-0 h-full w-full"
++        role="img"
++        aria-label={`${Math.abs(remaining)} kcal ${over ? 'over' : 'left'} of ${target}. Protein ${Math.round(protein.value)} of ${protein.target} grams, fat ${Math.round(fat.value)} of ${fat.target}, carbs ${Math.round(carbs.value)} of ${carbs.target}.`}
++      >
++        <g transform="rotate(150 150 110)" fill="none">
++          <circle cx="150" cy="110" r="92" stroke="var(--dash-edge-soft)" stroke-width="12" stroke-dasharray={`${mainLen} 999`} />
++          <circle
++            class="dash-draw"
++            style={{ '--len': mainLen } as Record<string, string | number>}
++            cx="150"
++            cy="110"
++            r="92"
++            stroke={over ? 'var(--warning)' : 'var(--accent)'}
++            stroke-width="12"
++            stroke-linecap="round"
++            stroke-dasharray={`${mainLen * pct(eaten, target)} 999`}
++          />
++          {rings.map((ring) => (
++            <g key={ring.r}>
++              <circle cx="150" cy="110" r={ring.r} stroke="var(--dash-edge-soft)" stroke-width="5" stroke-dasharray={`${ring.len} 999`} />
++              <circle
++                class="dash-draw"
++                style={{ '--len': ring.len } as Record<string, string | number>}
++                cx="150"
++                cy="110"
++                r={ring.r}
++                stroke={ring.color}
++                stroke-width="5"
++                stroke-dasharray={`${ring.len * pct(ring.value, ring.max)} 999`}
++              />
++            </g>
++          ))}
++        </g>
++        <text x="60" y="170" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
++          0
++        </text>
++        <text x="240" y="170" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
++          {target.toLocaleString('en-IN')}
++        </text>
++      </svg>
++
++      <div class="absolute inset-x-0 top-[37%] text-center">
++        <div class="dash-num text-[54px] leading-[0.92] tracking-[-0.05em]">{shown.toLocaleString('en-IN')}</div>
++        <div class="mt-1 text-[12px] text-[var(--text-secondary)]">{over ? 'kcal over' : 'kcal left'}</div>
++        <div class="mt-1.5 font-mono text-[9.5px] tracking-[0.06em] text-[var(--text-muted)]">
++          {eaten.toLocaleString('en-IN')} / {target.toLocaleString('en-IN')} eaten
++        </div>
++      </div>
++    </div>
++  );
++}
++
++export function WeekStrip({
++  days,
++  target
++}: {
++  days: Array<{ label: string; kcal: number; isToday?: boolean }>;
++  target: number;
++}) {
++  const [selected, setSelected] = useState<number | null>(null);
++  const maxVal = Math.max(target * 1.06, ...days.map((d) => d.kcal), 100);
++  const targetPct = Math.min(94, (target / maxVal) * 100);
++  const summary = `${days.map((d) => `${d.label} ${d.kcal} kcal`).join(', ')}. Target ${target} kcal.`;
++
++  return (
++    <div role="group" aria-label={`Weekly calorie chart. ${summary}`}>
++      <div class="relative mt-3 grid h-[88px] grid-cols-7 items-end gap-2">
++        <div
++          class="pointer-events-none absolute inset-x-0 border-t border-dashed border-[var(--dash-edge)]"
++          style={{ bottom: `${targetPct}%` }}
++        >
++          <span class="absolute right-0 -top-[11px] font-mono text-[8.5px] tabular-nums text-[var(--text-muted)]">
++            {target.toLocaleString('en-IN')}
++          </span>
++        </div>
++        {days.map((d, idx) => {
++          const h = d.kcal === 0 ? 4 : Math.max(8, Math.min(100, (d.kcal / maxVal) * 100));
++          const isSelected = selected === idx;
++          return (
++            <button
++              key={`${d.label}-${idx}`}
++              type="button"
++              onClick={() => setSelected(isSelected ? null : idx)}
++              onFocus={() => setSelected(idx)}
++              onBlur={() => setSelected(null)}
++              class="relative flex h-full flex-col justify-end rounded-[4px] focus-visible:outline-none"
++              aria-label={`${d.label}: ${d.kcal} kcal`}
++            >
++              {isSelected && d.kcal > 0 && (
++                <span class="absolute -top-[13px] left-1/2 -translate-x-1/2 font-mono text-[8.5px] tabular-nums text-[var(--accent)]">
++                  {d.kcal.toLocaleString('en-IN')}
++                </span>
++              )}
++              <span
++                class="dash-rise block w-full rounded-[4px]"
++                style={
++                  {
++                    height: `${h}%`,
++                    background:
++                      d.kcal === 0
++                        ? 'var(--dash-edge-soft)'
++                        : d.isToday
++                          ? 'linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff 12%), var(--accent))'
++                          : 'linear-gradient(180deg, color-mix(in srgb, var(--text-muted) 42%, transparent), color-mix(in srgb, var(--text-muted) 26%, transparent))',
++                    boxShadow: d.isToday ? '0 0 0 1px rgba(226,154,74,.45)' : 'none',
++                    '--h': `${h}%`,
++                    '--i': idx
++                  } as Record<string, string | number>
++                }
++              />
++            </button>
++          );
++        })}
++      </div>
++      <div class="mt-2 grid grid-cols-7 gap-2">
++        {days.map((d, idx) => (
++          <span
++            key={`${d.label}-label-${idx}`}
++            class={`text-center font-mono text-[8.5px] tracking-[0.08em] ${
++              d.isToday ? 'font-semibold text-[var(--accent)]' : 'text-[var(--text-muted)]'
++            }`}
++          >
++            {d.label.slice(0, 1)}
++          </span>
++        ))}
++      </div>
++    </div>
++  );
++}
+diff --git a/src/components/DashboardTab.tsx b/src/components/DashboardTab.tsx
+index fe4418c..6576a93 100644
+--- a/src/components/DashboardTab.tsx
++++ b/src/components/DashboardTab.tsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useState } from 'preact/hooks';
+-import type { AppSettings, DayMeta, LogEntry, PlanConfig, WeightEntry } from '../types';
++import type { AppSettings, DayMeta, FoodItem, LogEntry, PlanConfig, WeightEntry } from '../types';
+ import {
+   computeAdaptiveExpenditure,
+   computeTrendWeights,
+@@ -13,9 +13,10 @@ import {
+   getWeekDates,
+   toDateKey
+ } from '../engine/date';
+-import { CalorieRing, WeekBarChart, WeightTrendChart } from './Charts';
++import { GaugeDial, WeekStrip, WeightTrendChart } from './Charts';
+ import { IconArrowLeft, IconChevronRight, IconPlus } from './Icons';
+-import { Card, EmptyState, Meter, fmt } from './ui';
++import { Card, EmptyState, fmt } from './ui';
++import { scaleMacros } from '../engine/search';
+ 
+ interface Props {
+   logs: LogEntry[];
+@@ -28,13 +29,15 @@ interface Props {
+   onRunCheckIn: () => void;
+   onNavigateTab: (tab: 'dashboard' | 'log' | 'plan' | 'more') => void;
+   onOpenQuickLog: () => void;
++  foods: FoodItem[];
++  onLogItems: (entries: Omit<LogEntry, 'id' | 'createdAt'>[]) => Promise<void>;
+   resetKey?: number;
+ }
+ 
+ const MACROS = [
+-  { key: 'protein', label: 'Protein', color: 'var(--macro-protein)' },
+-  { key: 'fat', label: 'Fat', color: 'var(--macro-fat)' },
+-  { key: 'carbs', label: 'Carbs', color: 'var(--macro-carbs)' }
++  { key: 'protein', label: 'Protein', color: 'var(--dash-m-protein)' },
++  { key: 'fat', label: 'Fat', color: 'var(--dash-m-fat)' },
++  { key: 'carbs', label: 'Carbs', color: 'var(--dash-m-carbs)' }
+ ] as const;
+ 
+ export function DashboardTab({
+@@ -48,6 +51,8 @@ export function DashboardTab({
+   onRunCheckIn,
+   onNavigateTab,
+   onOpenQuickLog,
++  foods,
++  onLogItems,
+   resetKey
+ }: Props) {
+   const [detailView, setDetailView] = useState<'none' | 'weight' | 'expenditure'>('none');
+@@ -310,256 +315,253 @@ export function DashboardTab({
+   const todayNetKcal = todayKcal - todayActiveBurn;
+   const isFreshAccount = logs.length === 0;
+ 
++  // The mess menu is stored Monday-first, the same as the Android app.
++  const weekdayIndex = (new Date(`${today}T12:00:00`).getDay() + 6) % 7;
++  const weekdayName = new Date(`${today}T12:00:00`).toLocaleDateString('en-GB', {
++    weekday: 'long'
++  });
++  const messFoods = (settings.messMenu?.[String(weekdayIndex)] ?? [])
++    .map((id) => foods.find((f) => f.id === id))
++    .filter((f): f is FoodItem => Boolean(f));
++
++  const logMessFood = async (food: FoodItem) => {
++    await onLogItems([
++      {
++        date: today,
++        hour: new Date().getHours(),
++        foodId: food.id,
++        name: food.name,
++        unitLabel: food.unitLabel,
++        quantity: 1,
++        prepStyle: 'standard',
++        ...scaleMacros(food, 1, 'standard')
++      }
++    ]);
++  };
++
+   return (
+-    <div class="space-y-4 md:grid md:grid-cols-5 md:gap-x-5 md:gap-y-4 md:space-y-0 md:items-start">
+-      {/* Header */}
+-      <div class="flex items-end justify-between gap-3 md:col-span-5 md:row-start-1">
+-        <div>
+-          <p class="eyebrow">{formatWeekdayShort(today)}</p>
+-          <h1 class="t-title mt-1">{formatShortDate(today)}</h1>
++    <div class="dash relative">
++      <div class="dash-bg" aria-hidden="true" />
++
++      <div class="relative z-10 mx-auto flex w-full max-w-[520px] flex-col gap-2">
++        {/* Header */}
++        <div class="flex h-[38px] items-center justify-between gap-3 px-0.5">
++          <div class="flex flex-col gap-[3px]">
++            <p class="dash-label">{weekdayName}</p>
++            <h1 class="dash-date">{formatShortDate(today)}</h1>
++          </div>
++          <div class="flex items-center gap-2">
++            <button type="button" class="dash-icon" aria-label="Log food" onClick={onOpenQuickLog}>
++              <IconPlus size={15} />
++            </button>
++            <button type="button" class="dash-pill" onClick={() => setShowWeighIn((v) => !v)}>
++              {showWeighIn ? 'Cancel' : 'Log weight'}
++            </button>
++          </div>
+         </div>
+-        <button
+-          onClick={() => setShowWeighIn((v) => !v)}
+-          class="btn btn-secondary btn-sm"
+-        >
+-          {showWeighIn ? 'Cancel' : 'Log weight'}
+-        </button>
+-      </div>
+ 
+-      {showWeighIn && (
+-        <form
+-          onSubmit={handleQuickWeightSubmit}
+-          class="flex items-center gap-2 md:col-span-5"
+-        >
+-          <input
+-            type="number"
+-            step="0.1"
+-            inputMode="decimal"
+-            aria-label="Today's weight in kg"
+-            placeholder={latestScale ? `Today's weight (last ${latestScale.weightKg} kg)` : "Today's weight (kg)"}
+-            value={weightInput}
+-            onInput={(e) => setWeightInput((e.target as HTMLInputElement).value)}
+-            autofocus
+-            class="field flex-1"
+-          />
+-          <button type="submit" class="btn btn-primary shrink-0">
+-            Save
+-          </button>
+-        </form>
+-      )}
++        {showWeighIn && (
++          <form onSubmit={handleQuickWeightSubmit} class="dash-glass flex items-center gap-2 px-3 py-2">
++            <input
++              type="number"
++              step="0.1"
++              inputMode="decimal"
++              aria-label="Today's weight in kg"
++              placeholder={latestScale ? `Today's weight (last ${latestScale.weightKg} kg)` : "Today's weight (kg)"}
++              value={weightInput}
++              onInput={(e) => setWeightInput((e.currentTarget as HTMLInputElement).value)}
++              class="field field-sm flex-1"
++              autofocus
++            />
++            <button type="submit" class="dash-chip">
++              Save
++            </button>
++          </form>
++        )}
+ 
+-      {weightMsg && <p class="t-caption text-[var(--accent)] md:col-span-5">{weightMsg}</p>}
++        {weightMsg && <p class="dash-label px-1 text-[var(--accent)]">{weightMsg}</p>}
++
++        {/* Hero: the one number that matters today */}
++        <section class="dash-glass px-4 pb-2.5 pt-[13px]" data-key="intake">
++          <div class="flex items-center justify-between gap-2">
++            <p class="dash-label">Today&apos;s intake</p>
++            <div class="flex items-center gap-2">
++              {plan.carbCycling && (
++                <span class="dash-tag">{todayDayType === 'workout' ? 'Workout day' : 'Rest day'}</span>
++              )}
++              <span class="font-mono text-[9.5px] tracking-[0.1em] text-[var(--text-muted)]">
++                {todayEntries} {todayEntries === 1 ? 'entry' : 'entries'}
++              </span>
++            </div>
++          </div>
+ 
+-      {/* Hero: the one number that matters today */}
+-      <Card hero class="p-5 md:col-span-5 md:row-start-2 md:p-6">
+-        {isFreshAccount ? (
+-          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+-            <div class="min-w-0">
+-              <p class="eyebrow">Day one</p>
+-              <h2 class="t-title mt-1.5">Your log starts empty</h2>
++          {isFreshAccount ? (
++            <div class="py-6">
++              <p class="dash-label">Day one</p>
++              <h2 class="mt-2 text-[19px] font-semibold tracking-[-0.012em]">Your log starts empty</h2>
+               <p class="t-sub mt-1.5 max-w-md">
+                 Log what you eat and this screen turns into your daily target, weekly trend and
+                 adaptive burn. Targets are already set to {fmt(todayTargets.targetCalories)} kcal and{' '}
+                 {todayTargets.targetProtein} g protein.
+               </p>
++              <button onClick={onOpenQuickLog} class="btn btn-primary mt-4">
++                <IconPlus size={16} />
++                <span>Log your first meal</span>
++              </button>
+             </div>
+-            <button onClick={onOpenQuickLog} class="btn btn-primary shrink-0">
+-              <IconPlus size={16} />
+-              <span>Log your first meal</span>
+-            </button>
+-          </div>
+-        ) : (
+-          <>
+-            <div class="flex items-start justify-between gap-4">
+-              <div class="min-w-0">
+-                <div class="flex items-center gap-2 flex-wrap">
+-                  <p class="eyebrow">Today&apos;s intake</p>
+-                  {plan.carbCycling && (
+-                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--text-secondary)]">
+-                      {todayDayType === 'workout' ? 'Workout day' : 'Rest day'}
+-                    </span>
+-                  )}
+-                </div>
+-                <div class="flex items-baseline gap-2 mt-2">
+-                  <span class="t-display">
+-                    {fmt(remainingKcal >= 0 ? remainingKcal : Math.abs(remainingKcal))}
+-                  </span>
+-                  <span class="t-body text-[var(--text-secondary)]">
+-                    {remainingKcal >= 0 ? 'kcal left' : 'kcal over'}
+-                  </span>
+-                </div>
+-                <p class="t-sub mt-1">
+-                  {fmt(todayKcal)} / {fmt(todayTargets.targetCalories)} kcal eaten
+-                </p>
+-              </div>
+-              <CalorieRing eaten={todayKcal} target={todayTargets.targetCalories} size={92} />
+-            </div>
++          ) : (
++            <GaugeDial
++              eaten={todayKcal}
++              target={todayTargets.targetCalories}
++              remaining={remainingKcal}
++              protein={{ value: todayProtein, target: todayTargets.targetProtein }}
++              fat={{ value: todayFat, target: todayTargets.targetFat }}
++              carbs={{ value: todayCarbs, target: todayTargets.targetCarbs }}
++              resetKey={resetKey}
++            />
++          )}
+ 
+-            <div class="grid grid-cols-3 gap-3 mt-5 max-w-xl">
+-              {MACROS.map((m) => {
+-                const value = m.key === 'protein' ? todayProtein : m.key === 'fat' ? todayFat : todayCarbs;
+-                const target =
+-                  m.key === 'protein'
+-                    ? todayTargets.targetProtein
+-                    : m.key === 'fat'
+-                      ? todayTargets.targetFat
+-                      : todayTargets.targetCarbs;
+-                return (
+-                  <div key={m.key} class="min-w-0">
+-                    <div class="flex items-baseline justify-between gap-1">
+-                      <span class="t-caption truncate">{m.label}</span>
+-                      <span class="t-caption text-[var(--text-primary)] tabular-nums">
+-                        {fmt(value)}
+-                        <span class="text-[var(--text-muted)]">/{target}g</span>
+-                      </span>
+-                    </div>
+-                    <Meter
+-                      value={value}
+-                      max={target}
+-                      color={m.color}
+-                      label={`${m.label} ${Math.round(value)} of ${target} grams`}
+-                      height={5}
+-                    />
++          <div class="mt-2 grid grid-cols-3 gap-2 border-t border-[var(--dash-edge-soft)] pt-3">
++            {MACROS.map((m) => {
++              const value = m.key === 'protein' ? todayProtein : m.key === 'fat' ? todayFat : todayCarbs;
++              const target =
++                m.key === 'protein'
++                  ? todayTargets.targetProtein
++                  : m.key === 'fat'
++                    ? todayTargets.targetFat
++                    : todayTargets.targetCarbs;
++              return (
++                <div key={m.key} class="min-w-0">
++                  <div class="flex items-center gap-1.5 text-[10px] font-medium text-[var(--text-secondary)]">
++                    <span class="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: m.color }} />
++                    <span class="truncate">{m.label}</span>
+                   </div>
+-                );
+-              })}
+-            </div>
++                  <div class="mt-1 font-mono text-[11.5px] tabular-nums">
++                    {fmt(value)}
++                    <span class="text-[var(--text-muted)]">/{target} g</span>
++                  </div>
++                </div>
++              );
++            })}
++          </div>
++
++          <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--dash-edge-soft)]">
++            <span class="text-[10px] text-[var(--text-muted)]">
++              {todayEntries === 0
++                ? 'Nothing logged today yet'
++                : `${todayEntries} ${todayEntries === 1 ? 'entry' : 'entries'} logged today`}
++            </span>
++            <button type="button" class="dash-link" onClick={() => onNavigateTab('log')}>
++              Open today&apos;s log
++              <IconChevronRight size={11} />
++            </button>
++          </div>
++        </section>
++
++        {/* This week */}
++        <section class="dash-glass px-4 pb-3.5 pt-3.5" data-key="week">
++          <div class="flex items-baseline justify-between gap-2">
++            <h2 class="text-[13px] font-semibold tracking-[-0.005em]">This week</h2>
++            <span class="font-mono text-[9.5px] tracking-[0.1em] text-[var(--text-muted)]">
++              <span class="text-[var(--accent)]">{fmt(todayKcal)}</span> / {fmt(todayTargets.targetCalories)} kcal
++            </span>
++          </div>
++          {weekBars.every((b) => b.kcal === 0) ? (
++            <EmptyState
++              title="No meals logged this week"
++              body={`Bars appear here as you log. Your daily target is ${fmt(todayTargets.targetCalories)} kcal.`}
++              action={
++                <button onClick={onOpenQuickLog} class="btn btn-secondary btn-sm">
++                  Log a meal
++                </button>
++              }
++            />
++          ) : (
++            <WeekStrip days={weekBars} target={todayTargets.targetCalories} />
++          )}
++        </section>
+ 
++        {/* The three numbers, then the activity line */}
++        <section class="dash-glass overflow-hidden" data-key="numbers">
++          <div class="grid grid-cols-3">
+             <button
+-              onClick={() => onNavigateTab('log')}
+-              class="mt-4 -mb-1 flex w-full items-center justify-between gap-2 pt-3 border-t border-[var(--border)] t-caption text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
++              type="button"
++              onClick={() => setDetailView('expenditure')}
++              class="min-w-0 px-3.5 pb-3 pt-3 text-left"
+             >
+-              <span>
+-                {todayEntries === 0
+-                  ? 'Nothing logged today yet'
+-                  : `${todayEntries} ${todayEntries === 1 ? 'entry' : 'entries'} logged today`}
++              <span class="dash-label flex items-center gap-1">
++                Daily burn
++                <IconChevronRight size={9} />
+               </span>
+-              <span class="flex items-center gap-1 text-[var(--accent)] font-medium">
+-                Open today&apos;s log <IconChevronRight size={14} />
++              <span class="dash-num mt-1.5 block text-[16px]">{fmt(expenditure.kcal)}</span>
++              <span class="mt-0.5 block truncate text-[9.5px] text-[var(--text-muted)]">
++                {expenditure.isCalibrated ? `±${expenditure.confidenceRange} kcal/day` : 'est. kcal/day'}
+               </span>
+             </button>
+-          </>
+-        )}
+-      </Card>
+-
+-      {/* Left column on desktop: the week */}
+-      <div class="space-y-4 md:col-span-3 md:row-start-3">
+-        {(settings.showWeeklyChart ?? true) && (
+-          <Card class="p-5">
+-            <div class="flex items-baseline justify-between gap-2 mb-1">
+-              <h2 class="t-headline">This week</h2>
+-              <span class="t-caption tabular-nums">Target {fmt(todayTargets.targetCalories)} kcal</span>
+-            </div>
+-            {weekBars.every((b) => b.kcal === 0) ? (
+-              <EmptyState
+-                title="No meals logged this week"
+-                body={`Bars appear here as you log. Your daily target is ${fmt(todayTargets.targetCalories)} kcal.`}
+-                action={
+-                  <button onClick={onOpenQuickLog} class="btn btn-secondary btn-sm">
+-                    Log a meal
+-                  </button>
+-                }
+-              />
+-            ) : (
+-              <WeekBarChart days={weekBars} target={todayTargets.targetCalories} />
+-            )}
+-          </Card>
+-        )}
+-
+-      </div>
+-
+-      {/* Right column on desktop: the three numbers + activity */}
+-      <div class="space-y-4 md:col-span-2 md:row-start-3">
+-        <div class="grid grid-cols-3 gap-2.5 md:grid-cols-1 md:gap-2.5">
+-          <button
+-            onClick={() => setDetailView('expenditure')}
+-            class="card min-w-0 p-3.5 text-left transition-colors duration-150 hover:border-[var(--border-strong)] md:flex md:items-center md:justify-between md:gap-3"
+-          >
+-            <div class="min-w-0">
+-              <p class="eyebrow-sm md:eyebrow">Daily burn</p>
+-              <p class="t-headline mt-1 tabular-nums truncate">{fmt(expenditure.kcal)}</p>
+-              <p class="t-caption mt-0.5 text-[var(--text-muted)]">
+-                {expenditure.isCalibrated ? `±${expenditure.confidenceRange} kcal/day` : 'est. kcal/day'}
+-              </p>
+-            </div>
+-            <IconChevronRight size={14} class="hidden md:block text-[var(--text-muted)]" />
+-          </button>
+ 
+-          <button
+-            onClick={() => setDetailView('weight')}
+-            class="card min-w-0 p-3.5 text-left transition-colors duration-150 hover:border-[var(--border-strong)] md:flex md:items-center md:justify-between md:gap-3"
+-          >
+-            <div class="min-w-0">
+-              <p class="eyebrow-sm md:eyebrow">Weight</p>
+-              <p class="t-headline mt-1 tabular-nums truncate">
++            <button
++              type="button"
++              onClick={() => setDetailView('weight')}
++              class="min-w-0 border-l border-[var(--dash-edge-soft)] px-3.5 pb-3 pt-3 text-left"
++            >
++              <span class="dash-label flex items-center gap-1">
++                Weight
++                <IconChevronRight size={9} />
++              </span>
++              <span class="dash-num mt-1.5 block text-[16px]">
+                 {latestTrend ? `${latestTrend.trendKg.toFixed(1)} kg` : '—'}
+-              </p>
+-              <p class="t-caption mt-0.5 text-[var(--text-muted)] tabular-nums">
++              </span>
++              <span class="mt-0.5 block truncate text-[9.5px] text-[var(--text-muted)]">
+                 {weekDelta
+                   ? `${weekDelta.change > 0 ? '+' : ''}${weekDelta.change.toFixed(1)} kg / 7d`
+                   : estWeeks > 0
+                     ? `~${estWeeks} wk to goal`
+                     : 'No weigh-ins yet'}
+-              </p>
+-            </div>
+-            <IconChevronRight size={14} class="hidden md:block text-[var(--text-muted)]" />
+-          </button>
++              </span>
++            </button>
+ 
+-          <div class="card min-w-0 p-3.5 md:flex md:items-center md:justify-between md:gap-3">
+-            <div class="min-w-0">
+-              <p class="eyebrow-sm md:eyebrow">Balance</p>
+-              <p class="t-headline mt-1 tabular-nums truncate">
++            <div class="min-w-0 border-l border-[var(--dash-edge-soft)] px-3.5 pb-3 pt-3">
++              <span class="dash-label">Balance</span>
++              <span class="dash-num mt-1.5 block text-[16px]">
+                 {loggedDays7 >= 3 ? `${energyBalance > 0 ? '+' : ''}${fmt(energyBalance)}` : '—'}
+-              </p>
+-              <p class="t-caption mt-0.5 text-[var(--text-muted)]">
++              </span>
++              <span class="mt-0.5 block truncate text-[9.5px] text-[var(--text-muted)]">
+                 {loggedDays7 >= 3 ? 'kcal/day avg' : `${loggedDays7}/3 days logged`}
+-              </p>
++              </span>
+             </div>
+           </div>
+-        </div>
+-
+-        {/* Check-in: quiet until there is enough data to act on */}
+-        <Card class="flex items-center justify-between gap-3 px-5 py-4">
+-          <div class="min-w-0">
+-            <p class="t-body font-medium">
+-              {expenditure.isCalibrated ? 'Weekly check-in ready' : 'Building your baseline'}
+-            </p>
+-            <p class="t-caption mt-0.5">
+-              {expenditure.isCalibrated
+-                ? 'Review the week and update your targets'
+-                : `${expenditure.validLoggedDays}/10 logged ${expenditure.validLoggedDays === 1 ? 'day' : 'days'} · ${expenditure.weighIns}/3 ${expenditure.weighIns === 1 ? 'weigh-in' : 'weigh-ins'}`}
+-            </p>
+-          </div>
+-          <button
+-            onClick={() => {
+-              onRunCheckIn();
+-              onNavigateTab('plan');
+-            }}
+-            class={`btn btn-sm shrink-0 ${expenditure.isCalibrated ? 'btn-primary' : 'btn-secondary'}`}
+-          >
+-            Review plan
+-          </button>
+-        </Card>
+ 
+-        <Card class="p-5">
+-          <div class="flex items-start justify-between gap-3">
++          <div class="flex items-center justify-between gap-2 border-t border-[var(--dash-edge-soft)] px-4 py-2.5">
+             <div class="min-w-0">
+-              <h2 class="t-headline">Activity</h2>
+-              <p class="t-caption mt-1">
++              <p class="text-[12px] font-semibold">Activity</p>
++              <p class="mt-0.5 truncate text-[9.5px] text-[var(--text-muted)]">
+                 {todayActiveBurn > 0 || todaySteps > 0
+                   ? `${fmt(todayActiveBurn)} kcal burned · ${todaySteps.toLocaleString('en-IN')} steps`
+-                  : 'Log active kcal and steps here, or sync them from Health Connect in the Android app.'}
++                  : 'Log active kcal and steps, or sync them from Health Connect in the Android app.'}
+               </p>
+             </div>
+-            <div class="text-right shrink-0">
+-              <p class="t-headline tabular-nums text-[var(--accent)]">
+-                {todayNetKcal >= 0 ? `+${fmt(todayNetKcal)}` : fmt(todayNetKcal)}
+-              </p>
+-              <p class="eyebrow-sm">net</p>
++            <div class="flex shrink-0 items-center gap-2.5">
++              <div class="text-right">
++                <p class="dash-num text-[16px] text-[var(--accent)]">
++                  {todayNetKcal >= 0 ? `+${fmt(todayNetKcal)}` : fmt(todayNetKcal)}
++                </p>
++                <p class="dash-label mt-0.5 text-[8px]">net kcal</p>
++              </div>
++              <button type="button" class="dash-ghost" onClick={() => {
++                setBurnInput(todayActiveBurn > 0 ? String(todayActiveBurn) : '');
++                setStepsInput(todaySteps > 0 ? String(todaySteps) : '');
++                setShowBurnForm((v) => !v);
++              }}>
++                {showBurnForm ? 'Cancel' : todayActiveBurn > 0 ? 'Edit burn' : 'Log burn'}
++              </button>
+             </div>
+           </div>
+-          {showBurnForm ? (
+-            <form onSubmit={handleBurnSubmit} class="flex flex-wrap items-center gap-2 mt-3">
++
++          {showBurnForm && (
++            <form
++              onSubmit={handleBurnSubmit}
++              class="flex flex-wrap items-center gap-2 border-t border-[var(--dash-edge-soft)] px-4 py-2.5"
++            >
+               <input
+                 type="number"
+                 min="0"
+@@ -567,8 +569,8 @@ export function DashboardTab({
+                 aria-label="Burned kcal"
+                 placeholder="Burned kcal"
+                 value={burnInput}
+-                onInput={(e) => setBurnInput((e.target as HTMLInputElement).value)}
+-                class="field field-sm flex-1 min-w-[110px]"
++                onInput={(e) => setBurnInput((e.currentTarget as HTMLInputElement).value)}
++                class="field field-sm min-w-[110px] flex-1"
+               />
+               <input
+                 type="number"
+@@ -577,60 +579,101 @@ export function DashboardTab({
+                 aria-label="Steps"
+                 placeholder="Steps"
+                 value={stepsInput}
+-                onInput={(e) => setStepsInput((e.target as HTMLInputElement).value)}
+-                class="field field-sm flex-1 min-w-[110px]"
++                onInput={(e) => setStepsInput((e.currentTarget as HTMLInputElement).value)}
++                class="field field-sm min-w-[110px] flex-1"
+               />
+-              <button type="submit" class="btn btn-primary btn-sm shrink-0">
++              <button type="submit" class="dash-chip">
+                 Save
+               </button>
+             </form>
+-          ) : (
+-            <button
+-              type="button"
+-              onClick={() => {
+-                setBurnInput(todayActiveBurn > 0 ? String(todayActiveBurn) : '');
+-                setStepsInput(todaySteps > 0 ? String(todaySteps) : '');
+-                setShowBurnForm(true);
+-              }}
+-              class="btn btn-secondary btn-sm mt-3"
+-            >
+-              {todayActiveBurn > 0 ? 'Edit burn' : 'Log burn'}
+-            </button>
+           )}
+-        </Card>
+-        {/* Week summary + backup nudge live together, quietly, below the fold of interest */}
+-        <Card class="divide-y divide-[var(--border)] md:col-span-5">
+-          <div class="flex items-center justify-between gap-3 px-5 py-3.5">
+-            <span class="t-caption">7-day average</span>
+-            <span class="t-caption text-[var(--text-primary)] tabular-nums text-right">
+-              {loggedDays7 > 0
+-                ? `${targetPct}% of target · ${avgProtein7} / ${plan.targetProtein} g protein`
+-                : 'No recent logs'}
+-            </span>
++        </section>
++
++        {/* Today's mess */}
++        <section class="dash-glass px-4 pb-1.5 pt-3.5" data-key="mess">
++          <div class="flex items-end justify-between gap-2">
++            <div>
++              <p class="dash-label">Mess · {weekdayName}</p>
++              <h2 class="mt-1 text-[13px] font-semibold tracking-[-0.005em]">Today&apos;s mess</h2>
++            </div>
++            <button type="button" class="dash-link" onClick={onOpenQuickLog}>
++              Edit menu
++            </button>
+           </div>
+-          {backupWarning && !backupDismissed && (
+-            <div class="flex items-center justify-between gap-3 px-5 py-3">
+-              <span
+-                class={`t-caption ${backupWarning.level === 'monthly' ? 'text-[var(--warning)]' : ''}`}
+-              >
+-                {backupWarning.text}
+-              </span>
+-              <div class="flex items-center gap-1 shrink-0">
+-                <button onClick={() => onNavigateTab('more')} class="btn btn-ghost btn-sm text-[var(--accent)]">
+-                  Export
+-                </button>
+-                <button
+-                  type="button"
+-                  onClick={() => setBackupDismissed(true)}
+-                  aria-label="Dismiss backup reminder"
+-                  class="icon-btn w-9 h-9 text-[var(--text-muted)] text-lg leading-none"
++
++          {messFoods.length === 0 ? (
++            <div class="mt-2 border-t border-[var(--dash-edge-soft)] pt-3 pb-2">
++              <p class="text-[12.5px] font-medium">No mess menu for today</p>
++              <p class="mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">
++                Set the week once in the mess menu and logging a meal here is one tap.
++              </p>
++              <button type="button" class="dash-ghost mt-2.5" onClick={onOpenQuickLog}>
++                Fill the menu
++              </button>
++            </div>
++          ) : (
++            <div class="mt-2">
++              {messFoods.map((food, idx) => (
++                <div
++                  key={food.id}
++                  class={`flex items-center gap-2 py-1.5 ${idx === 0 ? '' : 'border-t border-[var(--dash-edge-soft)]'}`}
++                  style={{ minHeight: 40 }}
+                 >
+-                  ×
+-                </button>
+-              </div>
++                  <span class="min-w-0 flex-1">
++                    <span class="block truncate text-[12px] font-medium">{food.name}</span>
++                    <span class="mt-0.5 block truncate text-[9.5px] text-[var(--text-muted)]">
++                      {food.unitLabel}
++                    </span>
++                  </span>
++                  <span class="shrink-0 font-mono text-[10.5px] tabular-nums text-[var(--text-secondary)]">
++                    {fmt(food.kcal)}
++                  </span>
++                  <button type="button" class="dash-chip" onClick={() => logMessFood(food)}>
++                    Log
++                  </button>
++                </div>
++              ))}
+             </div>
+           )}
+-        </Card>
++        </section>
++
++        {/* Check-in */}
++        <section class="dash-glass flex items-center justify-between gap-2 px-4 py-2.5" data-key="checkin">
++          <div class="min-w-0">
++            <p class="text-[11.5px] font-semibold">
++              {expenditure.isCalibrated ? 'Weekly check-in ready' : 'Building your baseline'}
++            </p>
++            <p class="mt-0.5 font-mono text-[9px] tracking-[0.06em] text-[var(--text-muted)]">
++              {expenditure.validLoggedDays}/10 logged days · {expenditure.weighIns}/3 weigh-ins
++            </p>
++          </div>
++          <button
++            type="button"
++            class="dash-chip shrink-0"
++            onClick={() => {
++              onRunCheckIn();
++              onNavigateTab('plan');
++            }}
++          >
++            Review plan
++          </button>
++        </section>
++
++        {/* Quiet footer */}
++        <div class="flex items-center justify-between gap-2 px-1 pt-0.5">
++          <span class="font-mono text-[8.5px] tracking-[0.02em] text-[var(--text-muted)]">
++            7-day avg {loggedDays7 > 0 ? `${targetPct}%` : '—'} · protein {avgProtein7}/{plan.targetProtein} g
++          </span>
++          {backupWarning && !backupDismissed ? (
++            <button
++              type="button"
++              class="font-mono text-[8.5px] tracking-[0.02em] text-[var(--text-muted)]"
++              onClick={() => onNavigateTab('more')}
++            >
++              No backup · <span class="font-semibold text-[var(--accent)]">Export</span>
++            </button>
++          ) : null}
++        </div>
+       </div>
+     </div>
+   );
+diff --git a/src/index.css b/src/index.css
+index 16f5ad6..6eaf381 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -901,3 +901,212 @@
+     font-size: 16px !important;
+   }
+ }
++
++/* ============================================================================
++   Dashboard · Gauge Premium (design direction I)
++   ----------------------------------------------------------------------------
++   One material for every panel on the dashboard: a frosted surface over a
++   single warm light, one shadow, one hairline, one entrance. Scoped to .dash so
++   the other screens keep the flat system.
++   ========================================================================== */
++
++:root {
++  --dash-edge: rgba(255, 255, 255, 0.14);
++  --dash-edge-soft: rgba(255, 255, 255, 0.09);
++  --dash-glass-a: rgba(23, 22, 20, 0.62);
++  --dash-glass-b: rgba(23, 22, 20, 0.47);
++  --dash-sheen: rgba(255, 255, 255, 0.1);
++  --dash-shadow: 0 26px 52px -32px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.18);
++  --dash-wash: radial-gradient(540px 430px at 4% -12%, rgba(226, 154, 74, 0.2), transparent 62%);
++  /* Muted so the amber accent stays the only loud colour on the screen. */
++  --dash-m-protein: #c29595;
++  --dash-m-fat: #c0a273;
++  --dash-m-carbs: #93a98f;
++  --dash-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
++  --dash-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.16'/%3E%3C/svg%3E");
++}
++
++:root[data-theme="light"] {
++  --dash-edge: rgba(24, 24, 22, 0.12);
++  --dash-edge-soft: rgba(24, 24, 22, 0.08);
++  --dash-glass-a: rgba(255, 255, 255, 0.74);
++  --dash-glass-b: rgba(255, 255, 255, 0.6);
++  --dash-sheen: rgba(255, 255, 255, 0.95);
++  --dash-shadow: 0 24px 44px -30px rgba(24, 24, 22, 0.45), inset 0 1px 0 #fff;
++  --dash-wash: radial-gradient(540px 430px at 4% -12%, rgba(217, 139, 58, 0.16), transparent 62%);
++  --dash-m-protein: #b57a7a;
++  --dash-m-fat: #a9884f;
++  --dash-m-carbs: #6f8f6c;
++}
++
++/* The wash is fixed to the viewport so the dashboard reads as one surface,
++   with no card-like edge from the page padding. The tab wrapper's entrance
++   animation keeps a transform (fill-mode both), which would trap a fixed
++   child, so the dashboard tab drops that finished transform. */
++.tab-enter:has(.dash) {
++  animation: none;
++  transform: none;
++}
++
++.dash-bg {
++  position: fixed;
++  inset: 0;
++  z-index: 0;
++  pointer-events: none;
++  background: var(--dash-wash), linear-gradient(180deg, var(--bg-elevated), var(--bg) 58%);
++}
++
++.dash-glass {
++  position: relative;
++  border-radius: 20px;
++  border: 1px solid var(--dash-edge);
++  box-shadow: var(--dash-shadow);
++  background-image:
++    var(--dash-noise),
++    linear-gradient(180deg, var(--dash-glass-a), var(--dash-glass-b)),
++    linear-gradient(180deg, var(--dash-sheen), rgba(255, 255, 255, 0));
++  background-blend-mode: overlay, normal, normal;
++  -webkit-backdrop-filter: blur(20px) saturate(140%);
++  backdrop-filter: blur(20px) saturate(140%);
++}
++
++.dash-label {
++  font-family: var(--dash-mono);
++  font-size: 9.5px;
++  line-height: 1.2;
++  font-weight: 500;
++  letter-spacing: 0.2em;
++  text-transform: uppercase;
++  color: var(--text-muted);
++}
++
++.dash-date {
++  font-size: 19px;
++  line-height: 1.2;
++  font-weight: 600;
++  letter-spacing: -0.012em;
++}
++
++.dash-num {
++  font-variant-numeric: tabular-nums;
++  font-weight: 600;
++  letter-spacing: -0.01em;
++}
++
++.dash-tag {
++  font-family: var(--dash-mono);
++  font-size: 9px;
++  font-weight: 500;
++  letter-spacing: 0.14em;
++  text-transform: uppercase;
++  padding: 3px 8px;
++  border-radius: 999px;
++  border: 1px solid var(--dash-edge);
++  color: var(--text-secondary);
++  white-space: nowrap;
++}
++
++.dash-icon,
++.dash-pill {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  height: 34px;
++  border-radius: 10px;
++  border: 1px solid var(--dash-edge);
++  background: rgba(255, 255, 255, 0.05);
++  color: var(--text-secondary);
++}
++
++.dash-icon {
++  width: 34px;
++}
++
++.dash-pill {
++  padding: 0 12px;
++  font-size: 12px;
++  font-weight: 500;
++}
++
++.dash-icon:hover,
++.dash-pill:hover {
++  border-color: var(--dash-edge);
++  color: var(--text-primary);
++  background: rgba(255, 255, 255, 0.09);
++}
++
++.dash-hair {
++  border-top: 1px solid var(--dash-edge-soft);
++}
++
++.dash-link {
++  display: inline-flex;
++  align-items: center;
++  gap: 4px;
++  min-height: 32px;
++  padding-left: 6px;
++  font-size: 11.5px;
++  font-weight: 600;
++  color: var(--accent);
++}
++
++.dash-ghost {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  min-height: 32px;
++  padding: 0 10px;
++  border-radius: 10px;
++  border: 1px solid var(--dash-edge);
++  background: rgba(255, 255, 255, 0.05);
++  font-size: 10.5px;
++  color: var(--text-secondary);
++}
++
++.dash-chip {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  min-height: 32px;
++  min-width: 38px;
++  padding: 0 10px;
++  border-radius: 10px;
++  background: var(--accent-soft);
++  color: var(--accent);
++  font-size: 10.5px;
++  font-weight: 600;
++}
++
++.dash-draw {
++  animation: dash-draw 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
++}
++
++@keyframes dash-draw {
++  from {
++    stroke-dashoffset: var(--len);
++  }
++  to {
++    stroke-dashoffset: 0;
++  }
++}
++
++.dash-rise {
++  animation: dash-rise 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
++  animation-delay: calc(var(--i, 0) * 22ms);
++}
++
++@keyframes dash-rise {
++  from {
++    height: 0;
++  }
++  to {
++    height: var(--h);
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .dash-draw,
++  .dash-rise {
++    animation: none;
++  }
++}
+-- 
+2.34.1
+
