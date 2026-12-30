@@ -352,6 +352,33 @@ class ScreenScreenshotTest {
         }
     }
 
+    /** The same dashboard in the light theme: the wash, the glass and the ring all have to hold. */
+    @Test
+    fun dashboardLight() {
+        composeRule.setContent {
+            OpenMyCalTrackerTheme(themeMode = "light", accentColor = "amber") {
+                DashboardScreen(
+                    logs = logs,
+                    dayMeta = dayMeta,
+                    weights = weights,
+                    foods = listOf(idli, sambar, dosa),
+                    plan = plan,
+                    settings = settings,
+                    onSaveWeight = {},
+                    onSaveActivity = { _, _, _ -> },
+                    onSyncHealthConnect = {},
+                    healthStatusText = null,
+                    onRunCheckIn = {},
+                    onOpenLog = {},
+                    onOpenMess = {},
+                    onOpenSettings = {},
+                    healthSourceLabel = "Google Health"
+                )
+            }
+        }
+        composeRule.onRoot().captureRoboImage("build/screenshots/dashboard-light.png")
+    }
+
     @Composable
     private fun logScreenContent() {
         LogScreen(

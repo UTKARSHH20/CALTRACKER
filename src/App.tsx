@@ -430,6 +430,8 @@ export function App() {
             onRunCheckIn={handleRunCheckIn}
             onNavigateTab={setTab}
             onOpenQuickLog={() => setQuickLogHour(new Date().getHours())}
+            foods={allFoods}
+            onLogItems={handleLogItems}
             resetKey={dashboardResetKey}
           />
         )}

@@ -901,3 +901,212 @@
     font-size: 16px !important;
   }
 }
+
+/* ============================================================================
+   Dashboard · Gauge Premium (design direction I)
+   ----------------------------------------------------------------------------
+   One material for every panel on the dashboard: a frosted surface over a
+   single warm light, one shadow, one hairline, one entrance. Scoped to .dash so
+   the other screens keep the flat system.
+   ========================================================================== */
+
+:root {
+  --dash-edge: rgba(255, 255, 255, 0.14);
+  --dash-edge-soft: rgba(255, 255, 255, 0.09);
+  --dash-glass-a: rgba(23, 22, 20, 0.62);
+  --dash-glass-b: rgba(23, 22, 20, 0.47);
+  --dash-sheen: rgba(255, 255, 255, 0.1);
+  --dash-shadow: 0 26px 52px -32px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --dash-wash: radial-gradient(540px 430px at 4% -12%, rgba(226, 154, 74, 0.2), transparent 62%);
+  /* Muted so the amber accent stays the only loud colour on the screen. */
+  --dash-m-protein: #c29595;
+  --dash-m-fat: #c0a273;
+  --dash-m-carbs: #93a98f;
+  --dash-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --dash-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.16'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="light"] {
+  --dash-edge: rgba(24, 24, 22, 0.12);
+  --dash-edge-soft: rgba(24, 24, 22, 0.08);
+  --dash-glass-a: rgba(255, 255, 255, 0.74);
+  --dash-glass-b: rgba(255, 255, 255, 0.6);
+  --dash-sheen: rgba(255, 255, 255, 0.95);
+  --dash-shadow: 0 24px 44px -30px rgba(24, 24, 22, 0.45), inset 0 1px 0 #fff;
+  --dash-wash: radial-gradient(540px 430px at 4% -12%, rgba(217, 139, 58, 0.16), transparent 62%);
+  --dash-m-protein: #b57a7a;
+  --dash-m-fat: #a9884f;
+  --dash-m-carbs: #6f8f6c;
+}
+
+/* The wash is fixed to the viewport so the dashboard reads as one surface,
+   with no card-like edge from the page padding. The tab wrapper's entrance
+   animation keeps a transform (fill-mode both), which would trap a fixed
+   child, so the dashboard tab drops that finished transform. */
+.tab-enter:has(.dash) {
+  animation: none;
+  transform: none;
+}
+
+.dash-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--dash-wash), linear-gradient(180deg, var(--bg-elevated), var(--bg) 58%);
+}
+
+.dash-glass {
+  position: relative;
+  border-radius: 20px;
+  border: 1px solid var(--dash-edge);
+  box-shadow: var(--dash-shadow);
+  background-image:
+    var(--dash-noise),
+    linear-gradient(180deg, var(--dash-glass-a), var(--dash-glass-b)),
+    linear-gradient(180deg, var(--dash-sheen), rgba(255, 255, 255, 0));
+  background-blend-mode: overlay, normal, normal;
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+}
+
+.dash-label {
+  font-family: var(--dash-mono);
+  font-size: 9.5px;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.dash-date {
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+.dash-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dash-tag {
+  font-family: var(--dash-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--dash-edge);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.dash-icon,
+.dash-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--dash-edge);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+}
+
+.dash-icon {
+  width: 34px;
+}
+
+.dash-pill {
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.dash-icon:hover,
+.dash-pill:hover {
+  border-color: var(--dash-edge);
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.dash-hair {
+  border-top: 1px solid var(--dash-edge-soft);
+}
+
+.dash-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding-left: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.dash-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--dash-edge);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.dash-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  min-width: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.dash-draw {
+  animation: dash-draw 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes dash-draw {
+  from {
+    stroke-dashoffset: var(--len);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.dash-rise {
+  animation: dash-rise 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 22ms);
+}
+
+@keyframes dash-rise {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--h);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-draw,
+  .dash-rise {
+    animation: none;
+  }
+}

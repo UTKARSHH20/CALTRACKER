@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { TrendPoint } from '../engine/analytics';
 
 export function CalorieRing({
@@ -59,8 +59,8 @@ export function WeekBarChart({
   target: number;
 }) {
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
-  const maxVal = Math.max(target * 1.15, ...days.map((d) => d.kcal), 100);
-  const targetPct = Math.min(92, (target / maxVal) * 100);
+  const maxVal = Math.max(target * 1.06, ...days.map((d) => d.kcal), 100);
+  const targetPct = Math.min(94, (target / maxVal) * 100);
 
   const summary = `${days.map((d) => `${d.label} ${d.kcal} kcal`).join(', ')}. Target ${target} kcal.`;
 
@@ -209,5 +209,214 @@ export function WeightTrendChart({
         </text>
       )}
     </svg>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+   Gauge dial and week strip for the Gauge Premium dashboard.
+   The dial is one 240 degree arc for the day, with the three macros as rings
+   nested inside it, so the whole day reads in one place.
+   -------------------------------------------------------------------------- */
+
+const SWEEP = (240 / 360) * Math.PI * 2;
+
+function arcLen(r: number) {
+  return 2 * Math.PI * r * (240 / 360);
+}
+
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReduced(mq.matches);
+    const onChange = () => setReduced(mq.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+  return reduced;
+}
+
+/** Counts a number up once on mount, unless motion is reduced. */
+function useCountUp(value: number, resetKey?: number) {
+  const reduced = useReducedMotion();
+  const [shown, setShown] = useState(reduced ? value : 0);
+  useEffect(() => {
+    if (reduced) {
+      setShown(value);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / 400);
+      setShown(Math.round(value * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value, reduced, resetKey]);
+  return shown;
+}
+
+export function GaugeDial({
+  eaten,
+  target,
+  remaining,
+  protein,
+  fat,
+  carbs,
+  resetKey
+}: {
+  eaten: number;
+  target: number;
+  remaining: number;
+  protein: { value: number; target: number };
+  fat: { value: number; target: number };
+  carbs: { value: number; target: number };
+  resetKey?: number;
+}) {
+  const shown = useCountUp(Math.abs(remaining), resetKey);
+  const over = remaining < 0;
+  const pct = (v: number, t: number) => (t > 0 ? Math.min(1, Math.max(0, v / t)) : 0);
+
+  const mainLen = arcLen(92);
+  const rings = [
+    { r: 76, len: arcLen(76), value: protein.value, max: protein.target, color: 'var(--dash-m-protein)' },
+    { r: 65, len: arcLen(65), value: fat.value, max: fat.target, color: 'var(--dash-m-fat)' },
+    { r: 54, len: arcLen(54), value: carbs.value, max: carbs.target, color: 'var(--dash-m-carbs)' }
+  ];
+
+  return (
+    <div class="relative mx-auto w-[300px] max-w-full" style={{ aspectRatio: '300 / 196' }}>
+      <svg
+        viewBox="0 0 300 196"
+        class="absolute inset-0 h-full w-full"
+        role="img"
+        aria-label={`${Math.abs(remaining)} kcal ${over ? 'over' : 'left'} of ${target}. Protein ${Math.round(protein.value)} of ${protein.target} grams, fat ${Math.round(fat.value)} of ${fat.target}, carbs ${Math.round(carbs.value)} of ${carbs.target}.`}
+      >
+        <g transform="rotate(150 150 110)" fill="none">
+          <circle cx="150" cy="110" r="92" stroke="var(--dash-edge-soft)" stroke-width="12" stroke-dasharray={`${mainLen} 999`} />
+          <circle
+            class="dash-draw"
+            style={{ '--len': mainLen } as Record<string, string | number>}
+            cx="150"
+            cy="110"
+            r="92"
+            stroke={over ? 'var(--warning)' : 'var(--accent)'}
+            stroke-width="12"
+            stroke-linecap="round"
+            stroke-dasharray={`${mainLen * pct(eaten, target)} 999`}
+          />
+          {rings.map((ring) => (
+            <g key={ring.r}>
+              <circle cx="150" cy="110" r={ring.r} stroke="var(--dash-edge-soft)" stroke-width="5" stroke-dasharray={`${ring.len} 999`} />
+              <circle
+                class="dash-draw"
+                style={{ '--len': ring.len } as Record<string, string | number>}
+                cx="150"
+                cy="110"
+                r={ring.r}
+                stroke={ring.color}
+                stroke-width="5"
+                stroke-dasharray={`${ring.len * pct(ring.value, ring.max)} 999`}
+              />
+            </g>
+          ))}
+        </g>
+        <text x="60" y="170" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+          0
+        </text>
+        <text x="240" y="170" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+          {target.toLocaleString('en-IN')}
+        </text>
+      </svg>
+
+      <div class="absolute inset-x-0 top-[37%] text-center">
+        <div class="dash-num text-[54px] leading-[0.92] tracking-[-0.05em]">{shown.toLocaleString('en-IN')}</div>
+        <div class="mt-1 text-[12px] text-[var(--text-secondary)]">{over ? 'kcal over' : 'kcal left'}</div>
+        <div class="mt-1.5 font-mono text-[9.5px] tracking-[0.06em] text-[var(--text-muted)]">
+          {eaten.toLocaleString('en-IN')} / {target.toLocaleString('en-IN')} eaten
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function WeekStrip({
+  days,
+  target
+}: {
+  days: Array<{ label: string; kcal: number; isToday?: boolean }>;
+  target: number;
+}) {
+  const [selected, setSelected] = useState<number | null>(null);
+  const maxVal = Math.max(target * 1.06, ...days.map((d) => d.kcal), 100);
+  const targetPct = Math.min(94, (target / maxVal) * 100);
+  const summary = `${days.map((d) => `${d.label} ${d.kcal} kcal`).join(', ')}. Target ${target} kcal.`;
+
+  return (
+    <div role="group" aria-label={`Weekly calorie chart. ${summary}`}>
+      <div class="relative mt-3 grid h-[88px] grid-cols-7 items-end gap-2">
+        <div
+          class="pointer-events-none absolute inset-x-0 border-t border-dashed border-[var(--dash-edge)]"
+          style={{ bottom: `${targetPct}%` }}
+        >
+          <span class="absolute right-0 -top-[11px] font-mono text-[8.5px] tabular-nums text-[var(--text-muted)]">
+            {target.toLocaleString('en-IN')}
+          </span>
+        </div>
+        {days.map((d, idx) => {
+          const h = d.kcal === 0 ? 4 : Math.max(8, Math.min(100, (d.kcal / maxVal) * 100));
+          const isSelected = selected === idx;
+          return (
+            <button
+              key={`${d.label}-${idx}`}
+              type="button"
+              onClick={() => setSelected(isSelected ? null : idx)}
+              onFocus={() => setSelected(idx)}
+              onBlur={() => setSelected(null)}
+              class="relative flex h-full flex-col justify-end rounded-[4px] focus-visible:outline-none"
+              aria-label={`${d.label}: ${d.kcal} kcal`}
+            >
+              {isSelected && d.kcal > 0 && (
+                <span class="absolute -top-[13px] left-1/2 -translate-x-1/2 font-mono text-[8.5px] tabular-nums text-[var(--accent)]">
+                  {d.kcal.toLocaleString('en-IN')}
+                </span>
+              )}
+              <span
+                class="dash-rise block w-full rounded-[4px]"
+                style={
+                  {
+                    height: `${h}%`,
+                    background:
+                      d.kcal === 0
+                        ? 'var(--dash-edge-soft)'
+                        : d.isToday
+                          ? 'linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff 12%), var(--accent))'
+                          : 'linear-gradient(180deg, color-mix(in srgb, var(--text-muted) 42%, transparent), color-mix(in srgb, var(--text-muted) 26%, transparent))',
+                    boxShadow: d.isToday ? '0 0 0 1px rgba(226,154,74,.45)' : 'none',
+                    '--h': `${h}%`,
+                    '--i': idx
+                  } as Record<string, string | number>
+                }
+              />
+            </button>
+          );
+        })}
+      </div>
+      <div class="mt-2 grid grid-cols-7 gap-2">
+        {days.map((d, idx) => (
+          <span
+            key={`${d.label}-label-${idx}`}
+            class={`text-center font-mono text-[8.5px] tracking-[0.08em] ${
+              d.isToday ? 'font-semibold text-[var(--accent)]' : 'text-[var(--text-muted)]'
+            }`}
+          >
+            {d.label.slice(0, 1)}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }

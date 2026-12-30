@@ -220,6 +220,8 @@ fun DashboardScreen(
         )
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
+    DashBackdrop()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
@@ -295,7 +297,7 @@ fun DashboardScreen(
 
         if (showWeighIn) {
             item {
-                CalCard {
+                DashCard {
                     Row(
                         modifier = Modifier.padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -333,9 +335,9 @@ fun DashboardScreen(
             }
         }
 
-        // Hero: the one number that matters today.
+        // Hero: the one number that matters today, drawn as the gauge.
         item {
-            CalCard(hero = true) {
+            DashCard(hero = true) {
                 if (isFreshAccount) {
                     Column(
                         modifier = Modifier.padding(20.dp),
@@ -359,72 +361,64 @@ fun DashboardScreen(
                     }
                 } else {
                     Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                CalEyebrow("Today's intake")
-                                Spacer(Modifier.height(6.dp))
-                                Row(verticalAlignment = Alignment.Bottom) {
-                                    // The number travels to its new value instead of jumping, and
-                                    // snaps when the system asks for less motion.
-                                    Text(
-                                        text = "${animatedCount(if (remaining >= 0) remaining else -remaining)}",
-                                        style = CalType.display,
-                                        color = Cal.text
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = if (remaining >= 0) "kcal left" else "kcal over",
-                                        style = CalType.body,
-                                        color = Cal.secondaryText,
-                                        modifier = Modifier.padding(bottom = 4.dp)
-                                    )
-                                }
-                                Spacer(Modifier.height(2.dp))
+                            CalEyebrow("Today's intake")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    "${animatedCount(todayKcal)} / ${plan.targetCalories} kcal eaten",
-                                    style = CalType.sub,
-                                    color = Cal.secondaryText
+                                    text = if (todayLogs.isEmpty()) "Nothing logged"
+                                    else "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"}",
+                                    style = CalType.caption,
+                                    color = Cal.extras.textMuted
                                 )
                             }
-                            Spacer(Modifier.width(12.dp))
-                            CalorieRing(
-                                eaten = animatedCount(todayKcal),
-                                target = plan.targetCalories,
-                                modifier = Modifier.size(84.dp)
+                        }
+                        DashGauge(
+                            eaten = animatedCount(todayKcal),
+                            target = plan.targetCalories,
+                            protein = todayProtein,
+                            proteinTarget = plan.targetProtein.toDouble(),
+                            fat = todayFat,
+                            fatTarget = plan.targetFat.toDouble(),
+                            carbs = todayCarbs,
+                            carbsTarget = plan.targetCarbs.toDouble(),
+                            remaining = remaining
+                        )
+                        DashMacroStrip(
+                            protein = todayProtein,
+                            proteinTarget = plan.targetProtein.toDouble(),
+                            fat = todayFat,
+                            fatTarget = plan.targetFat.toDouble(),
+                            carbs = todayCarbs,
+                            carbsTarget = plan.targetCarbs.toDouble()
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(CalTokens.radiusControl))
+                                .clickable(onClick = onOpenLog)
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (todayLogs.isEmpty()) "Nothing logged today yet"
+                                else "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"} logged today",
+                                style = CalType.caption,
+                                color = Cal.extras.textMuted
+                            )
+                            Text(
+                                "Open today's log ›",
+                                style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
+                                color = Cal.accent
                             )
                         }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            MacroMeter(
-                                label = "Protein",
-                                value = todayProtein,
-                                target = plan.targetProtein.toDouble(),
-                                color = CalTokens.macroProtein,
-                                modifier = Modifier.weight(1f)
-                            )
-                            MacroMeter(
-                                label = "Fat",
-                                value = todayFat,
-                                target = plan.targetFat.toDouble(),
-                                color = CalTokens.macroFat,
-                                modifier = Modifier.weight(1f)
-                            )
-                            MacroMeter(
-                                label = "Carbs",
-                                value = todayCarbs,
-                                target = plan.targetCarbs.toDouble(),
-                                color = CalTokens.macroCarbs,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
                     }
                 }
             }
@@ -432,7 +426,7 @@ fun DashboardScreen(
 
         // The week.
         item {
-            CalCard {
+            DashCard {
                 Column(
                     modifier = Modifier
                         .padding(16.dp)
@@ -512,34 +506,22 @@ fun DashboardScreen(
             }
         }
 
-        // The three supporting numbers.
+        // The three supporting numbers, in one pane split by hairlines.
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CalStatTile(
-                    label = "Daily burn",
-                    value = "$estBurn",
-                    hint = if (isCalibrated) "estimated kcal/day" else "$validDays of 10 days",
-                    modifier = Modifier.weight(1f)
-                )
-                CalStatTile(
-                    label = "Weight",
-                    value = latestTrend?.let { "${"%.1f".format(it.trendKg)} kg" } ?: "—",
-                    hint = if (latestTrend == null) "No weigh-ins yet" else "trend",
-                    modifier = Modifier.weight(1f)
-                )
-                CalStatTile(
-                    label = "Balance",
-                    value = if (effectiveBurn > 0) "${if (netCalories >= 0) "+" else ""}$netCalories" else "—",
-                    hint = if (effectiveBurn > 0) "kcal vs burn" else "No activity yet",
-                    valueColor = if (effectiveBurn > 0) Cal.accent else Cal.text,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            DashStatRow(
+                burn = "$estBurn",
+                burnHint = if (isCalibrated) "est. kcal/day" else "$validDays of 10 days",
+                weight = latestTrend?.let { "${"%.1f".format(it.trendKg)} kg" } ?: "—",
+                weightHint = if (latestTrend == null) "No weigh-ins yet" else "trend",
+                balance = if (effectiveBurn > 0) "${if (netCalories >= 0) "+" else ""}$netCalories" else "—",
+                balanceHint = if (effectiveBurn > 0) "kcal vs burn" else "No activity yet",
+                balanceColor = if (effectiveBurn > 0) Cal.accent else Cal.text
+            )
         }
 
         // Check-in: quiet until there is enough data to act on.
         item {
-            CalCard {
+            DashCard {
                 CalQuietRow(
                     title = if (isCalibrated) "Weekly check-in ready" else "Building your baseline",
                     detail = if (isCalibrated) "Review the week and update your targets"
@@ -556,7 +538,7 @@ fun DashboardScreen(
 
         // Activity.
         item {
-            CalCard {
+            DashCard {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -660,7 +642,7 @@ fun DashboardScreen(
                     )
                 }
                 if (todayMess.isEmpty()) {
-                    CalCard(onClick = { onOpenMess(false) }) {
+                    DashCard(onClick = { onOpenMess(false) }) {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -688,7 +670,7 @@ fun DashboardScreen(
 
         if (backupWarning != null) {
             item {
-                CalCard {
+                DashCard {
                     CalQuietRow(
                         title = backupWarning,
                         actionLabel = "Export",
@@ -699,6 +681,7 @@ fun DashboardScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -776,7 +759,7 @@ private fun WeekBars(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(104.dp)
+                .height(88.dp)
         ) {
             val slot = size.width / values.size
             val barWidth = min(22.dp.toPx(), slot * 0.5f)
