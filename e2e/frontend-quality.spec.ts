@@ -1,26 +1,20 @@
 import { expect, test } from '@playwright/test';
+import { logFood, seedProfile } from './fixtures';
 
 test('food-logging flow updates dashboard, daily log, and persists across reload', async ({
   page
 }) => {
-  await page.goto('/');
+  await seedProfile(page);
+  // An empty day shows the empty state; the intake hero appears once there is a number in it.
+  await expect(page.getByText('Your log starts empty')).toBeVisible();
+
+  await logFood(page);
   await expect(page.getByText("Today's intake")).toBeVisible();
-
-  await page.getByRole('button', { name: 'Log food' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Log food' });
-  await expect(dialog).toBeVisible();
-
-  await dialog.getByPlaceholder('Search foods, macros, or brands').fill('Masala Dosa');
-  await dialog.getByRole('button', { name: /Masala Dosa/i }).first().click();
-
-  await expect(dialog.getByRole('heading', { name: 'Masala Dosa' })).toBeVisible();
-  await dialog.getByRole('button', { name: /Log \d+ kcal/i }).click();
-  await expect(dialog).toBeHidden();
 
   await expect(page.getByText('310 /')).toBeVisible();
 
   await page.getByRole('button', { name: 'Log', exact: true }).click();
-  await expect(page.getByText('Masala Dosa')).toBeVisible();
+  await expect(page.getByText('Masala Dosa').first()).toBeVisible();
 
   await page.reload();
   await expect(page.getByText('310 /')).toBeVisible();
@@ -29,7 +23,9 @@ test('food-logging flow updates dashboard, daily log, and persists across reload
 test('keyboard navigation: modal focus trap, Escape restore, chart focus, and Import JSON reachability', async ({
   page
 }) => {
-  await page.goto('/');
+  await seedProfile(page);
+  // One entry so the week chart has bars to focus.
+  await logFood(page);
 
   // Open QuickLogModal via keyboard on the "Log food" button.
   const logFoodBtn = page.getByRole('button', { name: 'Log food' });
@@ -61,7 +57,7 @@ test('keyboard navigation: modal focus trap, Escape restore, chart focus, and Im
   await expect(logFoodBtn).toBeFocused();
 
   // Verify chart bars can receive keyboard focus with a visible focus outline.
-  const firstBar = page.getByRole('button', { name: /Mon:/i });
+  const firstBar = page.getByRole('group', { name: /Weekly calorie chart/i }).getByRole('button').first();
   await firstBar.focus();
   await expect(firstBar).toBeFocused();
   const outlineStyle = await firstBar.evaluate((el) => getComputedStyle(el).outlineStyle);

@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { seedProfile } from './fixtures';
 
 test('first offline launch after initial online visit renders full app and logs food offline', async ({
   context,
   page
 }) => {
   // 1. First online visit: loads app and registers service worker on window load.
-  await page.goto('/');
-  await expect(page.getByText("Today's intake")).toBeVisible();
+  await seedProfile(page);
+  await expect(page.getByText('Your log starts empty')).toBeVisible();
 
   await page.evaluate(async () => {
     const reg = await navigator.serviceWorker.ready;
@@ -37,7 +38,7 @@ test('first offline launch after initial online visit renders full app and logs 
   await offlinePage.goto('/', { waitUntil: 'domcontentloaded' });
 
   // Old broken SW serves index.html from cache, then fails /assets/index-*.js -> blank #app.
-  await expect(offlinePage.getByText("Today's intake")).toBeVisible({ timeout: 5000 });
+  await expect(offlinePage.getByText('Log weight')).toBeVisible({ timeout: 5000 });
   expect(failedAssets).toEqual([]);
 
   // 3. Log a meal while offline and reload offline; meal must remain visible.
