@@ -131,9 +131,37 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.32.2")
 }
 
+// Robolectric downloads its android-all jars from Maven Central the first time a test asks for
+// an SDK, and when that download fails the whole suite fails with it - three times in one day on
+// CI, always fixed by a re-run. The jars are resolved by Gradle instead, which retries and keeps
+// them in its cache, then copied next to the tests so Robolectric runs offline against a fixed
+// copy and never reaches the network during a test run.
+// One configuration per jar: both artifacts share a group and name, so a single configuration
+// would resolve to the newest version only and leave SDK 34 without its jar.
+val robolectricSdk34: Configuration by configurations.creating
+val robolectricSdk35: Configuration by configurations.creating
+dependencies {
+    robolectricSdk34("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricSdk35("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+}
+
+val syncRobolectricDeps = tasks.register<Sync>("syncRobolectricDeps") {
+    description = "Copies the android-all jars Robolectric needs into the build directory."
+    from(robolectricSdk34)
+    from(robolectricSdk35)
+    into(layout.buildDirectory.dir("robolectric-deps"))
+}
+
 // Print each unit test in the CI log. A green run on its own does not say the suite ran, and the
 // backup round trip is the only guard on the file both apps share.
 tasks.withType<Test>().configureEach {
+    dependsOn(syncRobolectricDeps)
+    // Offline: the jars come from the task above, never from a download during the test run.
+    systemProperty("robolectric.offline", "true")
+    systemProperty(
+        "robolectric.dependency.dir",
+        layout.buildDirectory.dir("robolectric-deps").get().asFile.absolutePath
+    )
     testLogging {
         events("passed", "failed", "skipped")
     }
