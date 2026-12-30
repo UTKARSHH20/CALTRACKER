@@ -267,4 +267,14 @@ class ScreenScreenshotTest {
         }
     }
 
+    @Test
+    fun photoScanIdle() {
+        // The dialog itself renders in its own window, which this harness cannot capture, so the
+        // idle stage is rendered where the clipping was: the description card, full width.
+        render("photo-scan-idle") {
+            Column(Modifier.fillMaxSize().padding(16.dp)) {
+                PhotoScanIdleStageForRender(hasKey = true)
+            }
+        }
+    }
 }

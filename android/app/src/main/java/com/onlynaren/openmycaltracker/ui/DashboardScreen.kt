@@ -419,7 +419,7 @@ fun DashboardScreen(
                 CalStatTile(
                     label = "Daily burn",
                     value = "$estBurn",
-                    hint = if (isCalibrated) "kcal/day" else "$validDays/10 logged days",
+                    hint = if (isCalibrated) "kcal/day" else "$validDays of 10 days",
                     modifier = Modifier.weight(1f)
                 )
                 CalStatTile(

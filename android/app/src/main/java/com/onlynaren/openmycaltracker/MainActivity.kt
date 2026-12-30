@@ -429,7 +429,12 @@ class MainActivity : ComponentActivity() {
                     NavHost(
                         navController = navController,
                         startDestination = "dashboard",
-                        modifier = Modifier.padding(innerPadding)
+                        // innerPadding covers the navigation bar but not the floating add button,
+                        // which floats over the content. Without this the last card on every
+                        // screen ends up underneath it and its bottom row cannot be tapped.
+                        modifier = Modifier
+                            .padding(innerPadding)
+                            .padding(bottom = 84.dp)
                     ) {
                         composable("dashboard") {
                             DashboardScreen(
