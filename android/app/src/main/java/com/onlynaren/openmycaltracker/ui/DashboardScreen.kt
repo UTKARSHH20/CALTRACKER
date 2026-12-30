@@ -281,8 +281,10 @@ fun DashboardScreen(
                                 CalEyebrow("Today's intake")
                                 Spacer(Modifier.height(6.dp))
                                 Row(verticalAlignment = Alignment.Bottom) {
+                                    // The number travels to its new value instead of jumping, and
+                                    // snaps when the system asks for less motion.
                                     Text(
-                                        text = "${if (remaining >= 0) remaining else -remaining}",
+                                        text = "${animatedCount(if (remaining >= 0) remaining else -remaining)}",
                                         style = CalType.display,
                                         color = Cal.text
                                     )
@@ -296,14 +298,14 @@ fun DashboardScreen(
                                 }
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    "$todayKcal / ${plan.targetCalories} kcal eaten",
+                                    "${animatedCount(todayKcal)} / ${plan.targetCalories} kcal eaten",
                                     style = CalType.sub,
                                     color = Cal.secondaryText
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
                             CalorieRing(
-                                eaten = todayKcal,
+                                eaten = animatedCount(todayKcal),
                                 target = plan.targetCalories,
                                 modifier = Modifier.size(84.dp)
                             )
