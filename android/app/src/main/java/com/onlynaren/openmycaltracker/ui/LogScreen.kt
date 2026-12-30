@@ -19,7 +19,18 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -97,8 +108,44 @@ fun LogScreen(
     val selected = remember(selectedDate) { LocalDate.parse(selectedDate) }
     val loggedHours = remember(dayLogs) { dayLogs.map { it.hour }.toSet() }
 
+    // Swipe an entry left to remove it. The row is keyed so a deleted row's dismiss state can
+    // never be inherited by the row that slides up into its place, and the removal goes through
+    // the same onDeleteLog the visible button uses, so the undo snackbar is the same one.
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun entryRow(entry: LogEntry) {
+        key(entry.id) {
+        val dismissState = rememberSwipeToDismissBoxState(
+            confirmValueChange = { value ->
+                if (value == SwipeToDismissBoxValue.EndToStart) {
+                    performActionHaptic(view, isDestructive = true)
+                    onDeleteLog(entry)
+                    true
+                } else {
+                    false
+                }
+            }
+        )
+        SwipeToDismissBox(
+            state = dismissState,
+            enableDismissFromStartToEnd = false,
+            backgroundContent = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(CalTokens.danger)
+                        .padding(horizontal = 20.dp),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    Text(
+                        "Delete",
+                        style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White
+                    )
+                }
+            }
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -133,6 +180,8 @@ fun LogScreen(
                     tint = Cal.extras.textMuted
                 )
             }
+        }
+        }
         }
     }
 
