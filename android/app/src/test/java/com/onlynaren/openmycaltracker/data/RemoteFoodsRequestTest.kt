@@ -49,4 +49,19 @@ class RemoteFoodsRequestTest {
         assertTrue(offline.contains("No connection"))
         assertEquals(offline, RemoteFoods.describeFailure(IOException("timeout")))
     }
+
+    @Test
+    fun aBusyServerIsRecognisedAndAnOrdinaryFailureIsNot() {
+        assertTrue(RemoteFoods.isServerBusy(IOException("Open Food Facts answered 503")))
+        assertTrue(RemoteFoods.isServerBusy(IOException("Open Food Facts answered 500")))
+        assertFalse(RemoteFoods.isServerBusy(IOException("Open Food Facts answered 404")))
+        assertFalse(RemoteFoods.isServerBusy(IOException("Unable to resolve host")))
+    }
+
+    @Test
+    fun searchesAreSpacedLikeTheWebApp() {
+        // The web app's MIN_SEARCH_GAP_MS. Six back-to-back requests to the legacy endpoint all
+        // came back 503; the same request spaced three seconds apart answers normally.
+        assertEquals(3000L, RemoteFoods.MIN_SEARCH_GAP_MS)
+    }
 }
