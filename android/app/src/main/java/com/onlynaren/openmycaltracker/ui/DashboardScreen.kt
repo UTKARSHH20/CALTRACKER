@@ -75,10 +75,12 @@ fun DashboardScreen(
     onRunCheckIn: () -> Unit,
     onOpenLog: () -> Unit,
     onOpenMess: (startOnToday: Boolean) -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    // The day the screen shows. Injectable so a render can pin a date the calendar has not
+    // reached yet; the app always passes nothing and gets today.
+    today: LocalDate = LocalDate.now()
 ) {
     val view = LocalView.current
-    val today = remember { LocalDate.now() }
     val todayKey = today.toString()
 
     val kcalByDate = remember(logs) {

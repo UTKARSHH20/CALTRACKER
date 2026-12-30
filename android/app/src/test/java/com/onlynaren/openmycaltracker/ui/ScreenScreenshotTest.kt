@@ -156,6 +156,34 @@ class ScreenScreenshotTest {
      * The title line now carries the log shortcut, so it is checked at its busiest: a two-digit
      * entry count and the weigh-in card open under it.
      */
+    /** The title line with a date that is not today, and the longest one the format allows. */
+    @Test
+    fun dashboardLongDate() {
+        val day = LocalDate.of(2026, 9, 30)
+        val key = day.toString()
+        render("dashboard-long-date") {
+            DashboardScreen(
+                logs = logs.map { it.copy(date = key) },
+                dayMeta = listOf(
+                    DayMeta(date = key, waterMl = 1000, activeBurnedKcal = 280, totalBurnedKcal = 2050, steps = 5100)
+                ),
+                weights = listOf(WeightEntry(key, 71.2)),
+                foods = listOf(idli, sambar, dosa),
+                plan = plan,
+                settings = settings,
+                onSaveWeight = {},
+                onSaveActivity = { _, _, _ -> },
+                onSyncHealthConnect = {},
+                healthStatusText = null,
+                onRunCheckIn = {},
+                onOpenLog = {},
+                onOpenMess = {},
+                onOpenSettings = {},
+                today = day
+            )
+        }
+    }
+
     @Test
     fun dashboardWithWeighIn() {
         val many = (1..12).map { i ->
