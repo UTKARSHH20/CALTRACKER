@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,9 +23,7 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.key
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -67,6 +66,10 @@ private val MEALS = listOf(
     MealSlot("dinner", "Dinner", 19..23, 20),
     MealSlot("late", "Late night", 0..4, 23)
 )
+
+// The width the gesture uncovers before the row is dismissed: the strip the Delete label
+// sits in, so the label is revealed by the swipe instead of printed over the row.
+private val SwipeActionWidth = 104.dp
 
 private fun hourLabel(hour: Int): String = when {
     hour == 0 -> "12 AM"
@@ -133,22 +136,35 @@ fun LogScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(CalTokens.danger)
-                        .padding(horizontal = 20.dp),
+                        .background(CalTokens.danger),
                     contentAlignment = Alignment.CenterEnd
                 ) {
-                    Text(
-                        "Delete",
-                        style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
-                        color = Color.White
-                    )
+                    // The label keeps its own strip at the end of the row, the width the gesture
+                    // reveals. Pinned to the row's edge it sat under the calorie figure and the
+                    // close button, so the two read as one garbled string.
+                    Box(
+                        modifier = Modifier
+                            .width(SwipeActionWidth)
+                            .fillMaxHeight()
+                            .padding(end = 16.dp),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Text(
+                            "Delete",
+                            style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White
+                        )
+                    }
                 }
             }
         ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                // Opaque, in the card's own surface colour. The row has to cover the action
+                // behind it until the gesture moves it; a transparent row let the red and its
+                // label show through at rest and under the calorie figure during a swipe.
+                .background(MaterialTheme.colorScheme.surface)
                 .padding(start = 16.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

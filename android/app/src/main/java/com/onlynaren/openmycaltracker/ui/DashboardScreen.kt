@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -190,15 +192,41 @@ fun DashboardScreen(
                 eyebrow = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
                 title = "${today.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${today.dayOfMonth}",
                 action = {
-                    CalButton(
-                        label = if (showWeighIn) "Cancel" else "Log weight",
-                        onClick = {
-                            weightError = null
-                            showWeighIn = !showWeighIn
-                        },
-                        variant = CalButtonVariant.Secondary,
-                        small = true
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Today's log used to take a whole row under the intake card. It sits on
+                        // the title line now: same count, same tap target, no extra height.
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(CalTokens.radiusControl))
+                                .clickable(onClick = onOpenLog)
+                                .minTouchTarget()
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (todayLogs.isEmpty()) "Nothing logged"
+                                else "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"}",
+                                style = CalType.caption,
+                                color = Cal.secondaryText
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Open log ›",
+                                style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
+                                color = Cal.accent
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        CalButton(
+                            label = if (showWeighIn) "Cancel" else "Log weight",
+                            onClick = {
+                                weightError = null
+                                showWeighIn = !showWeighIn
+                            },
+                            variant = CalButtonVariant.Secondary,
+                            small = true
+                        )
+                    }
                 }
             )
         }
@@ -335,27 +363,6 @@ fun DashboardScreen(
                             )
                         }
 
-                        CalDivider()
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (todayLogs.isEmpty()) "Nothing logged today yet"
-                                else "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"} logged today",
-                                style = CalType.caption,
-                                color = Cal.secondaryText
-                            )
-                            Text(
-                                text = "Open today's log  ›",
-                                style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
-                                color = Cal.accent,
-                                modifier = Modifier.clickable(onClick = onOpenLog)
-                            )
-                        }
                     }
                 }
             }

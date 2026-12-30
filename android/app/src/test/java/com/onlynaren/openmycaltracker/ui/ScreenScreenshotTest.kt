@@ -5,9 +5,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.onlynaren.openmycaltracker.data.AppSettings
 import com.onlynaren.openmycaltracker.data.DayMeta
@@ -148,6 +152,39 @@ class ScreenScreenshotTest {
         }
     }
 
+    /**
+     * The title line now carries the log shortcut, so it is checked at its busiest: a two-digit
+     * entry count and the weigh-in card open under it.
+     */
+    @Test
+    fun dashboardWithWeighIn() {
+        val many = (1..12).map { i ->
+            logs[i % logs.size].copy(id = "many-$i", createdAt = i.toLong())
+        }
+        composeRule.setContent {
+            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") {
+                DashboardScreen(
+                    logs = many,
+                    dayMeta = dayMeta,
+                    weights = weights,
+                    foods = listOf(idli, sambar, dosa),
+                    plan = plan,
+                    settings = settings,
+                    onSaveWeight = {},
+                    onSaveActivity = { _, _, _ -> },
+                    onSyncHealthConnect = {},
+                    healthStatusText = null,
+                    onRunCheckIn = {},
+                    onOpenLog = {},
+                    onOpenMess = {},
+                    onOpenSettings = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Log weight").performClick()
+        composeRule.onRoot().captureRoboImage("build/screenshots/dashboard-weigh-in.png")
+    }
+
     @Test
     fun dashboardFirstRun() {
         render("dashboard-first-run") {
@@ -170,25 +207,94 @@ class ScreenScreenshotTest {
         }
     }
 
+    @Composable
+    private fun logScreenContent() {
+        LogScreen(
+            selectedDate = today,
+            onSelectDate = {},
+            logs = logs,
+            dayMeta = dayMeta,
+            plan = plan,
+            settings = settings,
+            onDeleteLog = {},
+            onDeleteGroup = {},
+            onAddWater = { _, _ -> },
+            onSetDayStatus = { _, _ -> },
+            onToggleFast = {},
+            onOpenQuickLog = {},
+            onSaveRecipe = { _, _ -> }
+        )
+    }
+
     @Test
     fun logScreen() {
-        render("log") {
-            LogScreen(
-                selectedDate = today,
-                onSelectDate = {},
-                logs = logs,
-                dayMeta = dayMeta,
-                plan = plan,
-                settings = settings,
-                onDeleteLog = {},
-                onDeleteGroup = {},
-                onAddWater = { _, _ -> },
-                onSetDayStatus = { _, _ -> },
-                onToggleFast = {},
-                onOpenQuickLog = {},
-                onSaveRecipe = { _, _ -> }
-            )
+        render("log") { logScreenContent() }
+    }
+
+    /**
+     * The swipe row is the one place a gesture rearranges the layout, so it is checked in the
+     * state the gesture actually leaves it in: held part way, with the action strip revealed and
+     * the row content moved. A resting-only screenshot would miss exactly the overlap this guards.
+     */
+    /**
+     * His case exactly: one entry in the meal, so the row is the card's last child and its
+     * bottom corners are the card's. A single screenshot of the resting screen cannot show that.
+     */
+    @Test
+    fun logSingleEntrySwipe() {
+        val egg = LogEntry(
+            id = "egg", date = today, hour = 8, foodId = "egg", name = "Boiled Whole Egg",
+            unitLabel = "1 large egg (50g)", quantity = 4.0, prepStyle = "standard",
+            kcal = 296, protein = 25.0, fat = 20.0, carbs = 2.0, createdAt = 9L
+        )
+        composeRule.setContent {
+            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") {
+                LogScreen(
+                    selectedDate = today,
+                    onSelectDate = {},
+                    logs = listOf(egg),
+                    dayMeta = dayMeta,
+                    plan = plan,
+                    settings = settings,
+                    onDeleteLog = {},
+                    onDeleteGroup = {},
+                    onAddWater = { _, _ -> },
+                    onSetDayStatus = { _, _ -> },
+                    onToggleFast = {},
+                    onOpenQuickLog = {},
+                    onSaveRecipe = { _, _ -> }
+                )
+            }
         }
+        composeRule.onRoot().captureRoboImage("build/screenshots/log-single-rest.png")
+        composeRule.onNodeWithText("Boiled Whole Egg").performTouchInput {
+            down(center)
+            moveBy(Offset(-24f, 0f))
+            moveBy(Offset(-116f, 0f))
+            moveBy(Offset(-100f, 0f))
+        }
+        composeRule.onRoot().captureRoboImage("build/screenshots/log-single-partial.png")
+    }
+
+    @Test
+    fun logSwipeRowAtRest() {
+        render("log-swipe-rest") { logScreenContent() }
+    }
+
+    @Test
+    fun logSwipeRowPartSwipe() {
+        composeRule.setContent {
+            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") { logScreenContent() }
+        }
+        // Press on the row and drag left, then capture with the finger still down: releasing here
+        // would settle the row to dismissed and delete it instead of showing the held state.
+        composeRule.onNodeWithText("Idli").performTouchInput {
+            down(center)
+            moveBy(Offset(-24f, 0f))
+            moveBy(Offset(-116f, 0f))
+            moveBy(Offset(-100f, 0f))
+        }
+        composeRule.onRoot().captureRoboImage("build/screenshots/log-swipe-partial.png")
     }
 
     @Test
