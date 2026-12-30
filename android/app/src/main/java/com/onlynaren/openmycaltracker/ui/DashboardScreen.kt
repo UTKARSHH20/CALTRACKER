@@ -1,6 +1,11 @@
 package com.onlynaren.openmycaltracker.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,6 +81,8 @@ fun DashboardScreen(
     onOpenLog: () -> Unit,
     onOpenMess: (startOnToday: Boolean) -> Unit,
     onOpenSettings: () -> Unit,
+    // The add-food flow the floating button used to open, now the control in the title row.
+    onAddFood: () -> Unit = {},
     // The day the screen shows. Injectable so a render can pin a date the calendar has not
     // reached yet; the app always passes nothing and gets today.
     today: LocalDate = LocalDate.now()
@@ -228,6 +235,30 @@ fun DashboardScreen(
                             variant = CalButtonVariant.Secondary,
                             small = true
                         )
+                        // The add-food button, at the top where it costs no scroll space. Same one
+                        // tap, same sheet the floating button opened.
+                        Box(
+                            modifier = Modifier
+                                .minTouchTarget()
+                                .clip(CircleShape)
+                                .clickable(onClick = onAddFood),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(Cal.extras.accentSoft),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Add,
+                                    contentDescription = "Add food",
+                                    tint = Cal.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                     }
                 }
             )

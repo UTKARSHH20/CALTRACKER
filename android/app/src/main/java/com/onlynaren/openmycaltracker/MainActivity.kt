@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -386,16 +387,27 @@ class MainActivity : ComponentActivity() {
                 // simply swap: nothing is lost, the app still answers every tap.
                 val reduceMotion = rememberReduceMotion()
 
+                // The dashboard carries its own add-food control in the title row, so the floating
+                // button stays off that screen and takes its reserved band with it. The other tabs
+                // have no such control, so they keep the button.
+                val showFab = currentRoute != "dashboard"
                 Scaffold(
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     floatingActionButton = {
-                        FloatingActionButton(
-                            onClick = { quickLogHour = LocalTime.now().hour },
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = com.onlynaren.openmycaltracker.ui.Cal.extras.accentInk,
-                            shape = RoundedCornerShape(18.dp)
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = "Quick add food")
+                        if (showFab) {
+                            FloatingActionButton(
+                                onClick = { quickLogHour = LocalTime.now().hour },
+                                modifier = Modifier.size(com.onlynaren.openmycaltracker.ui.CalTokens.fabSize),
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = com.onlynaren.openmycaltracker.ui.Cal.extras.accentInk,
+                                shape = RoundedCornerShape(com.onlynaren.openmycaltracker.ui.CalTokens.fabRadius)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Add,
+                                    contentDescription = "Quick add food",
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     },
                     bottomBar = {
@@ -450,12 +462,18 @@ class MainActivity : ComponentActivity() {
                         // innerPadding covers the navigation bar but not the floating add button,
                         // which floats over the content. Without this the last card on every
                         // screen ends up underneath it and its bottom row cannot be tapped.
+                        // [CalTokens.fabClearance] plus each screen's 32dp of list padding is the
+                        // button's own height, its spacing and a little air - not a band.
                         modifier = Modifier
                             .padding(innerPadding)
-                            .padding(bottom = 84.dp)
+                            .padding(
+                                bottom = if (showFab) com.onlynaren.openmycaltracker.ui.CalTokens.fabClearance
+                                else 0.dp
+                            )
                     ) {
                         composable("dashboard") {
                             DashboardScreen(
+                                onAddFood = { quickLogHour = LocalTime.now().hour },
                                 logs = logs,
                                 dayMeta = dayMeta,
                                 weights = weights,

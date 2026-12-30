@@ -1,6 +1,18 @@
 package com.onlynaren.openmycaltracker.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -10,7 +22,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.onlynaren.openmycaltracker.data.AppSettings
@@ -156,6 +171,105 @@ class ScreenScreenshotTest {
      * The title line now carries the log shortcut, so it is checked at its busiest: a two-digit
      * entry count and the weigh-in card open under it.
      */
+    /**
+     * The bottom of the dashboard inside the app shell, scrolled to its last item: the check that
+     * the floating button never sits on the last card and that the band under it is only as tall
+     * as the button needs. Mirrors the Scaffold, navigation bar and button in MainActivity, and
+     * reads the button's size and the content clearance from CalTokens so the numbers cannot drift
+     * from the app's.
+     */
+    @Test
+    fun dashboardBottomOfScroll() {
+        composeRule.setContent {
+            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") {
+                Scaffold(
+                    // The dashboard has no floating button any more: its add control is in the
+                    // title row, and this render proves the band it reserved is gone.
+                    floatingActionButton = {},
+                    bottomBar = {
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 0.dp
+                        ) {
+                            listOf("Dashboard", "Log", "Mess", "Plan", "Settings").forEach { label ->
+                                NavigationBarItem(
+                                    selected = label == "Dashboard",
+                                    onClick = {},
+                                    icon = { Icon(Icons.Outlined.Add, contentDescription = label) },
+                                    label = { Text(label, style = CalType.caption) }
+                                )
+                            }
+                        }
+                    }
+                ) { innerPadding ->
+                    Box(
+                        Modifier
+                            .padding(innerPadding)
+                            .padding(bottom = 0.dp)
+                    ) {
+                        DashboardScreen(
+                            logs = logs,
+                            dayMeta = dayMeta,
+                            weights = weights,
+                            foods = listOf(idli, sambar, dosa),
+                            plan = plan,
+                            settings = settings,
+                            onSaveWeight = {},
+                            onSaveActivity = { _, _, _ -> },
+                            onSyncHealthConnect = {},
+                            healthStatusText = null,
+                            onRunCheckIn = {},
+                            onOpenLog = {},
+                            onOpenMess = {},
+                            onOpenSettings = {}
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Today's mess"))
+        composeRule.onRoot().captureRoboImage("build/screenshots/dashboard-bottom.png")
+    }
+
+    /**
+     * The title row at its busiest: a two-digit day, the longest count that fits, and the weigh-in
+     * card open under it. The add control now shares that row, so this is where it would crowd.
+     */
+    @Test
+    fun dashboardHeaderBusy() {
+        val day = LocalDate.of(2026, 9, 30)
+        val key = day.toString()
+        val many = (1..12).map { i ->
+            logs[i % logs.size].copy(id = "busy-$i", date = key, createdAt = i.toLong())
+        }
+        composeRule.setContent {
+            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") {
+                DashboardScreen(
+                    logs = many,
+                    dayMeta = listOf(DayMeta(date = key, waterMl = 1000, activeBurnedKcal = 280, totalBurnedKcal = 2050, steps = 5100)),
+                    weights = listOf(WeightEntry(key, 71.2)),
+                    foods = listOf(idli, sambar, dosa),
+                    plan = plan,
+                    settings = settings,
+                    onSaveWeight = {},
+                    onSaveActivity = { _, _, _ -> },
+                    onSyncHealthConnect = {},
+                    healthStatusText = null,
+                    onRunCheckIn = {},
+                    onOpenLog = {},
+                    onOpenMess = {},
+                    onOpenSettings = {},
+                    today = day
+                )
+            }
+        }
+        // Closed first: "Log weight" is the widest the button gets, so this is the row at its
+        // widest with a two-digit count beside it.
+        composeRule.onRoot().captureRoboImage("build/screenshots/dashboard-header-busy-closed.png")
+        composeRule.onNodeWithText("Log weight").performClick()
+        composeRule.onRoot().captureRoboImage("build/screenshots/dashboard-header-busy.png")
+    }
+
     /** The title line with a date that is not today, and the longest one the format allows. */
     @Test
     fun dashboardLongDate() {

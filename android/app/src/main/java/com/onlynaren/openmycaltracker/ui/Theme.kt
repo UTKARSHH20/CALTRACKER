@@ -82,6 +82,14 @@ object CalTokens {
     val radiusCard = 20.dp
     val radiusSheet = 24.dp
 
+    // The floating add button and the room the content leaves for it. Scaffold keeps the button
+    // 16dp above the navigation bar, so a 48dp button ends 64dp up. The screens' own list padding
+    // (32dp) plus [fabClearance] puts the last card 76dp up: 12dp of air above the button instead
+    // of a band sized for the button with padding on both sides.
+    val fabSize = 48.dp
+    val fabRadius = 16.dp
+    val fabClearance = 44.dp
+
     // Motion, in milliseconds.
     const val durFast = 120
     const val durStandard = 180
