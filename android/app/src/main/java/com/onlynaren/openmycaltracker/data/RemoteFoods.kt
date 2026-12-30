@@ -27,7 +27,9 @@ object RemoteFoods {
     private const val PRODUCT_ENDPOINT = "https://world.openfoodfacts.org/api/v2/product"
     private const val FIELDS =
         "code,product_name,product_name_en,brands,quantity,serving_size,serving_quantity,nutriments"
-    private const val USER_AGENT = "CALTRACKER/0.2 (Android; open source calorie tracker)"
+    // Open Food Facts asks clients to identify themselves with a contactable UA.
+    private const val USER_AGENT =
+        "CALTRACKER/0.2 (Android; https://github.com/UTKARSHH20/CALTRACKER)"
 
     /** EAN-8, UPC-A, EAN-13 and GTIN-14 are the lengths the product API answers for. */
     fun normalizeBarcode(raw: String): String? {
@@ -131,6 +133,31 @@ object RemoteFoods {
         )
     }
 
+    /** The search request the app sends. Pure, so a unit test can check it without a network. */
+    internal fun searchUrl(terms: String, limit: Int = 15): String =
+        SEARCH_ENDPOINT +
+            "?search_terms=" + URLEncoder.encode(terms.trim(), "UTF-8") +
+            "&search_simple=1&action=process&json=1" +
+            "&page_size=" + limit.coerceIn(1, 50) +
+            "&fields=" + URLEncoder.encode(FIELDS, "UTF-8")
+
+    /** The barcode request. Also pure, for the same reason. */
+    internal fun productUrl(code: String): String =
+        "$PRODUCT_ENDPOINT/$code.json?fields=" + URLEncoder.encode(FIELDS, "UTF-8")
+
+    /**
+     * A failure the user can act on. Every failure used to read "No connection", including
+     * Open Food Facts answering 503, which sends you looking at your wifi for no reason.
+     */
+    fun describeFailure(error: Throwable): String {
+        val message = error.message ?: ""
+        return if (Regex("answered \\d+").containsMatchIn(message)) {
+            "Open Food Facts is busy right now. Try again in a moment."
+        } else {
+            "No connection to Open Food Facts. Your local foods still work offline."
+        }
+    }
+
     private fun getJson(url: String): JSONObject {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -156,13 +183,7 @@ object RemoteFoods {
         val terms = query.trim()
         if (terms.length < 2) return@withContext emptyList()
 
-        val url = SEARCH_ENDPOINT +
-            "?search_terms=" + URLEncoder.encode(terms, "UTF-8") +
-            "&search_simple=1&action=process&json=1" +
-            "&page_size=" + limit.coerceIn(1, 50) +
-            "&fields=" + URLEncoder.encode(FIELDS, "UTF-8")
-
-        val products = getJson(url).optJSONArray("products") ?: return@withContext emptyList()
+        val products = getJson(searchUrl(terms, limit)).optJSONArray("products") ?: return@withContext emptyList()
         val seen = HashSet<String>()
         val foods = ArrayList<FoodItem>()
         for (i in 0 until products.length()) {
@@ -177,9 +198,7 @@ object RemoteFoods {
     /** One product by barcode, or null when Open Food Facts does not know the code. */
     suspend fun lookupBarcode(barcode: String): FoodItem? = withContext(Dispatchers.IO) {
         val code = normalizeBarcode(barcode) ?: return@withContext null
-        val payload = getJson(
-            "$PRODUCT_ENDPOINT/$code.json?fields=" + URLEncoder.encode(FIELDS, "UTF-8")
-        )
+        val payload = getJson(productUrl(code))
         if (payload.optInt("status", 0) == 0) return@withContext null
         mapProduct(payload.optJSONObject("product"))
     }

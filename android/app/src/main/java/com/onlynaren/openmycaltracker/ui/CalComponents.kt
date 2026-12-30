@@ -442,7 +442,9 @@ fun CalStatTile(
             Text(value, style = CalType.stat, color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (hint != null) {
                 Spacer(Modifier.height(2.dp))
-                Text(hint, style = CalType.caption, color = Cal.extras.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // A tile is a third of the width, so a hint like "3 of 10 days" has to be
+                // allowed a second line instead of being cut to "3/10 logged da…".
+                Text(hint, style = CalType.caption, color = Cal.extras.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

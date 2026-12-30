@@ -1,9 +1,12 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.onlynaren.openmycaltracker.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -446,10 +449,13 @@ fun QuickLogSheet(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Row(
+                    // Three labelled buttons do not fit one line at 411dp: the row used to
+                    // squeeze the last one until only its icon survived. FlowRow keeps every
+                    // label and drops the extra button onto a second line when it must.
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedButton(
                             onClick = {
@@ -468,7 +474,7 @@ fun QuickLogSheet(
                                             remoteFoods = emptyList()
                                             remoteState = "error"
                                             remoteError =
-                                                "No connection to Open Food Facts. Your local foods still work offline."
+                                                RemoteFoods.describeFailure(e)
                                         }
                                     }
                                 }

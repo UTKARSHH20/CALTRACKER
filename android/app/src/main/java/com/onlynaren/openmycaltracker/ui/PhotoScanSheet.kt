@@ -191,7 +191,8 @@ fun PhotoScanDialog(
                         Text(
                             errorText ?: "Something went wrong.",
                             style = CalType.body,
-                            color = Cal.text
+                            color = Cal.text,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
                         )
                     }
                     Spacer(Modifier.height(12.dp))
@@ -254,15 +255,24 @@ fun PhotoScanDialog(
     }
 }
 
+/** Renders the idle stage on its own for the screenshot test; the dialog window is not capturable. */
+@Composable
+internal fun PhotoScanIdleStageForRender(hasKey: Boolean) {
+    IdleStage(hasKey = hasKey, onPick = {}, onCamera = {})
+}
+
 @Composable
 private fun IdleStage(hasKey: Boolean, onPick: () -> Unit, onCamera: () -> Unit) {
     Column {
+        // CalCard draws the surface but no inset of its own, so the text needs one:
+        // without it the first glyph of every line sits under the rounded corner.
         CalCard {
             Text(
                 "Photograph the plate. The model names what it sees and estimates the portion; " +
                     "the macros come from your own food table wherever the name matches.",
                 style = CalType.body,
-                color = Cal.text
+                color = Cal.text,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
             )
         }
         Spacer(Modifier.height(14.dp))
