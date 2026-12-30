@@ -195,13 +195,15 @@ class MainActivity : ComponentActivity() {
                         }
                         val summary = HealthConnectManager.readDailySummary(applicationContext, today)
                         if (summary != null) {
-                            saveActivity(todayStr, summary.activeBurnedKcal, summary.totalBurnedKcal, summary.steps, manual = false)
+                            // A day with no total-burn record stores 0, which the card reads as
+                            // "no total reported" rather than as a burn of zero.
+                            saveActivity(todayStr, summary.activeBurnedKcal, summary.totalBurnedKcal ?: 0, summary.steps, manual = false)
                             val now = System.currentTimeMillis()
                             val nextSettings = settings.copy(lastHealthSyncAt = now)
                             settings = nextSettings
                             store.saveSettings(nextSettings)
-                            val shownBurn = if (summary.totalBurnedKcal > 0) summary.totalBurnedKcal else summary.activeBurnedKcal
-                            healthSourceLabel = summary.sourceLabel
+                            val shownBurn = summary.totalBurnedKcal ?: summary.activeBurnedKcal
+                            healthSourceLabel = summary.totalSourceLabel ?: summary.activeSourceLabel
                             healthStatusText = "Synced from Health Connect: $shownBurn kcal, ${summary.steps} steps"
                         } else if (!isAutomatic) {
                             healthStatusText = "Health Connect is not installed on this device"

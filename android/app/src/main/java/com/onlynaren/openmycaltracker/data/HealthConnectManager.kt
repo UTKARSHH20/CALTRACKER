@@ -4,27 +4,57 @@ import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
-import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ChangesTokenRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
+import kotlin.reflect.KClass
+
+/** One writer's share of a day, for the Sources screen. Counts and sums, never a label alone. */
+data class OriginCounts(
+    val packageName: String,
+    val label: String,
+    val activeRecords: Int,
+    val totalRecords: Int,
+    val stepRecords: Int,
+    val activeKcal: Int,
+    val totalKcal: Int,
+    val steps: Int,
+    val usedFor: String?
+)
 
 data class HealthSummary(
     val activeBurnedKcal: Int,
-    val totalBurnedKcal: Int,
+    // Null when Health Connect has no total-burn record for the day. Null is not zero: the card
+    // says "no total burn reported" and stops claiming its net is measured against a total.
+    val totalBurnedKcal: Int?,
     val steps: Int,
-    // Which app the calorie figures came from, so the card can say so and he can check it
-    // against the screen he is comparing with.
-    val sourceLabel: String? = null
+    val activeSourceLabel: String? = null,
+    val totalSourceLabel: String? = null
 )
 
 object HealthConnectManager {
+    private const val PAGE_SIZE = 1000
+
+    /**
+     * Health Connect's own record of the phone's sensors. The package name is synthetic and its
+     * suffix is a per-device id, so it is matched by prefix and never shown.
+     * (Newer versions of the client expose this as getCurrentDeviceDataSource(); the version this
+     * app pins, 1.1.0-alpha11, does not have that call, so the documented prefix stands in.)
+     */
+    private const val DEVICE_DATA_SOURCE_PREFIX = "com.android.healthconnect.phone."
+
+    // Google Health is the Fitbit app renamed (May 2026) and still ships as this package; Google
+    // Fit is the older app. Google Health is the one that writes total calories to Health Connect.
+    private const val GOOGLE_HEALTH_PACKAGE = "com.fitbit.FitbitMobile"
+    private const val GOOGLE_FIT_PACKAGE = "com.google.android.apps.fitness"
+
     val permissions: Set<String> = setOf(
         HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
         HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
@@ -42,65 +72,165 @@ object HealthConnectManager {
         return granted.containsAll(permissions)
     }
 
+    /**
+     * The name a screen may show for a writer: the known apps by name, anything else by the label
+     * its own package declares, then the package name, and only "unknown source" when there is
+     * nothing to name. A raw identifier must never reach a screen.
+     */
+    fun appLabel(context: Context, packageName: String): String {
+        val pm = context.packageManager
+        return sourceLabel(packageName) { pkg ->
+            runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrNull()
+        }
+    }
+
+    internal fun sourceLabel(packageName: String, resolve: (String) -> String?): String {
+        val clean = packageName.trim()
+        if (clean.isEmpty()) return "unknown source"
+        if (clean == GOOGLE_HEALTH_PACKAGE) return "Google Health"
+        if (clean == GOOGLE_FIT_PACKAGE) return "Google Fit"
+        if (clean.startsWith(DEVICE_DATA_SOURCE_PREFIX)) return "Your phone"
+        val resolved = runCatching { resolve(clean) }.getOrNull()?.trim()
+        if (!resolved.isNullOrEmpty()) return resolved
+        // A package name always has a dot. Anything without one is an identifier we cannot name,
+        // and printing it would be worse than admitting we do not know.
+        return if (clean.contains('.')) clean else "unknown source"
+    }
+
+    /**
+     * Which writer the card uses when more than one has records. No record counting: a fixed
+     * order, and the label is shown next to the number so the choice is visible.
+     */
+    private fun precedence(origins: List<DataOrigin>): DataOrigin? {
+        val distinct = origins.distinct()
+        if (distinct.isEmpty()) return null
+        return distinct.firstOrNull { it.packageName == GOOGLE_HEALTH_PACKAGE }
+            ?: distinct.firstOrNull { it.packageName == GOOGLE_FIT_PACKAGE }
+            ?: distinct.firstOrNull { !it.packageName.startsWith(DEVICE_DATA_SOURCE_PREFIX) }
+            ?: distinct.firstOrNull { it.packageName.startsWith(DEVICE_DATA_SOURCE_PREFIX) }
+            ?: distinct.first()
+    }
+
+    private suspend fun <T : Record> readAll(
+        client: HealthConnectClient,
+        recordType: KClass<T>,
+        range: TimeRangeFilter
+    ): List<T> {
+        val out = mutableListOf<T>()
+        var token: String? = null
+        do {
+            val page = client.readRecords(
+                ReadRecordsRequest(
+                    recordType = recordType,
+                    timeRangeFilter = range,
+                    pageSize = PAGE_SIZE,
+                    pageToken = token
+                )
+            )
+            out += page.records
+            token = page.pageToken
+        } while (token != null)
+        return out
+    }
+
+    private fun dayRange(date: LocalDate): TimeRangeFilter {
+        val zone = ZoneId.systemDefault()
+        return TimeRangeFilter.between(
+            date.atStartOfDay(zone).toInstant(),
+            date.plusDays(1).atStartOfDay(zone).toInstant()
+        )
+    }
+
     suspend fun readDailySummary(context: Context, date: LocalDate): HealthSummary? {
         if (!isAvailable(context)) return null
         val client = HealthConnectClient.getOrCreate(context)
-        val zone = ZoneId.systemDefault()
-        val start = date.atStartOfDay(zone).toInstant()
-        val end = date.plusDays(1).atStartOfDay(zone).toInstant()
+        val range = dayRange(date)
 
-        val range = TimeRangeFilter.between(start, end)
+        // Exceptions are not swallowed here: a permission failure used to look like an empty day
+        // and let the screen fall back to whatever it liked. The caller reports the failure.
+        val activeRecords = readAll(client, ActiveCaloriesBurnedRecord::class, range)
+        val totalRecords = readAll(client, TotalCaloriesBurnedRecord::class, range)
+        val stepRecords = readAll(client, StepsRecord::class, range)
 
-        // Health Connect sums the calorie records of every app that writes them, so a phone with
-        // two writers reports a total that belongs to neither: on 30 Dec this app held 1569 kcal
-        // at 12:27 while Google Health showed 1152 for the whole day. Read the day's records once,
-        // pick a single origin (Google Health if it wrote any, otherwise the one with the most
-        // records) and aggregate only that one. Steps stay unfiltered: the app that counts steps
-        // is often not the app that counts calories.
-        val totalRecords = runCatching {
-            client.readRecords(ReadRecordsRequest(TotalCaloriesBurnedRecord::class, range)).records
-        }.getOrDefault(emptyList())
-        val activeRecords = runCatching {
-            client.readRecords(ReadRecordsRequest(ActiveCaloriesBurnedRecord::class, range)).records
-        }.getOrDefault(emptyList())
-        val origin = pickOrigin(totalRecords.map { it.metadata.dataOrigin } + activeRecords.map { it.metadata.dataOrigin })
+        val activeOrigin = precedence(activeRecords.map { it.metadata.dataOrigin })
+        val totalOrigin = precedence(totalRecords.map { it.metadata.dataOrigin })
 
-        val calories = client.aggregate(
-            AggregateRequest(
-                metrics = setOf(
-                    ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
-                    TotalCaloriesBurnedRecord.ENERGY_TOTAL
-                ),
-                timeRangeFilter = range,
-                dataOriginFilter = origin?.let { setOf(it) } ?: emptySet()
-            )
-        )
-        val stepsResponse = client.aggregate(
-            AggregateRequest(metrics = setOf(StepsRecord.COUNT_TOTAL), timeRangeFilter = range)
-        )
+        val active = activeOrigin?.let { origin ->
+            activeRecords.filter { it.metadata.dataOrigin == origin }
+                .sumOf { it.energy.inKilocalories.roundToInt() }
+        } ?: 0
+        val total = totalOrigin?.let { origin ->
+            totalRecords.filter { it.metadata.dataOrigin == origin }
+                .sumOf { it.energy.inKilocalories.roundToInt() }
+        }
+        // readRecords already dedupes overlapping records across apps by the user's own app
+        // priority, so the step sum is not a sum of two apps' counts for the same walk.
+        val steps = stepRecords.sumOf { it.count.toInt() }
 
-        val active = calories[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories?.roundToInt() ?: 0
-        val total = calories[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories?.roundToInt() ?: 0
-        val steps = stepsResponse[StepsRecord.COUNT_TOTAL]?.toInt() ?: 0
         return HealthSummary(
             activeBurnedKcal = active,
             totalBurnedKcal = total,
             steps = steps,
-            sourceLabel = origin?.let { appLabel(it.packageName) }
+            activeSourceLabel = activeOrigin?.let { appLabel(context, it.packageName) },
+            totalSourceLabel = totalOrigin?.let { appLabel(context, it.packageName) }
         )
     }
 
-    private fun pickOrigin(origins: List<DataOrigin>): DataOrigin? {
-        if (origins.isEmpty()) return null
-        val counts = origins.groupingBy { it }.eachCount()
-        return counts.keys.firstOrNull { it.packageName.contains("google", ignoreCase = true) }
-            ?: counts.maxByOrNull { it.value }?.key
+    /** Every writer of today's calories and steps, with counts and sums, for the Sources screen. */
+    suspend fun originBreakdown(context: Context, date: LocalDate): List<OriginCounts> {
+        if (!isAvailable(context)) return emptyList()
+        val client = HealthConnectClient.getOrCreate(context)
+        val range = dayRange(date)
+        val active = readAll(client, ActiveCaloriesBurnedRecord::class, range)
+        val total = readAll(client, TotalCaloriesBurnedRecord::class, range)
+        val steps = readAll(client, StepsRecord::class, range)
+        val packages = (active.map { it.metadata.dataOrigin.packageName } +
+            total.map { it.metadata.dataOrigin.packageName } +
+            steps.map { it.metadata.dataOrigin.packageName }).distinct()
+        val usedActive = precedence(active.map { it.metadata.dataOrigin })?.packageName
+        val usedTotal = precedence(total.map { it.metadata.dataOrigin })?.packageName
+        return packages.map { pkg ->
+            OriginCounts(
+                packageName = pkg,
+                label = appLabel(context, pkg),
+                activeRecords = active.count { it.metadata.dataOrigin.packageName == pkg },
+                totalRecords = total.count { it.metadata.dataOrigin.packageName == pkg },
+                stepRecords = steps.count { it.metadata.dataOrigin.packageName == pkg },
+                activeKcal = active.filter { it.metadata.dataOrigin.packageName == pkg }
+                    .sumOf { it.energy.inKilocalories.roundToInt() },
+                totalKcal = total.filter { it.metadata.dataOrigin.packageName == pkg }
+                    .sumOf { it.energy.inKilocalories.roundToInt() },
+                steps = steps.filter { it.metadata.dataOrigin.packageName == pkg }
+                    .sumOf { it.count.toInt() },
+                usedFor = when (pkg) {
+                    usedActive, usedTotal -> "used on the card"
+                    else -> null
+                }
+            )
+        }.sortedByDescending { it.activeRecords + it.totalRecords + it.stepRecords }
     }
 
-    private fun appLabel(packageName: String): String = when {
-        packageName.contains("google", ignoreCase = true) -> "Google Health"
-        packageName.contains("fitbit", ignoreCase = true) -> "Fitbit"
-        else -> packageName.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+    /**
+     * The breakdown as plain text, short enough for one screenshot. Every writer is listed with
+     * the package name exactly as Health Connect reports it, next to the name we would show, so a
+     * writer we cannot attribute is visible rather than hidden behind a label.
+     */
+    suspend fun originReportText(context: Context, date: LocalDate): String {
+        val rows = originBreakdown(context, date)
+        if (rows.isEmpty()) {
+            return "No Health Connect records for $date.\n\nNothing has written calories or steps " +
+                "to Health Connect today."
+        }
+        val body = rows.mapIndexed { index, row ->
+            buildString {
+                appendLine("${index + 1}. ${row.label}${if (row.usedFor != null) "  [used]" else ""}")
+                appendLine("   ${row.packageName}")
+                appendLine("   active ${row.activeRecords} rec, ${row.activeKcal} kcal")
+                appendLine("   total  ${row.totalRecords} rec, ${row.totalKcal} kcal")
+                appendLine("   steps  ${row.stepRecords} rec, ${row.steps}")
+            }
+        }.joinToString("\n")
+        return "Writers on $date\n\n$body"
     }
 
     /** A token for "what has changed since now", so a refresh can be skipped when nothing has. */

@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.onlynaren.openmycaltracker.data.AppSettings
 import com.onlynaren.openmycaltracker.data.DayMeta
@@ -533,20 +534,22 @@ fun DashboardScreen(
                                     text = if (healthSourceLabel.isNullOrBlank()) relativeSyncText
                                     else "$relativeSyncText · $healthSourceLabel",
                                     style = CalType.caption,
-                                    color = Cal.extras.textMuted
+                                    color = Cal.extras.textMuted,
+                                    // One line, always: a long source name must not reshape the card.
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             // The total burn the net below is measured against, on the same card
                             // and under its own label: two numbers, no ambiguity about which is
                             // which, and -860 can be checked against both.
-                            if (todayTotalBurn > 0) {
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    "Total burn $todayTotalBurn kcal",
-                                    style = CalType.caption,
-                                    color = Cal.secondaryText
-                                )
-                            }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = if (todayTotalBurn > 0) "Total burn $todayTotalBurn kcal"
+                                else "No total burn reported",
+                                style = CalType.caption,
+                                color = Cal.secondaryText
+                            )
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(horizontalAlignment = Alignment.End) {
@@ -555,7 +558,8 @@ fun DashboardScreen(
                                 style = CalType.stat,
                                 color = Cal.accent
                             )
-                            CalEyebrow("net vs total burn")
+                            // The label follows what the number is actually measured against.
+                            CalEyebrow(if (todayTotalBurn > 0) "net vs total burn" else "net vs active burn")
                         }
                     }
                     if (!healthStatusText.isNullOrBlank() && !healthStatusText.startsWith("Synced from Health Connect")) {

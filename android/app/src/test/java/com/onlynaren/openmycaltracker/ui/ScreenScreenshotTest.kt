@@ -456,6 +456,30 @@ class ScreenScreenshotTest {
         }
     }
 
+    /** The Health Connect writer list exactly as the Settings card lays it out, with two writers. */
+    @Test
+    fun healthSourcesCard() {
+        val report = """
+            Writers on 2026-12-30
+
+            1. Google Health  [used]
+               com.fitbit.FitbitMobile
+               active 0 rec, 0 kcal
+               total 48 rec, 1152 kcal
+               steps 12 rec, 357
+            2. Your phone
+               com.android.healthconnect.phone.j79798131853239cda344bff29237e768
+               active 0 rec, 0 kcal
+               total 31 rec, 1583 kcal
+               steps 0 rec, 0
+        """.trimIndent()
+        render("health-sources") {
+            Column(Modifier.fillMaxSize().padding(16.dp)) {
+                HealthSourcesCard(report = report, onDismiss = {})
+            }
+        }
+    }
+
     @Test
     fun firstRun() {
         render("first-run") {

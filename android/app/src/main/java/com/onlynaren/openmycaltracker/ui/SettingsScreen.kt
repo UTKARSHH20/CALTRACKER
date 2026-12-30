@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,6 +31,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +50,7 @@ import com.onlynaren.openmycaltracker.data.AppSettings
 import com.onlynaren.openmycaltracker.data.FoodItem
 import com.onlynaren.openmycaltracker.data.PlanConfig
 import com.onlynaren.openmycaltracker.engine.parseNutritionText
+import com.onlynaren.openmycaltracker.data.HealthConnectManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,6 +80,9 @@ fun SettingsScreen(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     var statusText by remember { mutableStateOf<String?>(null) }
+    // The Health Connect writer breakdown, opened by a long press on the title: the only way to
+    // see which app is actually writing the calories without holding the phone.
+    var healthReport by remember { mutableStateOf<String?>(null) }
     var passphrase by remember { mutableStateOf("") }
     var pendingExport by remember { mutableStateOf<String?>(null) }
     var backupBusy by remember { mutableStateOf(false) }
@@ -197,13 +208,39 @@ fun SettingsScreen(
         }
     }
 
+    // Long press the title for the Health Connect writer breakdown: which app wrote today's
+    // calorie and step records, with the package name as Health Connect reports it, so a writer
+    // we cannot name shows up plainly instead of behind a label.
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        healthReport?.let { report ->
+            item {
+                HealthSourcesCard(report = report, onDismiss = { healthReport = null })
+            }
+        }
+
         item {
-            CalScreenTitle(eyebrow = "App", title = "Settings")
+            CalScreenTitle(
+                eyebrow = "App",
+                title = "Settings",
+                modifier = Modifier.pointerInput(Unit) {
+                    detectTapGestures(
+                        onLongPress = {
+                            performActionHaptic(view)
+                            scope.launch {
+                                healthReport = if (!HealthConnectManager.isAvailable(context)) {
+                                    "Health Connect is not available on this device."
+                                } else {
+                                    HealthConnectManager.originReportText(context, LocalDate.now())
+                                }
+                            }
+                        }
+                    )
+                }
+            )
         }
 
         item {
@@ -516,6 +553,39 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The Health Connect writer breakdown, shown inline under the title so it renders in the app's own
+ * window (a dialog draws in a separate window and cannot be captured by the render harness) and so
+ * one screenshot holds the whole list.
+ */
+@Composable
+fun HealthSourcesCard(report: String, onDismiss: () -> Unit) {
+    CalCard {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Health Connect writers", style = CalType.headline, color = Cal.text)
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+            Text(
+                report,
+                style = CalType.caption,
+                color = Cal.secondaryText,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            )
         }
     }
 }
