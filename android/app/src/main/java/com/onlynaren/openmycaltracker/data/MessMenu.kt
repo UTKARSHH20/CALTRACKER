@@ -27,7 +27,10 @@ data class MessDish(
     val protein: Double = 0.0,
     val carbs: Double = 0.0,
     val fat: Double = 0.0,
-    val unit: String = "1 serving"
+    val unit: String = "1 serving",
+    // True when the figure is the model's estimate rather than one printed on the board or taken
+    // from a food the app knows. The screen says so, and he can edit any dish either way.
+    val estimated: Boolean = false
 )
 
 /**
@@ -511,6 +514,26 @@ object MessMenu {
             }
     }
 
+    /** A dish whose figures are the model's estimate, marked so the screen can say so. */
+    fun estimatedDish(
+        name: String,
+        kcal: Int,
+        protein: Double,
+        carbs: Double,
+        fat: Double,
+        stamp: Long,
+        unit: String = "1 serving"
+    ): MessDish = MessDish(
+        id = "mess:est-${slug(name)}-$stamp",
+        name = name,
+        kcal = kcal,
+        protein = protein,
+        carbs = carbs,
+        fat = fat,
+        unit = unit,
+        estimated = true
+    )
+
     /** A dish built from a food the app knows, so it carries that food's own macros. */
     fun dishFromFood(food: FoodItem, name: String, stamp: Long): MessDish = MessDish(
         id = "mess:food-${slug(name)}-$stamp",
@@ -553,6 +576,7 @@ object MessMenu {
     // ---------------------------------------------------------------- json
 
     private fun dishJson(d: MessDish) = JSONObject().apply {
+        if (d.estimated) put("estimated", true)
         put("id", d.id)
         put("name", d.name)
         put("kcal", d.kcal)
@@ -563,6 +587,7 @@ object MessMenu {
     }
 
     private fun dishOf(o: JSONObject) = MessDish(
+        estimated = o.optBoolean("estimated", false),
         id = o.optString("id", ""),
         name = o.optString("name", ""),
         kcal = o.optInt("kcal", 0),

@@ -312,7 +312,11 @@ private fun MessMealEditor(meal: MessMeal, onChange: (MessMeal) -> Unit) {
                         color = Cal.text
                     )
                     Text(
-                        if (tag != null) "$tag · ${dish.unit}" else dish.unit,
+                        listOfNotNull(
+                            tag,
+                            dish.unit,
+                            if (dish.estimated) "estimate" else null
+                        ).joinToString(" · "),
                         style = CalType.caption,
                         color = Cal.extras.textMuted
                     )

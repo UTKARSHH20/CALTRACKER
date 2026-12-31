@@ -117,7 +117,9 @@ fun MessBoardScanDialog(
                             color = Cal.text
                         )
                         Text(
-                            "${read.matched} matched a food in your list and took its kcal and macros.",
+                            "${read.matched} came from your food list with their own figures. " +
+                                "${read.estimated} were estimated from the name and a mess portion, " +
+                                "and say so wherever they show. Tap any dish to change its figure.",
                             style = CalType.caption,
                             color = Cal.secondaryText
                         )

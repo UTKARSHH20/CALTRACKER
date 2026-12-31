@@ -26,6 +26,26 @@ const val MESS_BOARD_PROMPT =
         "Day names in English, meals only those four keys. " +
         "If the photo is not a menu board, reply with {\"days\":[]}."
 
+/** The model's estimate for a dish it could not place, from the name and a mess portion. */
+data class EstimatedMacros(
+    val kcal: Int,
+    val protein: Double,
+    val carbs: Double,
+    val fat: Double
+)
+
+/** Asks the model for figures only for the dishes the food list could not place. */
+const val MESS_ESTIMATE_PROMPT =
+    "You are estimating the nutrition of dishes served in an Indian hostel mess, at the portion a " +
+        "mess serves one person. For each dish name in the list, give its calories, protein, " +
+        "carbohydrate and fat for that single serving. Use typical Indian mess portions: a katori " +
+        "is about 150 ml, a plate of rice about 200 g, two rotis, one piece of a fried snack. " +
+        "These are estimates and will be shown as estimates, so be reasonable rather than precise. " +
+        "Reply with JSON only, no prose and no markdown fences, as an array of objects with exactly " +
+        "these keys: name (string, exactly as given), kcal (number), protein (number of grams), " +
+        "carbs (number of grams), fat (number of grams). " +
+        "If a name is not a food at all, leave it out. Dishes to estimate: "
+
 /** One dish as the board prints it. [kcal] is null when the board printed no figure. */
 data class BoardDish(val name: String, val kcal: Int?)
 
@@ -33,9 +53,12 @@ data class BoardDish(val name: String, val kcal: Int?)
 data class BoardScanResult(
     val week: Map<Int, Map<String, MessMeal>>,
     val dishCount: Int,
-    /** Dishes the food list could not place, which came in at 0 for him to fill. */
-    val unmatched: List<String>,
+    /** Dishes whose figure came from a food the app already knows. */
     val matched: Int,
+    /** Dishes whose figure is the model's estimate, marked as one wherever it shows. */
+    val estimated: Int,
+    /** Dishes still without a figure, because the estimate pass did not answer for them. */
+    val unmatched: List<String>,
     val daysRead: Int
 )
 
@@ -110,10 +133,42 @@ fun parseBoardResponse(text: String): Map<Int, Map<String, List<BoardDish>>> {
     return out
 }
 
+/**
+ * The model's estimate reply, read the same tolerant way as the board: prose and fences stripped,
+ * a number written as a string accepted, a dish it skipped simply absent.
+ */
+fun parseEstimateResponse(text: String): Map<String, EstimatedMacros> {
+    val start = text.indexOf('[')
+    val end = text.lastIndexOf(']')
+    if (start < 0 || end <= start) return emptyMap()
+    val arr = runCatching { JSONArray(text.substring(start, end + 1)) }.getOrNull() ?: return emptyMap()
+    val out = mutableMapOf<String, EstimatedMacros>()
+    for (i in 0 until arr.length()) {
+        val o = arr.optJSONObject(i) ?: continue
+        val name = o.optString("name").trim()
+        if (name.isEmpty()) continue
+        fun num(key: String): Double = when (val raw = o.opt(key)) {
+            is Number -> raw.toDouble()
+            is String -> raw.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
+            else -> 0.0
+        }
+        val kcal = num("kcal").toInt()
+        if (kcal <= 0) continue
+        out[name.lowercase()] = EstimatedMacros(
+            kcal = kcal,
+            protein = num("protein"),
+            carbs = num("carbs"),
+            fat = num("fat")
+        )
+    }
+    return out
+}
+
 /** The parsed board as the week the app stores, one meal per key, dishes with the figures printed. */
 fun boardToWeek(
     parsed: Map<Int, Map<String, List<BoardDish>>>,
     foods: List<FoodItem> = emptyList(),
+    estimates: Map<String, EstimatedMacros> = emptyMap(),
     stamp: Long = System.currentTimeMillis()
 ): Map<Int, Map<String, MessMeal>> {
     val out = mutableMapOf<Int, Map<String, MessMeal>>()
@@ -132,10 +187,20 @@ fun boardToWeek(
                 // dish is looked up in the food list - name, then alias - and takes that food's own
                 // kcal and macros. A dish nothing knows stays at 0 and is reported as unmatched.
                 val food = if (dish.kcal == null) MessMenu.matchFood(dish.name, foods) else null
-                val built = if (food != null) {
-                    MessMenu.dishFromFood(food, dish.name, stamp + seq)
-                } else {
-                    MessMenu.customDish(
+                val estimate = if (dish.kcal == null && food == null) {
+                    estimates[dish.name.lowercase()]
+                } else null
+                val built = when {
+                    food != null -> MessMenu.dishFromFood(food, dish.name, stamp + seq)
+                    estimate != null -> MessMenu.estimatedDish(
+                        name = dish.name,
+                        kcal = estimate.kcal,
+                        protein = estimate.protein,
+                        carbs = estimate.carbs,
+                        fat = estimate.fat,
+                        stamp = stamp + seq
+                    )
+                    else -> MessMenu.customDish(
                         name = dish.name,
                         kcal = dish.kcal ?: 0,
                         stamp = stamp + seq,
@@ -202,17 +267,51 @@ fun scanMessBoard(
             "No menu could be read in that photo. Get the whole board in frame, straight on, and try again."
         )
     }
-    val week = boardToWeek(parsed, foods)
     val dishes = parsed.values.flatMap { it.values }.flatten()
-    val unmatched = dishes
+    val needsFigure = dishes
         .filter { it.kcal == null && MessMenu.matchFood(it.name, foods) == null }
+        .map { it.name }
+        .distinct()
+
+    // Second pass: the model estimates only the dishes the food list could not place. A dish with
+    // a figure printed on the board, or one the app already knows, is never sent.
+    val estimates = if (needsFigure.isEmpty()) {
+        emptyMap()
+    } else {
+        val request = provider.buildRequest(
+            chosenModel,
+            image,
+            MESS_ESTIMATE_PROMPT + needsFigure.joinToString("; "),
+            key
+        )
+        val estimateResponse = runCatching { transport.post(request.url, request.headers, request.body) }
+            .getOrNull()
+        if (estimateResponse != null && estimateResponse.status in 200..299) {
+            parseEstimateResponse(provider.textFromResponse(estimateResponse.body))
+        } else {
+            emptyMap()
+        }
+    }
+
+    val week = boardToWeek(parsed, foods, estimates)
+    val matched = dishes.count { it.kcal != null || MessMenu.matchFood(it.name, foods) != null }
+    val estimated = dishes.count { dish ->
+        dish.kcal == null && MessMenu.matchFood(dish.name, foods) == null &&
+            estimates.containsKey(dish.name.lowercase())
+    }
+    val unmatched = dishes
+        .filter { dish ->
+            dish.kcal == null && MessMenu.matchFood(dish.name, foods) == null &&
+                !estimates.containsKey(dish.name.lowercase())
+        }
         .map { it.name }
         .distinct()
     return BoardScanResult(
         week = week,
         dishCount = dishes.size,
+        matched = matched,
+        estimated = estimated,
         unmatched = unmatched,
-        matched = dishes.size - unmatched.size,
         daysRead = week.size
     )
 }

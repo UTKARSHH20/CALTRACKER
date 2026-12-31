@@ -91,6 +91,48 @@ class MessBoardScanTest {
     }
 
     @Test
+    fun aDishTheFoodListCannotPlaceTakesTheModelsEstimateAndSaysSo() {
+        val parsed = parseBoardResponse("""{"days":[{"day":"Fri","meals":{"dinner":["Soyabean chop"]}}]}""")
+        val estimates = parseEstimateResponse(
+            """[{"name":"Soyabean chop","kcal":210,"protein":9,"carbs":18,"fat":11}]"""
+        )
+        val dinner = boardToWeek(parsed, emptyList(), estimates, stamp = 0L)[4]?.get("dinner")
+        val dish = dinner?.dishes?.first()
+        assertEquals(210, dish?.kcal)
+        assertEquals(9.0, dish?.protein ?: 0.0, 0.001)
+        assertTrue(dish?.estimated == true)
+    }
+
+    @Test
+    fun aDishFromTheFoodListIsNotMarkedAsAnEstimate() {
+        val foods = listOf(
+            FoodItem(
+                id = "f1", name = "Poha", aliases = emptyList(), unitLabel = "1 bowl (150g)",
+                gramsPerUnit = 150.0, kcal = 250, protein = 5.0, carbs = 45.0, fat = 6.0,
+                category = "south_breakfast"
+            )
+        )
+        val parsed = parseBoardResponse("""{"days":[{"day":"Sat","meals":{"breakfast":["Poha"]}}]}""")
+        val dish = boardToWeek(parsed, foods, emptyMap(), stamp = 0L)[5]?.get("breakfast")?.dishes?.first()
+        assertEquals(250, dish?.kcal)
+        assertTrue(dish?.estimated == false)
+    }
+
+    @Test
+    fun anEstimateReplyWrappedInProseStillParses() {
+        val reply = """
+            Here you go:
+            \`\`\`json
+            [{"name":"Dal","kcal":"150","protein":"9","carbs":"20","fat":"4"},{"name":"not a food","kcal":0}]
+            \`\`\`
+        """.trimIndent()
+        val estimates = parseEstimateResponse(reply)
+        assertEquals(1, estimates.size)
+        assertEquals(150, estimates["dal"]?.kcal)
+        assertEquals(9.0, estimates["dal"]?.protein ?: 0.0, 0.001)
+    }
+
+    @Test
     fun proseWithoutJsonIsEmptyRatherThanADishCalledHere() {
         assertTrue(parseBoardResponse("I could not read the board.").isEmpty())
     }
