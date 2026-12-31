@@ -187,12 +187,15 @@ private fun weekdayInitial(indexFromOldest: Int, total: Int): String {
 @Composable
 private fun StreakRing(current: Int, longest: Int) {
     val fraction = if (longest <= 0) 0f else (current.toFloat() / longest).coerceIn(0f, 1f)
+    // Read the theme colours outside the draw scope: they are composable values, the canvas is not.
+    val track = Cal.extras.borderStrong
+    val accent = Cal.accent
     Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val stroke = 6.dp.toPx()
-            drawCircle(color = Cal.extras.borderStrong, radius = (size.minDimension - stroke) / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            drawCircle(color = track, radius = (size.minDimension - stroke) / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
             drawArc(
-                color = Cal.accent,
+                color = accent,
                 startAngle = -90f,
                 sweepAngle = 360f * fraction,
                 useCenter = false,
