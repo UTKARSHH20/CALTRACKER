@@ -37,6 +37,9 @@ export function App() {
   const [dashboardResetKey, setDashboardResetKey] = useState(0);
   const [selectedDate, setSelectedDate] = useState(toDateKey());
   const [quickLogHour, setQuickLogHour] = useState<number | null>(null);
+  // The dashboard's "Edit menu" opens the sheet on the mess week; every other entry point opens on
+  // the food search.
+  const [quickLogTab, setQuickLogTab] = useState<'search' | 'mess'>('search');
 
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [dayMeta, setDayMeta] = useState<DayMeta[]>([]);
@@ -429,7 +432,8 @@ export function App() {
             onUpdateDayMeta={handleUpdateDayMeta}
             onRunCheckIn={handleRunCheckIn}
             onNavigateTab={setTab}
-            onOpenQuickLog={() => setQuickLogHour(new Date().getHours())}
+            onOpenQuickLog={() => { setQuickLogTab('search'); setQuickLogHour(new Date().getHours()); }}
+            onOpenMess={() => { setQuickLogTab('mess'); setQuickLogHour(new Date().getHours()); }}
             foods={allFoods}
             onLogItems={handleLogItems}
             resetKey={dashboardResetKey}
@@ -455,7 +459,7 @@ export function App() {
             onLogSuggestion={handleLogSuggestion}
             onCopyDay={handleCopyDay}
             onCopyHourMeal={handleCopyHourMeal}
-            onOpenQuickLog={(h) => setQuickLogHour(h)}
+            onOpenQuickLog={(h) => { setQuickLogTab('search'); setQuickLogHour(h); }}
           />
         )}
         {tab === 'plan' && (
@@ -554,6 +558,7 @@ export function App() {
         recipes={recipes}
         selectedDate={selectedDate}
         initialHour={quickLogHour ?? new Date().getHours()}
+        initialTab={quickLogTab}
         onLogItems={handleLogItems}
         settings={settings}
         onUpdateSettings={handleUpdateSettings}

@@ -17,7 +17,7 @@
 
 </div>
 
-Most trackers assume packaged food. This one assumes a katori of sambar, a plate of mess rice, and a dish that costs more calories in a restaurant than at home, and it still reads a barcode or a label photo when the food does come in a packet. No server, no account, no analytics.
+Most trackers assume packaged food. This one assumes a katori of sambar, a plate of mess rice, and a dish that costs more calories in a restaurant than at home, and it still reads a barcode or a label photo when the food does come in a packet. No server of its own, no account, no analytics. Two features do talk to someone else's: a barcode lookup asks Open Food Facts, and a label photo asks Gemini with an API key you supply, which is stored on the device and kept out of backups and exports.
 
 ## Features
 

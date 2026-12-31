@@ -29,6 +29,7 @@ interface Props {
   onRunCheckIn: () => void;
   onNavigateTab: (tab: 'dashboard' | 'log' | 'plan' | 'more') => void;
   onOpenQuickLog: () => void;
+  onOpenMess?: () => void;
   foods: FoodItem[];
   onLogItems: (entries: Omit<LogEntry, 'id' | 'createdAt'>[]) => Promise<void>;
   resetKey?: number;
@@ -51,6 +52,7 @@ export function DashboardTab({
   onRunCheckIn,
   onNavigateTab,
   onOpenQuickLog,
+  onOpenMess,
   foods,
   onLogItems,
   resetKey
@@ -596,7 +598,7 @@ export function DashboardTab({
               <p class="dash-label">Mess · {weekdayName}</p>
               <h2 class="mt-1 text-[13px] font-semibold tracking-[-0.005em]">Today&apos;s mess</h2>
             </div>
-            <button type="button" class="dash-link" onClick={onOpenQuickLog}>
+            <button type="button" class="dash-link" onClick={onOpenMess ?? onOpenQuickLog}>
               Edit menu
             </button>
           </div>

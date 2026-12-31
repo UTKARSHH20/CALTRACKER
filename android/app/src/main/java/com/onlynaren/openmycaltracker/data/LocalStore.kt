@@ -4,8 +4,14 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
+private const val SECRET_PREFS = "openmycaltracker_secret"
+
 class LocalStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("openmycaltracker_store", Context.MODE_PRIVATE)
+    // Its own file, because Android's automatic backup works per file: the store is backed up so a
+    // new phone gets the logs, and this one is excluded in res/xml/backup_rules.xml so a credential
+    // is never carried off the device by the platform, which the app's own export never did either.
+    private val secretPrefs = context.getSharedPreferences(SECRET_PREFS, Context.MODE_PRIVATE)
     private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     fun loadFoods(): List<FoodItem> {
@@ -277,10 +283,22 @@ class LocalStore(private val context: Context) {
      * The photo-scan API key. It lives in its own preference, never inside [AppSettings], so a
      * JSON backup cannot carry it off the device and a restore cannot bring one back.
      */
-    fun loadPhotoScanKey(): String = prefs.getString(PHOTO_SCAN_KEY_PREF, "") ?: ""
+    fun loadPhotoScanKey(): String {
+        val current = secretPrefs.getString(PHOTO_SCAN_KEY_PREF, "") ?: ""
+        if (current.isNotEmpty()) return current
+        // One-time move from where it used to live, inside the backed-up store.
+        val legacy = prefs.getString(PHOTO_SCAN_KEY_PREF, "") ?: ""
+        if (legacy.isNotEmpty()) {
+            secretPrefs.edit().putString(PHOTO_SCAN_KEY_PREF, legacy).apply()
+            prefs.edit().remove(PHOTO_SCAN_KEY_PREF).apply()
+        }
+        return legacy
+    }
 
     fun savePhotoScanKey(key: String) {
-        prefs.edit().putString(PHOTO_SCAN_KEY_PREF, key).apply()
+        secretPrefs.edit().putString(PHOTO_SCAN_KEY_PREF, key).apply()
+        // Never leave a copy behind in the file that gets backed up.
+        prefs.edit().remove(PHOTO_SCAN_KEY_PREF).apply()
     }
 
     fun loadCustomFoods(): List<FoodItem> {

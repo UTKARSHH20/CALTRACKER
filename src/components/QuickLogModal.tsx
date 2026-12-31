@@ -38,6 +38,8 @@ interface Props {
   onDeleteRecipe: (id: string) => void;
   photoScanKey: string;
   onSavePhotoScanKey: (key: string) => Promise<void>;
+  /** Which tab the sheet opens on. The dashboard's "Edit menu" opens straight on the mess week. */
+  initialTab?: 'search' | 'quick' | 'library' | 'mess';
 }
 
 const CATEGORIES: Array<{ id: 'all' | FoodCategory; label: string }> = [
@@ -111,9 +113,10 @@ export function QuickLogModal({
   onAddCustomFood,
   onDeleteRecipe,
   photoScanKey,
-  onSavePhotoScanKey
+  onSavePhotoScanKey,
+  initialTab = 'search'
 }: Props) {
-  const [tab, setTab] = useState<'search' | 'quick' | 'library' | 'mess'>('search');
+  const [tab, setTab] = useState<'search' | 'quick' | 'library' | 'mess'>(initialTab);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'all' | FoodCategory>('all');
   const [hour, setHour] = useState(initialHour);
@@ -131,6 +134,10 @@ export function QuickLogModal({
   const wasOpenRef = useRef(false);
   // Kept mounted through its exit so closing the sheet is a movement, not a cut.
   const presence = usePresence(isOpen, 220);
+
+  useEffect(() => {
+    if (isOpen) setTab(initialTab);
+  }, [isOpen, initialTab]);
 
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
