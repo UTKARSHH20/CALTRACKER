@@ -631,6 +631,7 @@ class MainActivity : ComponentActivity() {
                             MessScreen(
                                 settings = settings,
                                 foods = allFoods,
+                                photoScanKey = photoScanKey,
                                 onUpdateSettings = { next ->
                                     settings = next
                                     store.saveSettings(next)

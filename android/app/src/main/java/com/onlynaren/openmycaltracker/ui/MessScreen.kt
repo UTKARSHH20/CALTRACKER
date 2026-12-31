@@ -44,12 +44,15 @@ fun MessScreen(
     startOnToday: Boolean = false,
     today: LocalDate = LocalDate.now(),
     // The food list, so a pasted dish can take its kcal from a food the app already knows.
-    foods: List<FoodItem> = emptyList()
+    foods: List<FoodItem> = emptyList(),
+    // The photo reader's key, for scanning the board. Empty until he adds one in Settings.
+    photoScanKey: String = ""
 ) {
     val week = remember(settings.messWeekJson) { MessMenu.week(settings) }
     val todayWeekday = today.dayOfWeek.value - 1
     var selectedDay by remember(startOnToday) { mutableIntStateOf(todayWeekday) }
     var pasteOpen by remember { mutableStateOf(false) }
+    var scanOpen by remember { mutableStateOf(false) }
     val meals = week[selectedDay].orEmpty()
     val dayKcal = meals.values.sumOf { it.kcalFor(true) }
 
@@ -115,6 +118,27 @@ fun MessScreen(
                     onClick = { onUpdateSettings(settings.copy(messWeekJson = "")) },
                     variant = CalButtonVariant.Ghost,
                     small = true
+                )
+                Spacer(Modifier.weight(1f))
+                CalButton(
+                    label = "Scan the board",
+                    onClick = { scanOpen = true },
+                    variant = CalButtonVariant.Ghost,
+                    small = true
+                )
+            }
+        }
+
+        if (scanOpen) {
+            item {
+                MessBoardScanDialog(
+                    apiKey = photoScanKey,
+                    model = settings.photoScanModel,
+                    onDismiss = { scanOpen = false },
+                    onApply = { week ->
+                        onUpdateSettings(settings.copy(messWeekJson = MessMenu.encode(week)))
+                        scanOpen = false
+                    }
                 )
             }
         }

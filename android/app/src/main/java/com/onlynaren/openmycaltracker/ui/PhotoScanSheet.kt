@@ -448,7 +448,7 @@ private fun MatchFoodDialog(
 }
 
 /** Reads a picked photo, shrinks it and returns it as the base64 the vision request wants. */
-private fun readPhotoForScan(context: android.content.Context, uri: Uri): VisionImage? {
+internal fun readPhotoForScan(context: android.content.Context, uri: Uri): VisionImage? {
     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
