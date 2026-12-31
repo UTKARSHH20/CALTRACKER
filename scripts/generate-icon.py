@@ -4,14 +4,14 @@
 The mark is the app's own calorie ring: a charcoal ground with an amber ring open at the top right,
 drawn inside the adaptive icon's safe zone so a round, squircle or teardrop mask never crops it.
 
-Colours come from the app's theme (Theme.kt): background #121210, accent #D98B3A.
+Colours come from the app's theme (Theme.kt): surface #1B1B18, accent #D98B3A.
 """
 import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-GROUND = (0x12, 0x12, 0x10)
+GROUND = (0x1B, 0x1B, 0x18)  # the app surface, a shade above the dark home screen
 ACCENT = (0xD9, 0x8B, 0x3A)
 LIGHT_HOME = (0xF7, 0xF6, 0xF2)
 DARK_HOME = (0x0B, 0x0B, 0x0A)
@@ -86,10 +86,12 @@ def mask_shape(img, shape):
     return out
 
 
-def on_home(icon, bg, size):
+def on_home(icon, bg, size, shape="squircle"):
+    """The icon as a launcher shows it: masked, sitting on the home screen's own colour."""
     canvas = Image.new("RGBA", (size, size), bg + (255,))
     pad = int(size * 0.18)
-    scaled = icon.resize((size - 2 * pad, size - 2 * pad), Image.LANCZOS)
+    masked = mask_shape(icon.resize((size, size), Image.LANCZOS), shape)
+    scaled = masked.resize((size - 2 * pad, size - 2 * pad), Image.LANCZOS)
     canvas.alpha_composite(scaled, (pad, pad))
     return canvas
 

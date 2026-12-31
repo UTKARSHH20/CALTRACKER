@@ -6,7 +6,7 @@ the dashboard and log screen already draw.
 
 ## The mark
 
-A charcoal ground with an amber ring open at the top right. It reads as a C for CALTRACKER and as the
+A charcoal ground (the app surface, `#1B1B18`, a shade above a dark home screen so the tile keeps an edge) with an amber ring open at the top right. It reads as a C for CALTRACKER and as the
 app's own calorie ring at the same time, and it survives every launcher mask because the ring sits
 inside the adaptive icon's safe zone: radius 20 units of a 108-unit canvas, where the safe circle is
 33 units.
@@ -20,7 +20,7 @@ Files:
   adaptive icon: background colour, foreground, monochrome.
 - `android/app/src/main/res/drawable/ic_launcher_legacy.xml` - the same mark with its own rounded
   ground, for launchers older than Android 8 that apply no mask.
-- `android/app/src/main/res/values/colors.xml` - `ic_launcher_background` `#121210`,
+- `android/app/src/main/res/values/colors.xml` - `ic_launcher_background` `#1B1B18`,
   `ic_launcher_accent` `#D98B3A`.
 - `scripts/generate-icon.py` - draws the geometry and renders every preview (launcher size, large, on
   light and dark home screens, through the circle, squircle and teardrop masks).
