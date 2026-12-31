@@ -1,4 +1,4 @@
-<div align="center">
+# CALTRACKER - [Open the web app](https://utkarshh20.github.io/CALTRACKER/)
 
 # CALTRACKER
 
