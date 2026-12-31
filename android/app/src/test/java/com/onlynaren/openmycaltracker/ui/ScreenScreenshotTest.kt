@@ -1091,7 +1091,10 @@ class ScreenScreenshotTest {
                     .background(MaterialTheme.colorScheme.background)
                     .navigationBarsPadding()
                     .imePadding()
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
+                    .padding(start = 20.dp, end = 20.dp, top = 18.dp)
+                    // The same clearance the dialog uses, so the render shows the gap the confirm
+                    // action has above the gesture bar.
+                    .padding(bottom = 40.dp)
             ) {
                 ReviewStage(
                     items = items,

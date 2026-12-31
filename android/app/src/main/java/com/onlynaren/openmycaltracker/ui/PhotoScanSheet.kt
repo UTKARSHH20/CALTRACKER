@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -171,19 +174,25 @@ fun PhotoScanDialog(
         takePhoto.launch(uri)
     }
 
+    // A dialog on Android 15 is drawn edge to edge whether or not the app asked for it, and the
+    // navigation-bar inset does not always reach this composition, which left the confirm button
+    // under the gesture bar on a real phone even with navigationBarsPadding() applied. So the
+    // clearance is the larger of the inset the system reports and a floor that always clears a
+    // gesture bar: the action is never the element that gets cut off.
+    val reportedInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val actionClearance = maxOf(reportedInset, 40.dp)
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                // The sheet fills the screen, so it has to leave room for the system bars: without
-                // this the confirm button sits under the navigation bar and cannot be tapped.
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 20.dp, vertical = 18.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 18.dp)
+                .padding(bottom = actionClearance)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
