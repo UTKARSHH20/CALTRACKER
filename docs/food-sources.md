@@ -17,3 +17,16 @@ real source. Nothing is typed in from memory.
   legumes) and snacks (nuts, seeds, popcorn, chips, nachos, pretzels, chocolate, trail mix, bars).
 
 Each entry's `source` field reads `USDA FoodData Central, SR Legacy (public domain)`.
+
+## Block 2 - McDonald's India, per serve (12 items, added 2026-12-31)
+
+- Source: McDonald's India, "Product Nutritional Information Booklet", downloaded from
+  <https://mcdindia.com/wp-content/uploads/2025/12/product-nutritional-information-bookletpdf.pdf>
+- Figures are per serve as sold (a McAloo Tikki Burger is one 146 g burger, not 100 g), which is how
+  the booklet publishes them and how the app logs a burger.
+- Items: McAloo Tikki Burger, McVeggie Burger, Crispy Veggie Burger, McSpicy Paneer Burger,
+  McSpicy Paneer Wrap, McChicken Burger, McEgg Burger, Filet-O-Fish Burger, Butter Paneer Grilled
+  Burger, Desi Dragon Burger, Veg McMuffin, Pizza Puff.
+- Reproduce: `python3 scripts/import-brand-foods.py`. The script holds the transcribed rows and the
+  source URL; each entry's `source` field names the booklet.
+- Fibre is not printed per item in the booklet, so those entries carry 0 rather than a guess.
