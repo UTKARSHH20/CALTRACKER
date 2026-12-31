@@ -1,14 +1,10 @@
 package com.onlynaren.openmycaltracker.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,8 +35,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -77,79 +75,34 @@ data class CalNavDestination(
     val icon: ImageVector
 )
 
-// The reel's easings, unchanged.
-private val WidthEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-private val HeightEasing = CubicBezierEasing(0.3f, 0.65f, 0.05f, 1f)
-private val LinkEasing = CubicBezierEasing(0.19f, 1f, 0.22f, 1f)
+// The move is one physics gesture, not a sequence of timed steps.
+//
+// Every duration here used to be a tween: a fixed 340ms widen, a height that started 60ms later, a
+// label that faded on its own schedule. Each of those stopped dead at its own moment, which is what
+// reads as mechanical however short the timings get - three small animations that happen to overlap
+// are still three animations.
+//
+// Now one spring opens the pill and the label's opacity is a function of the pill's own width, so
+// there is no second timeline to fall out of step with the first. The collapse uses a stiffer,
+// more damped spring than the open, so the destination you left gets out of the way instead of
+// shrinking in lockstep with the one arriving.
+private val ExpandSpring = spring<Dp>(dampingRatio = 0.72f, stiffness = 620f, visibilityThreshold = 0.1.dp)
+private val CollapseSpring = spring<Dp>(dampingRatio = 0.95f, stiffness = 1300f, visibilityThreshold = 0.1.dp)
+private val HeightSpring = spring<Dp>(dampingRatio = 0.80f, stiffness = 700f, visibilityThreshold = 0.1.dp)
+private val IconSpring = spring<Float>(dampingRatio = 0.55f, stiffness = 700f, visibilityThreshold = 0.01f)
 
-// The move is still two beats - the pill widens, then it grows taller, then its label arrives -
-// but the whole of it is over in about 400ms instead of 920ms. A bar tapped dozens of times a day
-// has to be finished before the next tap; the content transition behind it is 220ms, and a pill
-// still morphing after the screen has settled reads as lag, not as polish.
-private const val WIDTH_MS = 340
-private const val HEIGHT_MS = 240
-private const val HEIGHT_DELAY_MS = 60
-// The label waits for the pill to be wide enough to hold it: fading it in while the pill is still
-// 60% wide clips the first and last letters off it, which is the same defect as the stray "Pl",
-// only arriving instead of leaving.
-private const val LINK_MS = 150
-private const val LINK_DELAY_MS = 250
-private const val ICON_MS = 200
-private const val PRESS_MS = 90
 private val ITEM_WIDTH = 48.dp
 private val SELECTED_WIDTH = 138.dp
-
-@Composable
-fun CalBottomNav(
-    currentRoute: String?,
-    destinations: List<CalNavDestination>,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isDark = Cal.extras.isDark
-    val shape = RoundedCornerShape(30.dp)
-    val fillTop = if (isDark) Color(0xF5121110) else Color(0xF7FFFFFF)
-    val fillBottom = if (isDark) Color(0xF20B0B0A) else Color(0xF2F7F4EE)
-    val edge = if (isDark) Color(0x1FFFFFFF) else Color(0x14181816)
-    val sheen = if (isDark) Color(0x14FFFFFF) else Color(0xF2FFFFFF)
-    val reduce = rememberReduceMotion()
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp)
-                .shadow(
-                    elevation = 24.dp,
-                    shape = shape,
-                    clip = false,
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.60f else 0.18f),
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.60f else 0.18f)
-                )
-                .clip(shape)
-                .background(Brush.verticalGradient(listOf(fillTop, fillBottom)))
-                .border(1.dp, edge, shape)
-                .padding(horizontal = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            destinations.forEach { destination ->
-                CalNavItem(
-                    destination = destination,
-                    selected = currentRoute == destination.route,
-                    reduceMotion = reduce,
-                    sheen = sheen,
-                    onClick = { onSelect(destination.route) }
-                )
-            }
-        }
-    }
-}
+private val ITEM_HEIGHT = 40.dp
+private val SELECTED_HEIGHT = 46.dp
+private val ICON_BOX = 22.dp
+private val LABEL_LEADING = 14.dp
+private val LABEL_GAP = 8.dp
+private val LABEL_TRAILING = 16.dp
+// How much wider than its own contents the pill has to be before the label is fully visible. The
+// label fades in across this slack, so at the moment its first pixel appears the pill can already
+// hold the whole word: it can never be cut by the pill on the way in.
+private val LABEL_FADE_SLACK = 16.dp
 
 @Composable
 private fun CalNavItem(
@@ -162,55 +115,52 @@ private fun CalNavItem(
     val accent = Cal.accent
     val muted = Cal.extras.textMuted
     val interaction = remember { MutableInteractionSource() }
+    val density = LocalDensity.current
 
-    // Beat one: width. Beat two: height, 120ms behind it. Under reduced motion both are snaps.
-    val height by animateDpAsState(
-        targetValue = if (selected) 46.dp else 40.dp,
-        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
-        else tween(HEIGHT_MS, delayMillis = HEIGHT_DELAY_MS, easing = HeightEasing),
-        label = "navItemHeight"
-    )
-    val labelAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
-        else tween(LINK_MS, delayMillis = LINK_DELAY_MS, easing = LinkEasing),
-        label = "navLabelAlpha"
-    )
-    val iconAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.62f,
-        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
-        else tween(LINK_MS, easing = LinkEasing),
-        label = "navIconAlpha"
-    )
-
-    // Beat one: width, animated as a value on this item only. animateContentSize used to
-    // re-measure the whole bar on every frame of the move; a width target keeps the layout to the
-    // two items that are actually changing.
     val width by animateDpAsState(
         targetValue = if (selected) SELECTED_WIDTH else ITEM_WIDTH,
         animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
-        else tween(WIDTH_MS, easing = WidthEasing),
+        else if (selected) ExpandSpring else CollapseSpring,
         label = "navItemWidth"
     )
-
-    // The icon shrank by a dp the instant the pill started moving. On a 20dp glyph that reads as a
-    // pop on the first frame of the tap; it is animated with the pill now.
-    val iconSize by animateDpAsState(
-        targetValue = if (selected) 21.dp else 22.dp,
-        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
-        else tween(ICON_MS, easing = WidthEasing),
-        label = "navIconSize"
+    val height by animateDpAsState(
+        targetValue = if (selected) SELECTED_HEIGHT else ITEM_HEIGHT,
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else HeightSpring,
+        label = "navItemHeight"
+    )
+    // The icon is drawn at one layout size and scaled, so selecting a destination never triggers a
+    // re-measure of the row - only a draw-time transform.
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1f else (ICON_BOX.value - 1f) / ICON_BOX.value,
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else IconSpring,
+        label = "navIconScale"
     )
 
-    // A tap has to be acknowledged on the frame it happens. The pill takes 340ms to arrive, so
-    // without this the bar looks deaf until the animation starts.
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (pressed && !reduceMotion) 0.94f else 1f,
-        animationSpec = tween(PRESS_MS),
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 900f),
         label = "navPressScale"
     )
     val view = LocalView.current
+
+    // Built once: a fresh TextStyle instance every frame would re-key the measurement below and
+    // re-measure the label on every animated frame.
+    val labelStyle = remember {
+        CalType.caption.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+    }
+    // The label's own width, measured without the pill's constraint, so the fade can start at the
+    // exact point the pill is wide enough to hold it rather than at a guessed delay.
+    val measurer = rememberTextMeasurer()
+    val labelWidthPx = remember(destination.label) {
+        measurer.measure(text = destination.label, style = labelStyle, maxLines = 1).size.width
+    }
+    val contentPx = with(density) {
+        (LABEL_LEADING + ICON_BOX + LABEL_GAP + LABEL_TRAILING).roundToPx()
+    } + labelWidthPx
+    val slackPx = with(density) { width.roundToPx() } - contentPx
+    val fadeSlackPx = with(density) { LABEL_FADE_SLACK.roundToPx() }.toFloat()
+    val labelAlpha = navLabelAlpha(selected, slackPx, fadeSlackPx)
 
     val shape = CircleShape
     val rowModifier = if (selected) {
@@ -224,11 +174,11 @@ private fun CalNavItem(
                 )
             )
             .border(1.dp, accent.copy(alpha = 0.35f), shape)
-            .padding(start = 14.dp, end = 16.dp)
+            .padding(start = LABEL_LEADING, end = LABEL_TRAILING)
     } else {
         Modifier
             .height(height)
-            .width(ITEM_WIDTH)
+            .width(width)
             .clip(shape)
     }
 
@@ -242,8 +192,6 @@ private fun CalNavItem(
                 interactionSource = interaction,
                 indication = null,
                 onClick = {
-                    // The same tick the rest of the app uses for a confirmed action, so switching
-                    // a tab feels like the other taps rather than a silent one.
                     performActionHaptic(view)
                     onClick()
                 }
@@ -254,26 +202,38 @@ private fun CalNavItem(
         Icon(
             imageVector = destination.icon,
             contentDescription = destination.label,
-            tint = if (selected) accent else muted.copy(alpha = iconAlpha),
-            modifier = Modifier.size(iconSize)
+            tint = if (selected) accent else muted.copy(alpha = 0.62f),
+            modifier = Modifier
+                .size(ICON_BOX)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                }
         )
-        // Only the chosen destination ever has a label. It fades in on arrival; on the way out it
-        // goes at once, so a collapsing pill can never show a clipped fragment of the label it is
-        // leaving behind ("Pl" sitting where Plan's icon should be).
         if (selected) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(LABEL_GAP))
                 Text(
                     text = destination.label,
-                    style = CalType.caption.copy(
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = FontWeight.SemiBold
-                    ),
+                    style = labelStyle,
                     color = accent.copy(alpha = labelAlpha),
                     maxLines = 1
                 )
             }
         }
     }
+}
+
+/**
+ * The label's opacity for a pill of a given width.
+ *
+ * This is the whole safety property of the transition, so it is a function with a test rather than
+ * an expression buried in the composable: a label is visible only once the pill is at least as wide
+ * as its own contents, which is what stops a word being cut by the pill as it opens. A destination
+ * that is not chosen has no label on any frame - the word leaves with the pill instead of lingering
+ * inside it, which is the defect he reported as a stray "Pl".
+ */
+internal fun navLabelAlpha(selected: Boolean, slackPx: Int, fadeSlackPx: Float): Float {
+    if (!selected || fadeSlackPx <= 0f) return if (selected) 1f else 0f
+    return (slackPx / fadeSlackPx).coerceIn(0f, 1f)
 }

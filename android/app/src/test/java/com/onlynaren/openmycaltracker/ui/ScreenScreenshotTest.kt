@@ -48,6 +48,8 @@ import com.onlynaren.openmycaltracker.data.ScanSource
 import com.onlynaren.openmycaltracker.data.PlanConfig
 import com.onlynaren.openmycaltracker.data.UserProfile
 import com.onlynaren.openmycaltracker.data.WeightEntry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -777,8 +779,8 @@ class ScreenScreenshotTest {
         composeRule.waitForIdle()
         // Plan is chosen, then Settings is tapped: Plan has to lose its label immediately.
         composeRule.onNodeWithContentDescription("Settings").performClick()
-        // About 16ms a frame: 0, 48, 96, 160, 224, 320 and 416ms. The move now settles at
-        // 340ms and the label finishes at 400ms, so the strip has to reach past both.
+        // About 16ms a frame: 0, 48, 96, 160, 224, 320 and 416ms. A spring settles when it
+        // settles, so the strip reaches past where the old tween finished.
         val captureAt = listOf(0, 3, 6, 10, 14, 20, 26)
         var frame = 0
         captureAt.forEach { target ->
@@ -788,6 +790,87 @@ class ScreenScreenshotTest {
             }
             composeRule.onRoot().captureRoboImage("build/screenshots/nav-frame-$target.png")
         }
+    }
+
+    /**
+     * The same move in the other direction, and at the narrow width, so "never a clipped or
+     * partial label" is checked on the frame that arrives as well as the one that leaves, at the
+     * width where the pill has the least room.
+     */
+    @Test
+    fun navTransitionFramesBack() {
+        captureNavTransition(prefix = "nav-back", from = "settings", to = "plan")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun navTransitionFramesNarrow() {
+        captureNavTransition(prefix = "nav-narrow", from = "plan", to = "settings")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun navTransitionFramesNarrowBack() {
+        captureNavTransition(prefix = "nav-narrow-back", from = "settings", to = "plan")
+    }
+
+    /** Every ordered pair of destinations, at both widths, frames captured for the eye. */
+    private fun captureNavTransition(prefix: String, from: String, to: String) {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") {
+                var route by remember { mutableStateOf(from) }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.layout.Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom
+                    ) {
+                        CalBottomNav(
+                            currentRoute = route,
+                            destinations = navDestinations(),
+                            onSelect = { route = it }
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(navDestinations().first { it.route == to }.label)
+            .performClick()
+        val captureAt = listOf(0, 3, 6, 10, 14, 20, 26)
+        var frame = 0
+        captureAt.forEach { target ->
+            while (frame < target) {
+                composeRule.mainClock.advanceTimeByFrame()
+                frame++
+            }
+            composeRule.onRoot().captureRoboImage("build/screenshots/$prefix-frame-$target.png")
+        }
+    }
+
+    /**
+     * The safety property, swept rather than sampled: over every width the pill passes through,
+     * including the overshoot past its resting width, a visible label always fits inside the pill.
+     */
+    @Test
+    fun navLabelIsNeverWiderThanItsPill() {
+        val fadeSlackPx = 48f
+        var widthsChecked = 0
+        for (contentPx in 40..260 step 2) {
+            for (slackPx in -60..120) {
+                val alpha = navLabelAlpha(selected = true, slackPx = slackPx, fadeSlackPx = fadeSlackPx)
+                widthsChecked++
+                if (alpha > 0f) {
+                    assertTrue(
+                        "label visible at slack ${slackPx}px for a ${contentPx}px content",
+                        slackPx >= 0
+                    )
+                }
+                assertEquals(0f, navLabelAlpha(selected = false, slackPx = 120, fadeSlackPx = fadeSlackPx))
+            }
+        }
+        assertTrue("swept $widthsChecked cases", widthsChecked > 1000)
     }
 
     /** The floating bar with a destination open, at his width: the widest label must fit. */
