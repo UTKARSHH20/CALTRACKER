@@ -30,3 +30,16 @@ Each entry's `source` field reads `USDA FoodData Central, SR Legacy (public doma
 - Reproduce: `python3 scripts/import-brand-foods.py`. The script holds the transcribed rows and the
   source URL; each entry's `source` field names the booklet.
 - Fibre is not printed per item in the booklet, so those entries carry 0 rather than a guess.
+
+## Block 3 - Burger King India, per serve (15 items, added 2026-12-31)
+
+- Source: Burger King India nutritional information chart, downloaded from
+  <https://d1rgpf387mknul.cloudfront.net/1708846894pdfnutritionchart25thfebpdf>
+- Per serve as published: Crispy Veg, BK Veggie, Crunchy Veg Whopper, Veg Boss Whopper, Veg Masala
+  Whopper, Paneer Royale Wrap, Fiery Chicken Wrap, Chicken Whopper, Chicken Boss Whopper, Mutton
+  Whopper, Chicken Nuggets 6 pcs, Boneless Chicken Wings 7 pcs, Veg Strips 5 pcs, Chicken Crunchy
+  Taco, Cheese Slice.
+- Left out on purpose: their fries rows print 273.6 g of carbohydrate in a 72 g serving, which is a
+  decimal error in the published chart, and a few items' energy disagrees with their own macros by
+  more than 15% (fried wings, choco lava cake). Nothing was repaired by hand.
+- Reproduce: `python3 scripts/import-brand-foods.py`.

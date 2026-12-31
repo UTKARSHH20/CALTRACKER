@@ -21,6 +21,6 @@ describe('the food table', () => {
 
   it('carries the imported USDA block with its source', () => {
     const imported = FOODS.filter((f) => (f.source ?? '').length > 10);
-    expect(imported.length).toBeGreaterThanOrEqual(44);
+    expect(imported.length).toBeGreaterThanOrEqual(71);
   });
 });

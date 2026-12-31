@@ -31,6 +31,30 @@ BLOCK = [
     ("Pizza Puff", ["pizza mc puff", "mcpuff"], 87, 225, 5.5, 24.8, 11.4),
 ]
 
+BK_SOURCE = "Burger King India nutritional information chart (per serve)"
+BK_URL = "https://d1rgpf387mknul.cloudfront.net/1708846894pdfnutritionchart25thfebpdf"
+
+# Burger King India, per serve. Rows whose published figures do not add up were left out rather
+# than repaired: their fries columns carry a decimal error (273.6 g of carbohydrate in a 72 g
+# serving) and a few items' energy disagrees with their own macros by more than 15%.
+BK_BLOCK = [
+    ("Crispy Veg Burger", ["crispy veg"], 137, 362, 8.4, 53.4, 12.8),
+    ("BK Veggie Burger", ["bk veggie"], 152, 353, 12.0, 45.4, 13.6),
+    ("Crunchy Veg Whopper", ["crunchy veg whopper"], 285, 681, 15.8, 97.1, 25.4),
+    ("Veg Boss Whopper", ["veg boss whopper"], 318, 700, 20.1, 112.3, 18.9),
+    ("Veg Masala Whopper", ["veg masala whopper"], 316, 698, 28.0, 90.0, 25.0),
+    ("Paneer Royale Wrap", ["paneer royale wrap"], 234, 676, 25.3, 63.2, 35.6),
+    ("Fiery Chicken Wrap", ["fiery chicken wrap"], 252, 484, 19.8, 50.6, 22.5),
+    ("Chicken Whopper", ["chicken whopper"], 280, 667, 26.2, 59.1, 36.3),
+    ("Chicken Boss Whopper", ["chicken boss whopper"], 286, 578, 24.0, 73.4, 21.0),
+    ("Mutton Whopper", ["mutton whopper"], 292, 663, 25.6, 52.2, 39.1),
+    ("Chicken Nuggets 6 Pcs", ["chicken nuggets"], 106, 256, 16.5, 21.7, 11.4),
+    ("Boneless Chicken Wings 7 Pcs", ["boneless wings"], 165, 371, 29.2, 27.9, 16.0),
+    ("Veg Strips 5 Pcs", ["veg strips"], 85, 247, 4.8, 30.1, 11.9),
+    ("Chicken Crunchy Taco", ["crunchy taco"], 135, 262, 5.1, 24.8, 16.0),
+    ("Cheese Slice", ["cheese slice"], 12, 41, 2.4, 0.5, 3.2),
+]
+
 TARGETS = ["android/app/src/main/assets/indianFoods.json", "src/data/indianFoods.json"]
 
 
@@ -55,8 +79,10 @@ def main() -> None:
         known_ids = {f["id"] for f in foods}
         known_names = {f["name"].strip().lower() for f in foods}
         added = []
-        for name, aliases, grams, kcal, protein, carbs, fat in BLOCK:
-            food_id = "mcd_" + name.lower().replace("'", "").replace("-", "_").replace(" ", "_").replace(".", "")
+        rows = [("mcd_", BLOCK, MCD_SOURCE), ("bk_", BK_BLOCK, BK_SOURCE)]
+        for prefix, table, source in rows:
+          for name, aliases, grams, kcal, protein, carbs, fat in table:
+            food_id = prefix + name.lower().replace("'", "").replace("-", "_").replace(" ", "_").replace(".", "").replace(",", "")
             if food_id in known_ids or name.lower() in known_names:
                 continue
             entry = {
@@ -72,7 +98,7 @@ def main() -> None:
                 "fat": fat,
                 "fiber": 0.0,
                 "prepScalable": False,
-                "source": MCD_SOURCE,
+                "source": source,
             }
             foods.append(entry)
             added.append(line_of(entry))
