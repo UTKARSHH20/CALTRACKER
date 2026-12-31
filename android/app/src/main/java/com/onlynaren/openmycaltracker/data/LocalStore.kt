@@ -246,7 +246,9 @@ class LocalStore(private val context: Context) {
             lastHealthSyncAt = if (!o.isNull("lastHealthSyncAt")) o.optLong("lastHealthSyncAt") else null,
             dismissedUpdateAt = if (o.isNull("dismissedUpdateAt")) null else o.optString("dismissedUpdateAt", "").ifEmpty { null },
             photoScanEnabled = o.optBoolean("photoScanEnabled", false),
-            photoScanModel = o.optString("photoScanModel", PHOTO_SCAN_DEFAULT_MODEL)
+            photoScanModel = o.optString("photoScanModel", PHOTO_SCAN_DEFAULT_MODEL),
+            reminderEnabled = o.optBoolean("reminderEnabled", false),
+            reminderMinuteOfDay = o.optInt("reminderMinuteOfDay", 20 * 60)
         )
     }
 
@@ -274,6 +276,8 @@ class LocalStore(private val context: Context) {
                 if (settings.dismissedUpdateAt != null) put("dismissedUpdateAt", settings.dismissedUpdateAt)
                 if (settings.photoScanEnabled) put("photoScanEnabled", true)
                 if (settings.photoScanModel != PHOTO_SCAN_DEFAULT_MODEL) put("photoScanModel", settings.photoScanModel)
+                if (settings.reminderEnabled) put("reminderEnabled", true)
+                if (settings.reminderMinuteOfDay != 20 * 60) put("reminderMinuteOfDay", settings.reminderMinuteOfDay)
             }
             prefs.edit().putString("settings", o.toString()).apply()
         }

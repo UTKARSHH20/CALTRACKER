@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +27,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,7 +38,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.setValue
@@ -255,6 +258,56 @@ fun SettingsScreen(
         if (statusText != null) {
             item {
                 Text(statusText!!, style = CalType.caption, color = Cal.accent)
+            }
+        }
+
+        item {
+            CalCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Reminder", style = CalType.headline, color = Cal.text)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "One nudge a day to log what you ate.",
+                                style = CalType.caption,
+                                color = Cal.secondaryText
+                            )
+                        }
+                        Switch(
+                            checked = settings.reminderEnabled,
+                            onCheckedChange = { on ->
+                                onUpdateSettings(settings.copy(reminderEnabled = on))
+                                performActionHaptic(view)
+                            }
+                        )
+                    }
+                    if (settings.reminderEnabled) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("Time", style = CalType.caption, color = Cal.secondaryText)
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { onUpdateSettings(settings.copy(reminderMinuteOfDay = shiftReminder(settings.reminderMinuteOfDay, -15))) }) {
+                                Text("-15")
+                            }
+                            Text(
+                                formatReminderTime(settings.reminderMinuteOfDay),
+                                style = CalType.sub.copy(fontWeight = FontWeight.SemiBold),
+                                color = Cal.text
+                            )
+                            TextButton(onClick = { onUpdateSettings(settings.copy(reminderMinuteOfDay = shiftReminder(settings.reminderMinuteOfDay, 15))) }) {
+                                Text("+15")
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -588,4 +641,16 @@ fun HealthSourcesCard(report: String, onDismiss: () -> Unit) {
             )
         }
     }
+}
+
+/** The reminder time as a 24-hour clock, which is how the rest of the app writes times. */
+internal fun formatReminderTime(minuteOfDay: Int): String {
+    val m = minuteOfDay.coerceIn(0, 24 * 60 - 1)
+    return "%02d:%02d".format(m / 60, m % 60)
+}
+
+/** Step the reminder time by a quarter of an hour, wrapping around midnight. */
+internal fun shiftReminder(minuteOfDay: Int, deltaMinutes: Int): Int {
+    val next = (minuteOfDay + deltaMinutes) % (24 * 60)
+    return if (next < 0) next + 24 * 60 else next
 }

@@ -2,6 +2,8 @@ package com.onlynaren.openmycaltracker
 
 import android.content.Intent
 import android.net.Uri
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -62,6 +65,7 @@ import com.onlynaren.openmycaltracker.data.CsvExport
 import com.onlynaren.openmycaltracker.data.HealthConnectManager
 import com.onlynaren.openmycaltracker.data.LogEntry
 import com.onlynaren.openmycaltracker.data.LocalStore
+import com.onlynaren.openmycaltracker.data.Reminders
 import com.onlynaren.openmycaltracker.data.SavedRecipe
 import com.onlynaren.openmycaltracker.data.SavedRecipeItem
 import com.onlynaren.openmycaltracker.ui.CalBottomNav
@@ -317,6 +321,28 @@ class MainActivity : ComponentActivity() {
                 val next = computeMacroTargets(exp, plan, refW).copy(lastCheckInDate = today)
                 plan = next
                 store.savePlan(next)
+            }
+
+            // The reminder follows the setting, wherever it was changed from: armed when it is on,
+            // cancelled when it is off, re-armed when the time moves. Doing it here rather than at
+            // each call site means the alarm cannot drift out of step with what Settings shows.
+            val notificationsGranted = Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(
+                    applicationContext,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            val notificationPermission = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { }
+            LaunchedEffect(settings.reminderEnabled, settings.reminderMinuteOfDay) {
+                if (settings.reminderEnabled) {
+                    Reminders.schedule(applicationContext, settings.reminderMinuteOfDay)
+                    if (!notificationsGranted && Build.VERSION.SDK_INT >= 33) {
+                        notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                } else {
+                    Reminders.cancel(applicationContext)
+                }
             }
 
             OpenMyCalTrackerTheme(

@@ -101,7 +101,11 @@ data class AppSettings(
     // is the only feature where something leaves the device. The key itself is not here, so it
     // never reaches a JSON backup (see PHOTO_SCAN_KEY_PREF in PhotoScan.kt).
     val photoScanEnabled: Boolean = false,
-    val photoScanModel: String = PHOTO_SCAN_DEFAULT_MODEL
+    val photoScanModel: String = PHOTO_SCAN_DEFAULT_MODEL,
+    // One reminder a day to log, off until he turns it on. Minutes from midnight, so the time
+    // survives a timezone change as the time he chose rather than an instant that moved.
+    val reminderEnabled: Boolean = false,
+    val reminderMinuteOfDay: Int = 20 * 60
 )
 
 const val MESS_MENU_INDEX_VERSION = 2
