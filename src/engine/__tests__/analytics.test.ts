@@ -159,9 +159,11 @@ describe('EWMA Trend Weight & Adaptive Expenditure', () => {
   });
 
   it('cycles workout vs rest day calories and computes fiber target', () => {
+    // The plan's own numbers are the workout day; only the rest day moves. The full table lives in
+    // shared/day-target-parity.json, read by dayTargetParity.test.ts and the Android test.
     const workout = getCycledDayTargets(DEFAULT_PLAN, 'workout');
     const rest = getCycledDayTargets(DEFAULT_PLAN, 'rest');
-    expect(workout.targetCalories).toBeGreaterThan(DEFAULT_PLAN.targetCalories);
+    expect(workout.targetCalories).toBe(DEFAULT_PLAN.targetCalories);
     expect(rest.targetCalories).toBeLessThan(DEFAULT_PLAN.targetCalories);
     expect(computeFiberTarget(2000)).toBe(28);
   });

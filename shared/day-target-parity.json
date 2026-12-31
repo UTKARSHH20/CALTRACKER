@@ -1,0 +1,159 @@
+{
+  "description": "Rest and workout day targets, shared by the web and Android unit tests. The plan's own numbers are the workout day; a rest day takes 12% off the calories with the carbs following at 4 kcal a gram, floored at 1,200 kcal. See src/engine/analytics.ts getCycledDayTargets and android/.../engine/Analytics.kt cycledDayTargets.",
+  "version": 1,
+  "cases": [
+    {
+      "label": "his plan, workout day is the plan's own number",
+      "plan": {
+        "targetCalories": 2279,
+        "targetProtein": 150,
+        "targetFat": 62,
+        "targetCarbs": 250,
+        "carbCycling": true
+      },
+      "dayType": "workout",
+      "expected": {
+        "kcal": 2279,
+        "protein": 150,
+        "fat": 62,
+        "carbs": 250
+      }
+    },
+    {
+      "label": "his plan, rest day takes 12% off",
+      "plan": {
+        "targetCalories": 2279,
+        "targetProtein": 150,
+        "targetFat": 62,
+        "targetCarbs": 250,
+        "carbCycling": true
+      },
+      "dayType": "rest",
+      "expected": {
+        "kcal": 2006,
+        "protein": 150,
+        "fat": 62,
+        "carbs": 182
+      }
+    },
+    {
+      "label": "default plan, workout day",
+      "plan": {
+        "targetCalories": 1850,
+        "targetProtein": 115,
+        "targetFat": 55,
+        "targetCarbs": 224,
+        "carbCycling": true
+      },
+      "dayType": "workout",
+      "expected": {
+        "kcal": 1850,
+        "protein": 115,
+        "fat": 55,
+        "carbs": 224
+      }
+    },
+    {
+      "label": "default plan, rest day",
+      "plan": {
+        "targetCalories": 1850,
+        "targetProtein": 115,
+        "targetFat": 55,
+        "targetCarbs": 224,
+        "carbCycling": true
+      },
+      "dayType": "rest",
+      "expected": {
+        "kcal": 1628,
+        "protein": 115,
+        "fat": 55,
+        "carbs": 168
+      }
+    },
+    {
+      "label": "carb cycling off leaves both days alone",
+      "plan": {
+        "targetCalories": 2279,
+        "targetProtein": 150,
+        "targetFat": 62,
+        "targetCarbs": 250,
+        "carbCycling": false
+      },
+      "dayType": "rest",
+      "expected": {
+        "kcal": 2279,
+        "protein": 150,
+        "fat": 62,
+        "carbs": 250
+      }
+    },
+    {
+      "label": "carb cycling off leaves both days alone",
+      "plan": {
+        "targetCalories": 2279,
+        "targetProtein": 150,
+        "targetFat": 62,
+        "targetCarbs": 250,
+        "carbCycling": false
+      },
+      "dayType": "workout",
+      "expected": {
+        "kcal": 2279,
+        "protein": 150,
+        "fat": 62,
+        "carbs": 250
+      }
+    },
+    {
+      "label": "rest day floors at 1,200 kcal",
+      "plan": {
+        "targetCalories": 1300,
+        "targetProtein": 120,
+        "targetFat": 45,
+        "targetCarbs": 150,
+        "carbCycling": true
+      },
+      "dayType": "rest",
+      "expected": {
+        "kcal": 1200,
+        "protein": 120,
+        "fat": 45,
+        "carbs": 125
+      }
+    },
+    {
+      "label": "a larger plan, rest day",
+      "plan": {
+        "targetCalories": 2650,
+        "targetProtein": 165,
+        "targetFat": 70,
+        "targetCarbs": 300,
+        "carbCycling": true
+      },
+      "dayType": "rest",
+      "expected": {
+        "kcal": 2332,
+        "protein": 165,
+        "fat": 70,
+        "carbs": 220
+      }
+    },
+    {
+      "label": "a larger plan, workout day",
+      "plan": {
+        "targetCalories": 2650,
+        "targetProtein": 165,
+        "targetFat": 70,
+        "targetCarbs": 300,
+        "carbCycling": true
+      },
+      "dayType": "workout",
+      "expected": {
+        "kcal": 2650,
+        "protein": 165,
+        "fat": 70,
+        "carbs": 300
+      }
+    }
+  ]
+}

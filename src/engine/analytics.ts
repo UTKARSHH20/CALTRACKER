@@ -224,15 +224,14 @@ export function getCycledDayTargets(
   };
   if (!plan.carbCycling) return base;
 
+  // The plan's own numbers are the workout day. A rest day takes 12% off the calories, with the
+  // carbs following at 4 kcal a gram. This used to add 12% on a workout day as well, which put a
+  // third figure (2,552) next to the plan screen's 2,279 and the rest day's 2,006. Android's
+  // cycledDayTargets now follows the same rule; shared/day-target-parity.json pins both.
+  if (dayType === 'workout') return base;
+
   const deltaKcal = Math.round(plan.targetCalories * 0.12);
-  if (dayType === 'workout') {
-    return {
-      ...base,
-      targetCalories: plan.targetCalories + deltaKcal,
-      targetCarbs: plan.targetCarbs + Math.round(deltaKcal / 4)
-    };
-  }
-  const floor = plan.calorieFloor > 0 ? plan.calorieFloor : 800;
+  const floor = plan.calorieFloor > 0 ? plan.calorieFloor : 1200;
   const restKcal = Math.max(floor, plan.targetCalories - deltaKcal);
   const actualDrop = plan.targetCalories - restKcal;
   return {

@@ -508,7 +508,7 @@ export function PlanTab({ plan, weights, onUpdatePlan, onSaveWeight, onRunCheckI
               <Switch
                 checked={plan.carbCycling ?? true}
                 onChange={(checked) => updateWithRecalc({ carbCycling: checked })}
-                label="Workout vs rest day carb cycling (±12%)"
+                label="Workout vs rest day carb cycling (rest day −12%)"
               />
             </div>
           </div>

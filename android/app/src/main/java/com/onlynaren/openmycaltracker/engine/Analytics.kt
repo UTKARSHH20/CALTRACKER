@@ -190,21 +190,20 @@ data class DayTargets(val kcal: Int, val protein: Int, val fat: Int, val carbs: 
 /**
  * The plan's targets for a rest or a workout day.
  *
- * The web build has had this since the carb-cycling pass: the plan's own numbers are the workout
- * day, and a rest day takes 12% off the calories with the carbs following at 4 kcal a gram, floored
- * at 1,200 kcal. Android had the field on [DayMeta] and nothing read it, so the app showed the
- * workout figure on every day and disagreed with the web on rest days (2,279 against 2,006). Same
- * rule here, so all three screens agree.
+ * The plan's own numbers are the workout day, and a rest day takes 12% off the calories with the
+ * carbs following at 4 kcal a gram, floored at 1,200 kcal.
+ *
+ * Both platforms used to add 12% on a workout day as well, which meant three figures for one day:
+ * the plan screen said 2,279, a workout day said 2,552 and a rest day said 2,006. The web engine
+ * now returns the plan numbers for a workout day too, so every screen in both apps agrees.
+ * `shared/day-target-parity.json` is the one table both test suites read.
  */
 fun cycledDayTargets(plan: PlanConfig, dayType: String): DayTargets {
     val base = DayTargets(plan.targetCalories, plan.targetProtein, plan.targetFat, plan.targetCarbs)
     if (!plan.carbCycling) return base
+    if (dayType == "workout") return base
     val delta = (plan.targetCalories * 0.12).roundToInt()
-    return if (dayType == "workout") {
-        base.copy(kcal = base.kcal + delta, carbs = base.carbs + (delta / 4.0).roundToInt())
-    } else {
-        val rest = max(1200, plan.targetCalories - delta)
-        val drop = plan.targetCalories - rest
-        base.copy(kcal = rest, carbs = max(30, base.carbs - (drop / 4.0).roundToInt()))
-    }
+    val rest = max(1200, plan.targetCalories - delta)
+    val drop = plan.targetCalories - rest
+    return base.copy(kcal = rest, carbs = max(30, base.carbs - (drop / 4.0).roundToInt()))
 }
