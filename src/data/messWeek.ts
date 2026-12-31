@@ -55,3 +55,33 @@ export function messDayKcal(dayIndex: number): number {
 export function messMealLabel(key: string): string {
   return key.charAt(0).toUpperCase() + key.slice(1);
 }
+
+/**
+ * The shared week as food ids the app can store.
+ *
+ * A first-time visitor has no saved mess menu, so the editor opened blank and there was nothing to
+ * tick. These are the dishes the app itself has for the day, matched to the food list by name and
+ * then by alias; anything that does not match is reported rather than silently dropped.
+ */
+export function foodIdsForDishes(
+  dishes: MessDish[],
+  foods: Array<{ id: string; name: string; aliases?: string[] }>
+): { ids: string[]; unmatched: string[] } {
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const ids: string[] = [];
+  const unmatched: string[] = [];
+  for (const dish of dishes) {
+    const want = norm(dish.name);
+    if (!want) continue;
+    const hit =
+      foods.find((f) => norm(f.name) === want) ??
+      foods.find((f) => [f.name, ...(f.aliases ?? [])].some((n) => norm(n) === want)) ??
+      foods.find((f) => norm(f.name).includes(want) || want.includes(norm(f.name)));
+    if (hit) {
+      if (!ids.includes(hit.id)) ids.push(hit.id);
+    } else {
+      unmatched.push(dish.name);
+    }
+  }
+  return { ids, unmatched };
+}

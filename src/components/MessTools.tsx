@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { AppSettings, FoodItem, LogEntry } from '../types';
 import { scaleMacros } from '../engine/search';
+import { foodIdsForDishes, messDishesFor } from '../data/messWeek';
 import { IconChevronDown, IconPlus } from './Icons';
 import { EmptyState, fmt } from './ui';
 
@@ -32,6 +33,10 @@ export function MessTools({
   // Monday = 0, the same convention the Android app stores, so a menu means the same day on both.
   const weekday = (new Date(date + 'T12:00:00').getDay() + 6) % 7;
   const menu = settings.messMenu?.[String(weekday)] ?? [];
+  // A visitor who has never saved a menu still gets the week the app has for that day, ready to
+  // tick, instead of an empty sheet.
+  const sharedDay = useMemo(() => messDishesFor(weekday), [weekday]);
+  const sharedForDay = useMemo(() => foodIdsForDishes(sharedDay, foods), [sharedDay, foods]);
   const byId = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods]);
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -93,13 +98,43 @@ export function MessTools({
       <div class="flex-1 overflow-y-auto px-5 pb-4 space-y-2">
         {menu.length === 0 ? (
           <EmptyState
-            title={`No dishes saved for ${WEEKDAY_NAMES[weekday]}`}
-            body="Add the dishes your mess usually serves on this weekday once, then logging lunch takes two taps."
+            title={
+              sharedForDay.ids.length > 0
+                ? `${WEEKDAY_NAMES[weekday]}'s mess menu is ready to load`
+                : `No dishes saved for ${WEEKDAY_NAMES[weekday]}`
+            }
+            body={
+              sharedForDay.ids.length > 0
+                ? `${sharedForDay.ids.length} dish${sharedForDay.ids.length === 1 ? '' : 'es'} the app already knows for this day${
+                    sharedForDay.unmatched.length > 0
+                      ? `, plus ${sharedForDay.unmatched.length} it could not match to a food (${sharedForDay.unmatched
+                          .slice(0, 3)
+                          .join(', ')}${sharedForDay.unmatched.length > 3 ? '…' : ''})`
+                      : ''
+                  }. Load it, then tick what was served.`
+                : 'Add the dishes your mess usually serves on this weekday once, then logging lunch takes two taps.'
+            }
             action={
-              <button type="button" class="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>
-                <IconPlus size={14} />
-                <span>Add dishes</span>
-              </button>
+              sharedForDay.ids.length > 0 ? (
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    onClick={() => saveMenu(sharedForDay.ids)}
+                  >
+                    Load {WEEKDAY_NAMES[weekday]}&apos;s menu
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>
+                    <IconPlus size={14} />
+                    <span>Add dishes</span>
+                  </button>
+                </div>
+              ) : (
+                <button type="button" class="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>
+                  <IconPlus size={14} />
+                  <span>Add dishes</span>
+                </button>
+              )
             }
           />
         ) : (
