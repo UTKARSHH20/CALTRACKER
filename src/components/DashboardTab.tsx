@@ -17,6 +17,7 @@ import { GaugeDial, WeekStrip, WeightTrendChart } from './Charts';
 import { IconArrowLeft, IconChevronRight, IconPlus } from './Icons';
 import { Card, EmptyState, fmt } from './ui';
 import { scaleMacros } from '../engine/search';
+import { messDishesFor } from '../data/messWeek';
 
 interface Props {
   logs: LogEntry[];
@@ -326,6 +327,44 @@ export function DashboardTab({
     .map((id) => foods.find((f) => f.id === id))
     .filter((f): f is FoodItem => Boolean(f));
 
+  // A first-time visitor has no saved week, and the app's week is the one thing the site was
+  // missing. When there is no menu of his own, the day comes from the shared week instead.
+  const sharedDishes = messFoods.length === 0 ? messDishesFor(weekdayIndex) : [];
+  const messRows: Array<{ key: string; name: string; unit: string; kcal: number; log: () => void }> =
+    messFoods.length > 0
+      ? messFoods.map((food) => ({
+          key: food.id,
+          name: food.name,
+          unit: food.unitLabel,
+          kcal: food.kcal,
+          log: () => logMessFood(food)
+        }))
+      : sharedDishes.map((dish, idx) => ({
+          key: `week-${idx}-${dish.name}`,
+          name: dish.name,
+          unit: dish.unit,
+          kcal: dish.kcal,
+          log: () => logMessDish(dish)
+        }));
+
+  const logMessDish = async (dish: { name: string; unit: string; kcal: number; protein: number; carbs: number; fat: number }) => {
+    await onLogItems([
+      {
+        date: today,
+        hour: new Date().getHours(),
+        foodId: `mess:${dish.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        name: dish.name,
+        unitLabel: dish.unit,
+        quantity: 1,
+        prepStyle: 'standard',
+        kcal: dish.kcal,
+        protein: dish.protein,
+        carbs: dish.carbs,
+        fat: dish.fat
+      }
+    ]);
+  };
+
   const logMessFood = async (food: FoodItem) => {
     await onLogItems([
       {
@@ -603,7 +642,7 @@ export function DashboardTab({
             </button>
           </div>
 
-          {messFoods.length === 0 ? (
+          {messRows.length === 0 ? (
             <div class="mt-2 border-t border-[var(--dash-edge-soft)] pt-3 pb-2">
               <p class="text-[12.5px] font-medium">No mess menu for today</p>
               <p class="mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">
@@ -615,22 +654,22 @@ export function DashboardTab({
             </div>
           ) : (
             <div class="mt-2">
-              {messFoods.map((food, idx) => (
+              {messRows.map((row, idx) => (
                 <div
-                  key={food.id}
+                  key={row.key}
                   class={`flex items-center gap-2 py-1.5 ${idx === 0 ? '' : 'border-t border-[var(--dash-edge-soft)]'}`}
                   style={{ minHeight: 40 }}
                 >
                   <span class="min-w-0 flex-1">
-                    <span class="block truncate text-[12px] font-medium">{food.name}</span>
+                    <span class="block truncate text-[12px] font-medium">{row.name}</span>
                     <span class="mt-0.5 block truncate text-[9.5px] text-[var(--text-muted)]">
-                      {food.unitLabel}
+                      {row.unit}
                     </span>
                   </span>
                   <span class="shrink-0 font-mono text-[10.5px] tabular-nums text-[var(--text-secondary)]">
-                    {fmt(food.kcal)}
+                    {fmt(row.kcal)}
                   </span>
-                  <button type="button" class="dash-chip" onClick={() => logMessFood(food)}>
+                  <button type="button" class="dash-chip" onClick={() => row.log()}>
                     Log
                   </button>
                 </div>
