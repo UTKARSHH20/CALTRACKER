@@ -26,11 +26,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -87,13 +90,13 @@ data class CalNavDestination(
 // there is no second timeline to fall out of step with the first. The collapse uses a stiffer,
 // more damped spring than the open, so the destination you left gets out of the way instead of
 // shrinking in lockstep with the one arriving.
-private val ExpandSpring = spring<Dp>(dampingRatio = 0.72f, stiffness = 620f, visibilityThreshold = 0.1.dp)
-private val CollapseSpring = spring<Dp>(dampingRatio = 0.95f, stiffness = 1300f, visibilityThreshold = 0.1.dp)
-private val HeightSpring = spring<Dp>(dampingRatio = 0.80f, stiffness = 700f, visibilityThreshold = 0.1.dp)
-private val IconSpring = spring<Float>(dampingRatio = 0.55f, stiffness = 700f, visibilityThreshold = 0.01f)
+private val ExpandSpring = spring<Dp>(dampingRatio = 0.66f, stiffness = 340f, visibilityThreshold = 0.1.dp)
+private val CollapseSpring = spring<Dp>(dampingRatio = 0.92f, stiffness = 700f, visibilityThreshold = 0.1.dp)
+private val HeightSpring = spring<Dp>(dampingRatio = 0.78f, stiffness = 380f, visibilityThreshold = 0.1.dp)
+private val IconSpring = spring<Float>(dampingRatio = 0.50f, stiffness = 420f, visibilityThreshold = 0.01f)
 
 private val ITEM_WIDTH = 48.dp
-private val SELECTED_WIDTH = 138.dp
+private val SELECTED_WIDTH = 146.dp
 private val ITEM_HEIGHT = 40.dp
 private val SELECTED_HEIGHT = 46.dp
 private val ICON_BOX = 22.dp
@@ -103,7 +106,7 @@ private val LABEL_TRAILING = 16.dp
 // How much wider than its own contents the pill has to be before the label is fully visible. The
 // label fades in across this slack, so at the moment its first pixel appears the pill can already
 // hold the whole word: it can never be cut by the pill on the way in.
-private val LABEL_FADE_SLACK = 16.dp
+private val LABEL_FADE_SLACK = 20.dp
 
 @Composable
 fun CalBottomNav(
@@ -211,8 +214,19 @@ private fun CalNavItem(
     val contentPx = with(density) {
         (LABEL_LEADING + ICON_BOX + LABEL_GAP + LABEL_TRAILING).roundToPx()
     } + labelWidthPx
-    val slackPx = with(density) { width.roundToPx() } - contentPx
-    val fadeSlackPx = with(density) { LABEL_FADE_SLACK.roundToPx() }.toFloat()
+    // The width the row actually gave this item, which on a narrow phone can be less than the
+    // width it asked for: the label has to fit inside what is there, not inside the target.
+    var laidOutPx by remember { mutableIntStateOf(0) }
+    val pillPx = if (laidOutPx > 0) minOf(laidOutPx, with(density) { width.roundToPx() })
+                 else with(density) { width.roundToPx() }
+    val slackPx = pillPx - contentPx
+    // Fade across the room this particular label has at rest, so a wide label and a narrow one both
+    // reach full opacity exactly as the pill settles.
+    val restSlackPx = with(density) { SELECTED_WIDTH.roundToPx() } - contentPx
+    val fadeSlackPx = minOf(
+        with(density) { LABEL_FADE_SLACK.roundToPx() },
+        maxOf(restSlackPx, 1)
+    ).toFloat()
     val labelAlpha = navLabelAlpha(selected, slackPx, fadeSlackPx)
 
     val shape = CircleShape
@@ -237,6 +251,7 @@ private fun CalNavItem(
 
     Row(
         modifier = rowModifier
+            .onSizeChanged { laidOutPx = it.width }
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
