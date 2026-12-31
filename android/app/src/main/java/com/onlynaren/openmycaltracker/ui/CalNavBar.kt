@@ -262,10 +262,14 @@ private fun CalNavItem(
     val labelAlpha = navLabelAlpha(selected, slackPx, fadeSlackPx)
 
     val shape = CircleShape
+    // The size is read before the padding, so it is the pill's own width: read after the padding it
+    // reports the content box, which made every label look 24dp tighter than it was and left the
+    // settled label at partial opacity on a narrow phone.
     val rowModifier = if (selected) {
         Modifier
             .height(height)
             .width(width)
+            .onSizeChanged { laidOutPx = it.width }
             .clip(shape)
             .background(
                 Brush.verticalGradient(
@@ -278,12 +282,12 @@ private fun CalNavItem(
         Modifier
             .height(height)
             .width(width)
+            .onSizeChanged { laidOutPx = it.width }
             .clip(shape)
     }
 
     Row(
         modifier = rowModifier
-            .onSizeChanged { laidOutPx = it.width }
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
