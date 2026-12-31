@@ -41,15 +41,18 @@ class FoodListTest {
 
     @Test
     fun importedFoodsSayWhereTheyCameFrom() {
+        // The hand-written 269 carry short tags of their own ("Label", "IFCT 2017", "Estimate").
+        // The imported blocks are the ones that must name a published source.
         val arr = read()
         var imported = 0
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            val source = o.optString("source", "")
-            if (source.isBlank()) continue
+            val id = o.getString("id")
+            if (!id.startsWith("us_") && !id.startsWith("mcd_") && !id.startsWith("bk_")) continue
             imported++
-            assertTrue("${o.getString("name")} has a vague source", source.length > 10)
+            val source = o.optString("source", "")
+            assertTrue("$id has no published source", source.length > 10)
         }
-        assertTrue("no imported foods found", imported >= 44)
+        assertTrue("no imported foods found", imported >= 70)
     }
 }
