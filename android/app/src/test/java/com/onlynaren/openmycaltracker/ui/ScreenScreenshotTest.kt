@@ -873,6 +873,30 @@ class ScreenScreenshotTest {
         assertTrue("swept $widthsChecked cases", widthsChecked > 1000)
     }
 
+    /**
+     * The settings screen, with the reminder on and at a time he has stepped to. It is the one
+     * screen whose reminder card only shows its time row when the switch is on, so the render that
+     * proves the card also has to be the switched-on one.
+     */
+    @Test
+    fun settingsWithReminderOn() {
+        render("settings-reminder") {
+            SettingsScreen(
+                settings = settings.copy(reminderEnabled = true, reminderMinuteOfDay = 20 * 60 + 30),
+                plan = plan,
+                customFoods = emptyList(),
+                onAddCustomFood = {},
+                onDeleteCustomFood = {},
+                onUpdateSettings = {},
+                onUpdatePlan = {},
+                onEditProfile = {},
+                onExportJson = { "" },
+                onExportCsv = { "" },
+                onImportJson = { _, _ -> "" }
+            )
+        }
+    }
+
     /** The floating bar with a destination open, at his width: the widest label must fit. */
     @Test
     fun navBar() {
