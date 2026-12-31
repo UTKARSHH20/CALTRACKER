@@ -1126,7 +1126,10 @@ class ScreenScreenshotTest {
             BadgesContent(
                 streaks = streaks,
                 badges = badges,
-                lastSevenDays = listOf(true, true, false, true, true, true, true),
+                lastSevenDays = listOf(
+                    DayMark("F", true), DayMark("S", true), DayMark("S", false),
+                    DayMark("M", true), DayMark("T", true), DayMark("W", true), DayMark("T", true)
+                ),
                 onDismiss = {}
             )
         }

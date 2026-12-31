@@ -369,7 +369,11 @@ class MainActivity : ComponentActivity() {
             ) {
                 if (showBadges) {
                     val lastSeven = (6 downTo 0).map { back ->
-                        loggedDates.contains(LocalDate.now().minusDays(back.toLong()).toString())
+                        val day = LocalDate.now().minusDays(back.toLong())
+                        com.onlynaren.openmycaltracker.ui.DayMark(
+                            initial = day.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()),
+                            logged = loggedDates.contains(day.toString())
+                        )
                     }
                     com.onlynaren.openmycaltracker.ui.BadgesSheet(
                         streaks = streaks,

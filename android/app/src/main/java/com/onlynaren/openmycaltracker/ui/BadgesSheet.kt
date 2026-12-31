@@ -47,7 +47,7 @@ import com.onlynaren.openmycaltracker.engine.Badge
 fun BadgesSheet(
     streaks: com.onlynaren.openmycaltracker.engine.Streaks,
     badges: List<Badge>,
-    lastSevenDays: List<Boolean>,
+    lastSevenDays: List<DayMark>,
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -66,7 +66,7 @@ fun BadgesSheet(
 internal fun BadgesContent(
     streaks: com.onlynaren.openmycaltracker.engine.Streaks,
     badges: List<Badge>,
-    lastSevenDays: List<Boolean>,
+    lastSevenDays: List<DayMark>,
     onDismiss: () -> Unit
 ) {
     val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -145,9 +145,10 @@ internal fun BadgesContent(
 
 /** The last seven days, oldest first: a filled dot for a day with a log, a hollow one for a gap. */
 @Composable
-private fun WeekStrip(days: List<Boolean>) {
+private fun WeekStrip(days: List<DayMark>) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        days.forEachIndexed { index, logged ->
+        days.forEach { mark ->
+            val logged = mark.logged
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     Modifier
@@ -168,7 +169,7 @@ private fun WeekStrip(days: List<Boolean>) {
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    weekdayInitial(index, days.size),
+                    mark.initial,
                     style = CalType.caption,
                     color = Cal.extras.textMuted
                 )
@@ -177,11 +178,8 @@ private fun WeekStrip(days: List<Boolean>) {
     }
 }
 
-private fun weekdayInitial(indexFromOldest: Int, total: Int): String {
-    val labels = listOf("M", "T", "W", "T", "F", "S", "S")
-    val offset = (7 - total).coerceAtLeast(0) + indexFromOldest
-    return labels[offset % 7]
-}
+/** One day in the strip: the initial of its real weekday, and whether anything was logged. */
+data class DayMark(val initial: String, val logged: Boolean)
 
 /** A quiet progress ring: the accent fills by how far the current run is from the longest. */
 @Composable
