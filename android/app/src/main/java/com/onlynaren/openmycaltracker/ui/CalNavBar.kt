@@ -83,6 +83,8 @@ private const val WIDTH_MS = 650
 private const val HEIGHT_MS = 650
 private const val HEIGHT_DELAY_MS = 120
 private const val LINK_MS = 700
+private val ITEM_WIDTH = 48.dp
+private val SELECTED_WIDTH = 138.dp
 
 @Composable
 fun CalBottomNav(
@@ -168,14 +170,21 @@ private fun CalNavItem(
         label = "navIconAlpha"
     )
 
+    // Beat one: width, animated as a value on this item only. animateContentSize used to
+    // re-measure the whole bar on every frame of the move; a width target keeps the layout to the
+    // two items that are actually changing.
+    val width by animateDpAsState(
+        targetValue = if (selected) SELECTED_WIDTH else ITEM_WIDTH,
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
+        else tween(WIDTH_MS, easing = WidthEasing),
+        label = "navItemWidth"
+    )
+
     val shape = CircleShape
     val rowModifier = if (selected) {
         Modifier
             .height(height)
-            .animateContentSize(
-                animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
-                else tween(WIDTH_MS, easing = WidthEasing)
-            )
+            .width(width)
             .clip(shape)
             .background(
                 Brush.verticalGradient(
@@ -187,7 +196,7 @@ private fun CalNavItem(
     } else {
         Modifier
             .height(height)
-            .width(48.dp)
+            .width(ITEM_WIDTH)
             .clip(shape)
     }
 
@@ -207,11 +216,7 @@ private fun CalNavItem(
             tint = if (selected) accent else muted.copy(alpha = iconAlpha),
             modifier = Modifier.size(if (selected) 21.dp else 22.dp)
         )
-        AnimatedVisibility(
-            visible = selected,
-            enter = fadeIn(tween(LINK_MS, delayMillis = 220, easing = LinkEasing)),
-            exit = fadeOut(tween(120))
-        ) {
+        if (selected || labelAlpha > 0.01f) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(8.dp))
                 Text(

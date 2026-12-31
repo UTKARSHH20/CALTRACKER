@@ -742,6 +742,31 @@ class ScreenScreenshotTest {
         }
     }
 
+    /** The floating bar with a destination open, at his width: the widest label must fit. */
+    @Test
+    fun navBar() {
+        render("nav-bar") {
+            Box(modifier = Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom
+                ) {
+                    CalBottomNav(
+                        currentRoute = "dashboard",
+                        destinations = listOf(
+                            CalNavDestination("dashboard", "Dashboard", Icons.Outlined.Add),
+                            CalNavDestination("log", "Log", Icons.Outlined.Add),
+                            CalNavDestination("mess", "Mess", Icons.Outlined.Add),
+                            CalNavDestination("plan", "Plan", Icons.Outlined.Add),
+                            CalNavDestination("settings", "Settings", Icons.Outlined.Add)
+                        ),
+                        onSelect = {}
+                    )
+                }
+            }
+        }
+    }
+
     /** Wednesday 30 Dec 2026, so "today" is a real weekday of the transcribed poster. */
     private val messDay = LocalDate.of(2026, 12, 30)
 
