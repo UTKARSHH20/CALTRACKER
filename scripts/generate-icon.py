@@ -7,14 +7,15 @@ zone so a round, squircle or teardrop mask never crops it. Two forms:
   launcher (draw_gauge_mark) - two arcs, thick strokes, wide gaps: still reads as a gauge at 48dp.
   in-app   (draw_gauge_mark(..., full=True)) - three arcs, for the header and splash.
 
-Colours come from the app's theme (Theme.kt): surface #1B1B18, accent #D98B3A, carbs #87AB85.
+Colours come from the app's theme (Theme.kt): surface #1B1B18 lifted to #2A2A26 for the tile, accent #D98B3A, carbs #87AB85.
 """
 import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-GROUND = (0x1B, 0x1B, 0x18)  # the app surface, a shade above the dark home screen
+PLATE = (0x2A, 0x2A, 0x26)  # the app surface lifted a shade, so the tile has an edge on a dark wallpaper
+GROUND = PLATE  # the arcs are carved with the plate colour, and the plain renders sit on it
 ACCENT = (0xD9, 0x8B, 0x3A)
 CARBS = (0x87, 0xAB, 0x85)
 LIGHT_HOME = (0xF7, 0xF6, 0xF2)

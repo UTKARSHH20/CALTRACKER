@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The launcher ground: the app's dark surface, a shade above a dark home screen so the tile keeps an edge. -->
-    <color name="ic_launcher_background">#1B1B18</color>
+    <!-- The launcher ground: the app's dark surface lifted a shade, so the tile still has an edge
+         against a dark wallpaper. Darker than this and the tile disappears into the home screen. -->
+    <color name="ic_launcher_background">#2A2A26</color>
     <!-- The app's accent, the same amber the calorie ring uses. -->
     <color name="ic_launcher_accent">#D98B3A</color>
     <!-- The second arc of the launcher gauge, the app's carbs colour. -->
