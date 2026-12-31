@@ -195,7 +195,7 @@ class ScreenScreenshotTest {
     @Test
     fun updateDialogDownloading() {
         render("update-downloading") {
-            UpdateDialog(
+            UpdateDialogContent(
                 phase = UpdatePhase.Downloading(0.42f),
                 onDownload = {},
                 onInstall = {},
@@ -208,7 +208,7 @@ class ScreenScreenshotTest {
     @Test
     fun updateDialogReady() {
         render("update-ready") {
-            UpdateDialog(
+            UpdateDialogContent(
                 phase = UpdatePhase.Ready,
                 onDownload = {},
                 onInstall = {},
