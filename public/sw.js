@@ -1,4 +1,7 @@
 const CACHE_NAME = 'openmycaltracker-dev';
+// The service worker can be served from a subpath (GitHub Pages project sites), so every
+// absolute path is derived from its own scope rather than assumed to be at the site root.
+const BASE = new URL(self.registration.scope).pathname;
 const PRECACHE_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -27,8 +30,8 @@ self.addEventListener('fetch', (event) => {
   // Network-first for HTML/navigation so new deployments appear on reload.
   const isNav =
     event.request.mode === 'navigate' ||
-    url.pathname === '/' ||
-    url.pathname === '/index.html';
+    url.pathname === BASE ||
+    url.pathname === BASE + 'index.html';
 
   if (isNav) {
     event.respondWith(

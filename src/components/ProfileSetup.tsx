@@ -91,7 +91,7 @@ export function ProfileSetup({ plan, initialWeightKg, isModal, onSave, onCancel 
       <div>
         {!isModal && (
           <div class="flex items-center gap-2 mb-5">
-            <img src="/icon.svg" alt="" class="w-7 h-7 rounded-lg" />
+            <img src="icon.svg" alt="" class="w-7 h-7 rounded-lg" />
             <span class="text-[15px] font-semibold tracking-[-0.01em]">CALTRACKER</span>
           </div>
         )}

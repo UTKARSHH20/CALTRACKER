@@ -368,7 +368,7 @@ export function App() {
       <header class="hidden md:block sticky top-0 z-30 bg-[var(--bg)]/95 backdrop-blur border-b border-[var(--border)]">
         <div class={`${widthClass} mx-auto px-6 h-16 flex items-center justify-between gap-4`}>
           <div class="flex items-center gap-2.5">
-            <img src="/icon.svg" alt="" class="w-6 h-6 rounded-md" />
+            <img src="icon.svg" alt="" class="w-6 h-6 rounded-md" />
             <span class="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
               CALTRACKER
             </span>

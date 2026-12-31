@@ -6,15 +6,19 @@ import preact from '@preact/preset-vite';
 import tailwindcss from '@tailwindcss/vite';
 
 function swPrecachePlugin(): Plugin {
+  let base = '/';
   return {
     name: 'sw-precache-manifest',
     apply: 'build',
+    configResolved(config) {
+      base = config.base.endsWith('/') ? config.base : config.base + '/';
+    },
     closeBundle() {
       const distDir = path.resolve('dist');
       const swPath = path.join(distDir, 'sw.js');
       if (!fs.existsSync(swPath)) return;
 
-      const urls = ['/'];
+      const urls = [base];
       const hash = crypto.createHash('sha256');
       const walk = (dir: string) => {
         const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
@@ -23,8 +27,8 @@ function swPrecachePlugin(): Plugin {
           if (entry.isDirectory()) {
             walk(full);
           } else {
-            const rel = '/' + path.relative(distDir, full).replace(/\\/g, '/');
-            if (rel === '/sw.js' || rel === '/_headers') continue;
+            const rel = base + path.relative(distDir, full).replace(/\\/g, '/');
+            if (rel === base + 'sw.js' || rel === base + '_headers') continue;
             urls.push(rel);
             hash.update(rel);
             hash.update(fs.readFileSync(full));
