@@ -221,11 +221,19 @@ class PerfBenchTest {
         prefs.edit().putString("logs", arr.toString()).apply()
         val store = LocalStore(context)
 
-        val foodTimes = (1..5).map {
+        // Cold: a fresh store each time, so the parse is paid. Warm: the cached list, which is what
+        // every call after the first one costs.
+        val coldFoodTimes = (1..5).map {
+            val s = System.nanoTime()
+            LocalStore(context).loadFoods()
+            (System.nanoTime() - s) / 1_000_000
+        }.sorted()
+        val warmFoodTimes = (1..5).map {
             val s = System.nanoTime()
             store.loadFoods()
             (System.nanoTime() - s) / 1_000_000
         }.sorted()
+        val foodTimes = coldFoodTimes
         val logTimes = (1..5).map {
             val s = System.nanoTime()
             store.loadLogs()
@@ -233,7 +241,8 @@ class PerfBenchTest {
         }.sorted()
         val bytes = arr.toString().toByteArray().size
         println(
-            "PERF dataload: foods=${foodTimes[2]}ms logs900=${logTimes[2]}ms logsJson=${bytes / 1024}KB"
+            "PERF dataload: foods=${foodTimes[2]}ms warmFoods=${warmFoodTimes[2]}ms " +
+                "logs900=${logTimes[2]}ms logsJson=${bytes / 1024}KB"
         )
     }
 
