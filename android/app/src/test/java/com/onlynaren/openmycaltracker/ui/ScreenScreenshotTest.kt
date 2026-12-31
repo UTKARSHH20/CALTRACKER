@@ -2,7 +2,13 @@ package com.onlynaren.openmycaltracker.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -1082,22 +1088,11 @@ class ScreenScreenshotTest {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+                    .background(MaterialTheme.colorScheme.background)
                     .navigationBarsPadding()
                     .imePadding()
                     .padding(horizontal = 20.dp, vertical = 18.dp)
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        CalEyebrow("Photo scan")
-                        Text("Check the list", style = CalType.title, color = Cal.text)
-                    }
-                    Text("x", style = CalType.title, color = Cal.muted)
-                }
-                Spacer(Modifier.height(14.dp))
                 ReviewStage(
                     items = items,
                     onToggle = {},
