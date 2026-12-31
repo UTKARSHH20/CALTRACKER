@@ -116,7 +116,9 @@ object Reminders {
             "Nothing logged yet today. A minute now beats guessing later."
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher)
+            // The monochrome gauge: a notification icon is drawn as a single-colour silhouette,
+            // so the full-colour launcher tile would lose its shape here.
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle("CALTRACKER")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
