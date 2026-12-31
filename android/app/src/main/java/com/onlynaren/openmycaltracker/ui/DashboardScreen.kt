@@ -318,10 +318,11 @@ fun DashboardScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CalEyebrow("Today's intake")
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            // The header above already says "Nothing logged" on an empty day; the
+                            // card only adds the count once there is one to add.
+                            if (todayLogs.isNotEmpty()) {
                                 Text(
-                                    text = if (todayLogs.isEmpty()) "Nothing logged"
-                                    else "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"}",
+                                    text = "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"}",
                                     style = CalType.caption,
                                     color = Cal.extras.textMuted
                                 )
@@ -515,8 +516,9 @@ fun DashboardScreen(
                                     else "$relativeSyncText · $healthSourceLabel",
                                     style = CalType.caption,
                                     color = Cal.extras.textMuted,
-                                    // One line, always: a long source name must not reshape the card.
-                                    maxLines = 1,
+                                    // Two lines: a long source name ("Fitbit on your Pixel") was
+                                    // being cut mid-word at 390dp on one.
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }

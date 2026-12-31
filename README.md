@@ -2,7 +2,7 @@
 
 # CALTRACKER
 
-**A calorie and macro tracker built around Indian portions: katoris, thalis and the hostel mess menu, not barcodes.**
+**A calorie and macro tracker built around Indian portions: katoris, thalis and the hostel mess menu, with a barcode scan and a label photo for the packet when there is one.**
 
 [![Preact](https://img.shields.io/badge/Preact-10-673AB8?logo=preact&logoColor=white)](#stack)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)](#stack)
@@ -17,7 +17,7 @@
 
 </div>
 
-Most trackers assume packaged food and a barcode. This one assumes a katori of sambar, a plate of mess rice, and a dish that costs more calories in a restaurant than at home. No server, no account, no analytics.
+Most trackers assume packaged food. This one assumes a katori of sambar, a plate of mess rice, and a dish that costs more calories in a restaurant than at home, and it still reads a barcode or a label photo when the food does come in a packet. No server, no account, no analytics.
 
 ## Features
 
@@ -31,6 +31,8 @@ Most trackers assume packaged food and a barcode. This one assumes a katori of s
 | **Adaptive TDEE** | Maintenance recalculated from intake and weight trend after 10 days and 3 weigh-ins. |
 | **EWMA weight trend** | Smoothed line with 3 / 7 / 14 / 30 / 90-day deltas, so water swings don't read as fat. |
 | **Fasting · water · burn** | 16h timer, 250 ml water steps, manual activity or Health Connect. |
+| **Barcode scan** | Point the camera at a packet. The barcode model ships inside the APK, so a scan works with the network off. |
+| **Label photo** | Photograph a nutrition label; the reader fills the macros and you correct anything it got wrong. |
 | **Custom foods** | Paste a nutrition label; the parser fills name, serving and all four macros. |
 | **Backups** | JSON, CSV, and passphrase-encrypted AES-GCM export. Imports are validated first. |
 | **Offline PWA** | Service worker precache, so it opens and logs with no network. |

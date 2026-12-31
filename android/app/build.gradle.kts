@@ -28,6 +28,13 @@ android {
         targetSdk = 35
         versionCode = buildVersionCode
         versionName = buildVersionName
+
+        // ML Kit's barcode scanner ships a native library per ABI, and two of the four are for
+        // emulators and Chromebooks, not phones. Shipping only the ARM ABIs takes about 11 MB of
+        // native code out of the APK; every Android phone that can run this app is arm64 or armv7.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
@@ -43,8 +50,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 and the resource shrinker. Without them the APK carried the whole of Compose and
+            // every icon in material-icons-extended (this app uses sixteen), and the dex alone was
+            // 48 MB. See proguard-rules.pro for the few things that must survive.
+            isMinifyEnabled = true
+            isShrinkResources = true
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }

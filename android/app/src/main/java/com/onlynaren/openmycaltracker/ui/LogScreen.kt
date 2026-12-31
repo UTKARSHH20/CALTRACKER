@@ -359,12 +359,18 @@ fun LogScreen(
                                 color = Cal.extras.textMuted,
                                 modifier = Modifier.width(92.dp)
                             )
-                            Text(
-                                "Nothing logged",
-                                style = CalType.caption,
-                                color = Cal.extras.textMuted,
-                                modifier = Modifier.weight(1f)
-                            )
+                            if (dayLogs.isEmpty()) {
+                                // The empty state above already says the day is empty; four more
+                                // copies of it read as noise, so the row just offers the Add.
+                                Spacer(Modifier.weight(1f))
+                            } else {
+                                Text(
+                                    "Nothing logged",
+                                    style = CalType.caption,
+                                    color = Cal.extras.textMuted,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                             Text(
                                 "Add",
                                 style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
