@@ -192,6 +192,49 @@ class ScreenScreenshotTest {
     }
 
     /**
+     * A workout day, at his own plan's numbers. The plan's 2,279 kcal is the workout figure and a
+     * rest day takes 12% off it to 2,006; before this was fixed the workout day read 2,552, a third
+     * number next to the plan screen's 2,279.
+     */
+    @Test
+    fun dashboardWorkoutDay() {
+        render("dashboard-workout-day") {
+            DashboardScreen(
+                logs = logs,
+                dayMeta = listOf(
+                    DayMeta(
+                        date = today,
+                        dayType = "workout",
+                        waterMl = 750,
+                        activeBurnedKcal = 320,
+                        totalBurnedKcal = 2100,
+                        steps = 6420
+                    )
+                ),
+                weights = weights,
+                foods = listOf(idli, sambar, dosa),
+                plan = PlanConfig(
+                    targetCalories = 2279,
+                    targetProtein = 150,
+                    targetFat = 62,
+                    targetCarbs = 250,
+                    profile = UserProfile()
+                ),
+                settings = settings,
+                onSaveWeight = {},
+                onSaveActivity = { _, _, _ -> },
+                onSyncHealthConnect = {},
+                healthStatusText = null,
+                onRunCheckIn = {},
+                onOpenLog = {},
+                onOpenMess = {},
+                onOpenSettings = {},
+                healthSourceLabel = "Google Health"
+            )
+        }
+    }
+
+    /**
      * The bottom of the dashboard inside the app shell, scrolled to its last item: the check that
      * the floating button never sits on the last card and that the band under it is only as tall
      * as the button needs. Mirrors the Scaffold, navigation bar and button in MainActivity, and
