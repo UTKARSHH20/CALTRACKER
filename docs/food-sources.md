@@ -43,3 +43,6 @@ Each entry's `source` field reads `USDA FoodData Central, SR Legacy (public doma
   decimal error in the published chart, and a few items' energy disagrees with their own macros by
   more than 15% (fried wings, choco lava cake). Nothing was repaired by hand.
 - Reproduce: `python3 scripts/import-brand-foods.py`.
+- Left out on purpose: Desi Dragon Burger. The booklet prints 323.72 kcal beside macros that add up to
+  249 kcal, a 30% gap, and the repo's own validator rejects a row that disagrees with itself. Nothing
+  was adjusted to make it pass.

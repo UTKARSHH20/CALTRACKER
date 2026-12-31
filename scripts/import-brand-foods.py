@@ -14,6 +14,9 @@ from pathlib import Path
 
 MCD_SOURCE = "McDonald's India product nutritional information booklet (per serve)"
 MCD_URL = "https://mcdindia.com/wp-content/uploads/2025/12/product-nutritional-information-bookletpdf.pdf"
+# Left out of the McDonald's block: Desi Dragon Burger. The booklet prints 323.72 kcal beside macros
+# that come to 249 kcal, a 30% gap, and the repo's food validator rejects a row that disagrees with
+# itself. Nothing was adjusted to make it pass.
 
 # name, aliases, serve grams, kcal, protein, carbs, fat  - all per serve, from the booklet
 BLOCK = [
@@ -26,7 +29,6 @@ BLOCK = [
     ("McEgg Burger", ["mcegg", "egg burger"], 115, 263, 12.0, 31.0, 10.0),
     ("Filet-O-Fish Burger", ["filet o fish", "fish burger"], 136, 345, 15.4, 38.9, 14.2),
     ("Butter Paneer Grilled Burger", ["butter paneer burger"], 142, 382, 12.9, 44.1, 17.2),
-    ("Desi Dragon Burger", ["desi dragon"], 140, 324, 6.3, 41.2, 6.6),
     ("Veg McMuffin", ["veg mcmuffin", "mcmuffin"], 119, 303, 10.2, 38.9, 11.8),
     ("Pizza Puff", ["pizza mc puff", "mcpuff"], 87, 225, 5.5, 24.8, 11.4),
 ]
