@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.onlynaren.openmycaltracker.data.AppSettings
 import com.onlynaren.openmycaltracker.data.DayMeta
+import com.onlynaren.openmycaltracker.engine.cycledDayTargets
 import com.onlynaren.openmycaltracker.data.LogEntry
 import com.onlynaren.openmycaltracker.data.PlanConfig
 import java.time.LocalDate
@@ -101,6 +102,7 @@ fun LogScreen(
         dayMeta.find { it.date == selectedDate } ?: DayMeta(selectedDate)
     }
 
+    val dayTargets = remember(plan, meta.dayType) { cycledDayTargets(plan, meta.dayType) }
     val totalKcal = dayLogs.sumOf { it.kcal }
     val totalP = dayLogs.sumOf { it.protein }.roundToInt()
     val totalF = dayLogs.sumOf { it.fat }.roundToInt()
@@ -261,7 +263,7 @@ fun LogScreen(
                             Text("${animatedCount(totalKcal)}", style = CalType.title, color = Cal.text)
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                "/ ${plan.targetCalories} kcal",
+                                "/ ${dayTargets.kcal} kcal",
                                 style = CalType.sub,
                                 color = Cal.secondaryText,
                                 modifier = Modifier.padding(bottom = 2.dp)
@@ -275,7 +277,7 @@ fun LogScreen(
                     }
                     CalMeter(
                         value = totalKcal.toDouble(),
-                        max = plan.targetCalories.toDouble(),
+                        max = dayTargets.kcal.toDouble(),
                         color = Cal.accent,
                         height = 6.dp
                     )

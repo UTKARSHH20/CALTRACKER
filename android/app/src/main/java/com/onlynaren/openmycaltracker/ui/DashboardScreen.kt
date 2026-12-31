@@ -62,6 +62,8 @@ import com.onlynaren.openmycaltracker.data.PlanConfig
 import com.onlynaren.openmycaltracker.data.WeightEntry
 import com.onlynaren.openmycaltracker.engine.computeAdaptiveExpenditure
 import com.onlynaren.openmycaltracker.engine.computeTrendWeights
+import com.onlynaren.openmycaltracker.engine.DayTargets
+import com.onlynaren.openmycaltracker.engine.cycledDayTargets
 import java.time.format.DateTimeFormatter
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -98,6 +100,8 @@ fun DashboardScreen(
     onAddFood: () -> Unit = {},
     // Which app the activity figures came from, once a sync has told us.
     healthSourceLabel: String? = null,
+    // Flipping the day between a rest day and a workout day, the way the web build does.
+    onSetDayType: (String) -> Unit = {},
     // The day the screen shows. Injectable so a render can pin a date the calendar has not
     // reached yet; the app always passes nothing and gets today.
     today: LocalDate = LocalDate.now()
@@ -110,7 +114,11 @@ fun DashboardScreen(
     }
     val todayLogs = remember(logs, todayKey) { logs.filter { it.date == todayKey } }
     val todayKcal = todayLogs.sumOf { it.kcal }
-    val remaining = plan.targetCalories - todayKcal
+    val dayType = remember(dayMeta, todayKey) {
+        dayMeta.find { it.date == todayKey }?.dayType ?: "rest"
+    }
+    val targets = remember(plan, dayType) { cycledDayTargets(plan, dayType) }
+    val remaining = targets.kcal - todayKcal
     val todayProtein = todayLogs.sumOf { it.protein }
     val todayFat = todayLogs.sumOf { it.fat }
     val todayCarbs = todayLogs.sumOf { it.carbs }
@@ -243,6 +251,10 @@ fun DashboardScreen(
             )
         }
 
+        item {
+            DayTypeToggle(dayType = dayType, targets = targets, onSet = onSetDayType)
+        }
+
         if (showWeighIn) {
             item {
                 DashCard {
@@ -295,8 +307,8 @@ fun DashboardScreen(
                         Text("Your log starts empty", style = CalType.title, color = Cal.text)
                         Text(
                             "Log what you eat and this screen becomes your daily target, weekly trend and " +
-                                "adaptive burn. Your targets are already set to ${plan.targetCalories} kcal " +
-                                "and ${plan.targetProtein} g protein.",
+                                "adaptive burn. Your targets are already set to ${targets.kcal} kcal " +
+                                "and ${targets.protein} g protein.",
                             style = CalType.sub,
                             color = Cal.secondaryText
                         )
@@ -330,22 +342,22 @@ fun DashboardScreen(
                         }
                         DashGauge(
                             eaten = animatedCount(todayKcal),
-                            target = plan.targetCalories,
+                            target = targets.kcal,
                             protein = todayProtein,
-                            proteinTarget = plan.targetProtein.toDouble(),
+                            proteinTarget = targets.protein.toDouble(),
                             fat = todayFat,
-                            fatTarget = plan.targetFat.toDouble(),
+                            fatTarget = targets.fat.toDouble(),
                             carbs = todayCarbs,
-                            carbsTarget = plan.targetCarbs.toDouble(),
+                            carbsTarget = targets.carbs.toDouble(),
                             remaining = remaining
                         )
                         DashMacroStrip(
                             protein = todayProtein,
-                            proteinTarget = plan.targetProtein.toDouble(),
+                            proteinTarget = targets.protein.toDouble(),
                             fat = todayFat,
-                            fatTarget = plan.targetFat.toDouble(),
+                            fatTarget = targets.fat.toDouble(),
                             carbs = todayCarbs,
-                            carbsTarget = plan.targetCarbs.toDouble()
+                            carbsTarget = targets.carbs.toDouble()
                         )
                         Row(
                             modifier = Modifier
@@ -392,7 +404,7 @@ fun DashboardScreen(
                     ) {
                         Text("This week", style = CalType.headline, color = Cal.text)
                         Text(
-                            "Target ${plan.targetCalories} kcal",
+                            "Target ${targets.kcal} kcal",
                             style = CalType.caption,
                             color = Cal.secondaryText
                         )
@@ -401,7 +413,7 @@ fun DashboardScreen(
                     if (weekValues.all { it == 0 }) {
                         CalEmptyState(
                             title = "No meals logged this week",
-                            body = "Bars appear here as you log. Your daily target is ${plan.targetCalories} kcal.",
+                            body = "Bars appear here as you log. Your daily target is ${targets.kcal} kcal.",
                             action = {
                                 CalButton(
                                     label = "Log a meal",
@@ -416,7 +428,7 @@ fun DashboardScreen(
                             values = weekValues,
                             days = weekDays,
                             today = today,
-                            target = plan.targetCalories,
+                            target = targets.kcal,
                             selected = weekSelection,
                             onSelect = { picked ->
                                 weekSelection = if (picked == weekSelection) null else picked
@@ -445,7 +457,7 @@ fun DashboardScreen(
                                 day = day,
                                 kcal = kcalByDate[day.toString()] ?: 0,
                                 entries = entriesByDate[day.toString()] ?: 0,
-                                target = plan.targetCalories,
+                                target = targets.kcal,
                                 burn = burnByDate[day.toString()] ?: 0,
                                 onClose = { weekSelection = null }
                             )
@@ -892,3 +904,37 @@ private fun WeekDayStat(
     }
 }
 
+
+/**
+ * Rest day or workout day, and what that does to the number.
+ *
+ * The web build has carried this on the dashboard and the log since carb cycling; Android had the
+ * field and never used it, so the app told him he had 2,279 kcal of room on a day the web called
+ * 2,006. One tap flips the day, and the figure moves with it.
+ */
+@Composable
+private fun DayTypeToggle(dayType: String, targets: DayTargets, onSet: (String) -> Unit) {
+    val workout = dayType == "workout"
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(Cal.accent.copy(alpha = 0.12f))
+                .clickable { onSet(if (workout) "rest" else "workout") }
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (workout) "Workout day" else "Rest day",
+                style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
+                color = Cal.accent
+            )
+            Spacer(Modifier.width(6.dp))
+            Text("${targets.kcal} kcal", style = CalType.caption, color = Cal.extras.textMuted)
+        }
+    }
+}

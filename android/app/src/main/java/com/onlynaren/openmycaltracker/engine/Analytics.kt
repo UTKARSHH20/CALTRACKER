@@ -183,3 +183,28 @@ fun computeAdaptiveExpenditure(
     }
     return Triple(blended, validIntakes.size, true)
 }
+
+/** A day's targets, after the rest/workout swing. */
+data class DayTargets(val kcal: Int, val protein: Int, val fat: Int, val carbs: Int)
+
+/**
+ * The plan's targets for a rest or a workout day.
+ *
+ * The web build has had this since the carb-cycling pass: the plan's own numbers are the workout
+ * day, and a rest day takes 12% off the calories with the carbs following at 4 kcal a gram, floored
+ * at 1,200 kcal. Android had the field on [DayMeta] and nothing read it, so the app showed the
+ * workout figure on every day and disagreed with the web on rest days (2,279 against 2,006). Same
+ * rule here, so all three screens agree.
+ */
+fun cycledDayTargets(plan: PlanConfig, dayType: String): DayTargets {
+    val base = DayTargets(plan.targetCalories, plan.targetProtein, plan.targetFat, plan.targetCarbs)
+    if (!plan.carbCycling) return base
+    val delta = (plan.targetCalories * 0.12).roundToInt()
+    return if (dayType == "workout") {
+        base.copy(kcal = base.kcal + delta, carbs = base.carbs + (delta / 4.0).roundToInt())
+    } else {
+        val rest = max(1200, plan.targetCalories - delta)
+        val drop = plan.targetCalories - rest
+        base.copy(kcal = rest, carbs = max(30, base.carbs - (drop / 4.0).roundToInt()))
+    }
+}

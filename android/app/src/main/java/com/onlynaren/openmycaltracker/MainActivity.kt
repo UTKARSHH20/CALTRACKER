@@ -134,6 +134,15 @@ class MainActivity : ComponentActivity() {
             // re-reads when something actually changed.
             var healthChangesToken by remember { mutableStateOf<String?>(null) }
 
+            // A rest day or a workout day, stored on the day itself so the dashboard, the log and
+            // the week all read the same figure.
+            fun setDayType(date: String, type: String) {
+                val existing = dayMeta.find { it.date == date } ?: DayMeta(date)
+                val updated = dayMeta.filterNot { it.date == date } + existing.copy(dayType = type)
+                dayMeta = updated
+                store.saveDayMeta(updated)
+            }
+
             fun saveActivity(date: String, active: Int, total: Int, steps: Int, manual: Boolean) {
                 val existing = dayMeta.find { it.date == date } ?: DayMeta(date)
                 val updated = dayMeta.filterNot { it.date == date } +
@@ -477,6 +486,7 @@ class MainActivity : ComponentActivity() {
                         composable("dashboard") {
                             DashboardScreen(
                                 onAddFood = { quickLogHour = LocalTime.now().hour },
+                                onSetDayType = { type -> setDayType(selectedDate, type) },
                                 logs = logs,
                                 dayMeta = dayMeta,
                                 weights = weights,
