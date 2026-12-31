@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,6 +98,9 @@ private val IconSpring = spring<Float>(dampingRatio = 0.50f, stiffness = 420f, v
 
 private val ITEM_WIDTH = 48.dp
 private val SELECTED_WIDTH = 146.dp
+// The narrowest a pill may be: wide enough for "Dashboard" at 14sp plus its padding. Below this
+// the destinations give up width instead, so the label always has room to arrive in.
+private val MIN_PILL_WIDTH = 140.dp
 private val ITEM_HEIGHT = 40.dp
 private val SELECTED_HEIGHT = 46.dp
 private val ICON_BOX = 22.dp
@@ -129,6 +133,15 @@ fun CalBottomNav(
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
+        // The pill and the destinations have to add up to the width of the bar on every phone. On a
+        // 360dp screen the fixed sizes did not: the row squeezed the last destination, and a pill
+        // that is squeezed cannot hold its label. So the widths are solved for the space instead -
+        // the pill keeps at least MIN_PILL_WIDTH and the destinations share what is left.
+        BoxWithConstraints {
+        val available = maxWidth - 14.dp
+        val gaps = (destinations.size - 1).coerceAtLeast(1)
+        val itemWidth = minOf(ITEM_WIDTH, (available - MIN_PILL_WIDTH) / gaps).coerceAtLeast(40.dp)
+        val selectedWidth = minOf(SELECTED_WIDTH, available - itemWidth * gaps)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -153,9 +166,12 @@ fun CalBottomNav(
                     selected = currentRoute == destination.route,
                     reduceMotion = reduce,
                     sheen = sheen,
+                    itemWidth = itemWidth,
+                    selectedWidth = selectedWidth,
                     onClick = { onSelect(destination.route) }
                 )
             }
+        }
         }
     }
 }
@@ -166,6 +182,8 @@ private fun CalNavItem(
     selected: Boolean,
     reduceMotion: Boolean,
     sheen: Color,
+    itemWidth: Dp,
+    selectedWidth: Dp,
     onClick: () -> Unit
 ) {
     val accent = Cal.accent
@@ -174,7 +192,7 @@ private fun CalNavItem(
     val density = LocalDensity.current
 
     val width by animateDpAsState(
-        targetValue = if (selected) SELECTED_WIDTH else ITEM_WIDTH,
+        targetValue = if (selected) selectedWidth else itemWidth,
         animationSpec = if (reduceMotion) androidx.compose.animation.core.snap<Dp>()
         else if (selected) ExpandSpring else CollapseSpring,
         label = "navItemWidth"
@@ -222,7 +240,7 @@ private fun CalNavItem(
     val slackPx = pillPx - contentPx
     // Fade across the room this particular label has at rest, so a wide label and a narrow one both
     // reach full opacity exactly as the pill settles.
-    val restSlackPx = with(density) { SELECTED_WIDTH.roundToPx() } - contentPx
+    val restSlackPx = with(density) { selectedWidth.roundToPx() } - contentPx
     val fadeSlackPx = minOf(
         with(density) { LABEL_FADE_SLACK.roundToPx() },
         maxOf(restSlackPx, 1)
