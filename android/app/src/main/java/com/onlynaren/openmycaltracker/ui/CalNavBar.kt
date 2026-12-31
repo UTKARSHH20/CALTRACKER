@@ -104,9 +104,9 @@ private val MIN_PILL_WIDTH = 140.dp
 private val ITEM_HEIGHT = 40.dp
 private val SELECTED_HEIGHT = 46.dp
 private val ICON_BOX = 22.dp
-private val LABEL_LEADING = 14.dp
+private val LABEL_LEADING = 12.dp
 private val LABEL_GAP = 8.dp
-private val LABEL_TRAILING = 16.dp
+private val LABEL_TRAILING = 12.dp
 // How much wider than its own contents the pill has to be before the label is fully visible. The
 // label fades in across this slack, so at the moment its first pixel appears the pill can already
 // hold the whole word: it can never be cut by the pill on the way in.
@@ -126,6 +126,11 @@ fun CalBottomNav(
     val edge = if (isDark) Color(0x1FFFFFFF) else Color(0x14181816)
     val sheen = if (isDark) Color(0x14FFFFFF) else Color(0xF2FFFFFF)
     val reduce = rememberReduceMotion()
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val labelStyle = remember {
+        CalType.caption.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+    }
 
     Box(
         modifier = modifier
@@ -135,13 +140,22 @@ fun CalBottomNav(
     ) {
         // The pill and the destinations have to add up to the width of the bar on every phone. On a
         // 360dp screen the fixed sizes did not: the row squeezed the last destination, and a pill
-        // that is squeezed cannot hold its label. So the widths are solved for the space instead -
-        // the pill keeps at least MIN_PILL_WIDTH and the destinations share what is left.
+        // that is squeezed cannot hold its label. So the widths are solved for the space, and the
+        // pill is sized from the widest label actually in the bar rather than from a constant -
+        // a hard-coded 146dp was 1dp short of "Settings" on a 360dp screen, which is enough for the
+        // label to stay hidden.
         BoxWithConstraints {
         val available = maxWidth - 14.dp
         val gaps = (destinations.size - 1).coerceAtLeast(1)
-        val itemWidth = minOf(ITEM_WIDTH, (available - MIN_PILL_WIDTH) / gaps).coerceAtLeast(40.dp)
-        val selectedWidth = minOf(SELECTED_WIDTH, available - itemWidth * gaps)
+        val widestLabel = with(density) {
+            destinations.maxOf { d ->
+                measurer.measure(text = d.label, style = labelStyle, maxLines = 1).size.width.toDp()
+            }
+        }
+        val pillNeeded = widestLabel + LABEL_LEADING + ICON_BOX + LABEL_GAP + LABEL_TRAILING + 10.dp
+        val itemWidth = minOf(ITEM_WIDTH, (available - pillNeeded) / gaps).coerceAtLeast(38.dp)
+        val roomForPill = available - itemWidth * gaps
+        val selectedWidth = maxOf(pillNeeded, minOf(SELECTED_WIDTH, roomForPill))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
