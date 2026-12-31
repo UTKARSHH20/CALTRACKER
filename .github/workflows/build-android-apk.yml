@@ -154,6 +154,27 @@ jobs:
           draft: false
           prerelease: false
 
+      # build-latest is overwritten by every build, so without this there is no way back to the
+      # previous version if a new one misbehaves. Each build also keeps its own release, tagged with
+      # its version, and that one is never overwritten.
+      - name: Keep this build as a versioned release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.2.${{ github.run_number }}
+          name: CALTRACKER 0.2.${{ github.run_number }}
+          body: |
+            Version `0.2.${{ github.run_number }}`, versionCode `${{ github.run_number }}`, built from
+            commit `${{ github.sha }}`.
+
+            This release stays here so a previous version can be downloaded again if a newer one
+            misbehaves. `build-latest` is the one the app's updater reads and always points at the
+            newest build.
+          files: ${{ env.APK_ASSET_NAME }}
+          make_latest: 'false'
+          draft: false
+          prerelease: false
+
       - name: Remove legacy debug APK assets from every release
         if: github.ref == 'refs/heads/main'
         env:
