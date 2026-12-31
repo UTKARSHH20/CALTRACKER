@@ -236,4 +236,59 @@ class PerfBenchTest {
             "PERF dataload: foods=${foodTimes[2]}ms logs900=${logTimes[2]}ms logsJson=${bytes / 1024}KB"
         )
     }
+
+    /**
+     * Where the single SharedPreferences JSON blob actually breaks, measured instead of guessed.
+     *
+     * Everything the app owns is one JSON string in one preference: every food, every log entry,
+     * every weight, the mess menu. Each save rewrites all of it and each load parses all of it. At
+     * 900 entries that is a few milliseconds, which is why it has been fine. This walks the size up
+     * to 12,000 entries - roughly ten years of six entries a day - and prints the load and save
+     * cost at each step, so the decision to move to a database rests on a number.
+     *
+     * Not a pass/fail test: it measures and prints.
+     */
+    @Test
+    fun dataLoadGrowth() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences("openmycaltracker_store", android.content.Context.MODE_PRIVATE)
+
+        for (count in listOf(900, 3_000, 6_000, 12_000)) {
+            val arr = JSONArray()
+            heavyLogs.take(count).forEach { l -> arr.put(logJson(l)) }
+            // heavyLogs only holds 900, so the larger sizes repeat them on distinct dates.
+            var i = heavyLogs.size
+            while (i < count) {
+                val base = heavyLogs[i % heavyLogs.size]
+                val day = LocalDate.parse(base.date).plusDays((i / heavyLogs.size).toLong()).toString()
+                arr.put(logJson(base.copy(id = "g$i", date = day)))
+                i++
+            }
+            prefs.edit().putString("logs", arr.toString()).apply()
+            val store = LocalStore(context)
+
+            val loadTimes = (1..5).map {
+                val s = System.nanoTime()
+                store.loadLogs()
+                (System.nanoTime() - s) / 1_000_000
+            }.sorted()
+            val saveTimes = (1..5).map {
+                val s = System.nanoTime()
+                store.saveLogs(store.loadLogs())
+                (System.nanoTime() - s) / 1_000_000
+            }.sorted()
+            val kb = arr.toString().toByteArray().size / 1024
+            println(
+                "PERF growth: logs=$count json=${kb}KB load=${loadTimes[2]}ms save=${saveTimes[2]}ms"
+            )
+        }
+    }
+
+    private fun logJson(l: LogEntry): JSONObject = JSONObject().apply {
+        put("id", l.id); put("date", l.date); put("hour", l.hour)
+        put("foodId", l.foodId); put("name", l.name); put("unitLabel", l.unitLabel)
+        put("quantity", l.quantity); put("prepStyle", l.prepStyle); put("kcal", l.kcal)
+        put("protein", l.protein); put("carbs", l.carbs); put("fat", l.fat)
+        put("fiber", l.fiber); put("createdAt", l.createdAt)
+    }
 }
