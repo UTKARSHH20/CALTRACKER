@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.health.connect.client.PermissionController
@@ -61,6 +62,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.onlynaren.openmycaltracker.data.ApkUpdater
 import com.onlynaren.openmycaltracker.data.DayMeta
 import com.onlynaren.openmycaltracker.data.CsvExport
 import com.onlynaren.openmycaltracker.data.HealthConnectManager
@@ -79,6 +81,8 @@ import com.onlynaren.openmycaltracker.ui.DashboardScreen
 import com.onlynaren.openmycaltracker.ui.LogScreen
 import com.onlynaren.openmycaltracker.ui.MessScreen
 import com.onlynaren.openmycaltracker.ui.OpenMyCalTrackerTheme
+import com.onlynaren.openmycaltracker.ui.UpdateDialog
+import com.onlynaren.openmycaltracker.ui.UpdatePhase
 import com.onlynaren.openmycaltracker.ui.rememberReduceMotion
 import com.onlynaren.openmycaltracker.ui.PlanScreen
 import com.onlynaren.openmycaltracker.ui.ProfileSetupScreen
@@ -127,6 +131,21 @@ class MainActivity : ComponentActivity() {
             var showEditProfile by remember { mutableStateOf(false) }
             var messStartOnToday by remember { mutableStateOf(false) }
             var availableUpdateAt by remember { mutableStateOf<String?>(null) }
+            // The in-app update: the download id while it runs, and what the dialog is showing.
+            var updateDownloadId by remember { mutableStateOf<Long?>(null) }
+            var updatePhase by remember { mutableStateOf<UpdatePhase>(UpdatePhase.Offer) }
+
+            // Follow the download until it settles. Polling rather than a broadcast receiver keeps
+            // the state in one place and survives the dialog being dismissed and reopened.
+            LaunchedEffect(updateDownloadId) {
+                val id = updateDownloadId ?: return@LaunchedEffect
+                while (true) {
+                    val (fraction, running) = ApkUpdater.progress(applicationContext, id)
+                    updatePhase = if (running) UpdatePhase.Downloading(fraction) else UpdatePhase.Ready
+                    if (!running) break
+                    delay(400)
+                }
+            }
 
             val navController = rememberNavController()
             val snackbarHostState = remember { SnackbarHostState() }
@@ -308,7 +327,7 @@ class MainActivity : ComponentActivity() {
                     val lastUpdateMs = runCatching {
                         packageManager.getPackageInfo(packageName, 0).lastUpdateTime
                     }.getOrNull()
-                    if (assetEpochMs != null && lastUpdateMs != null && assetEpochMs > lastUpdateMs + 60_000L) {
+                    if (assetEpochMs != null && lastUpdateMs != null && ApkUpdater.isNewer(assetEpochMs, lastUpdateMs)) {
                         availableUpdateAt = updatedAt
                     }
                 }
@@ -352,37 +371,41 @@ class MainActivity : ComponentActivity() {
             ) {
                 if (availableUpdateAt != null) {
                     val ts = availableUpdateAt!!
-                    AlertDialog(
-                        onDismissRequest = {
+                    val updateContext = LocalContext.current
+                    // The update prompt: the APK downloads inside the app and goes straight to the
+                    // system installer, instead of leaving for a browser and a notification.
+                    UpdateDialog(
+                        phase = updatePhase,
+                        onDownload = {
+                            val id = ApkUpdater.enqueue(updateContext.applicationContext, APK_DOWNLOAD_URL)
+                            if (id == null) {
+                                updatePhase = UpdatePhase.Failed("The download could not be started.")
+                            } else {
+                                updateDownloadId = id
+                                updatePhase = UpdatePhase.Downloading(null)
+                            }
+                        },
+                        onInstall = {
+                            if (!ApkUpdater.canInstall(updateContext)) {
+                                updatePhase = UpdatePhase.NeedsPermission
+                            } else {
+                                val file = ApkUpdater.updateFile(updateContext)
+                                if (!ApkUpdater.install(updateContext, file)) {
+                                    updatePhase = UpdatePhase.Failed("The installer did not open.")
+                                }
+                            }
+                        },
+                        onGrantPermission = {
+                            ApkUpdater.openInstallPermission(updateContext)
+                            updatePhase = UpdatePhase.Ready
+                        },
+                        onLater = {
                             val next = settings.copy(dismissedUpdateAt = ts)
                             settings = next
                             store.saveSettings(next)
                             availableUpdateAt = null
-                        },
-                        title = { Text("Update available") },
-                        text = { Text("A newer version of CALTRACKER is ready. Install it over this one and your data stays.") },
-                        confirmButton = {
-                            Button(
-                                onClick = {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(APK_DOWNLOAD_URL))
-                                    runCatching { startActivity(intent) }
-                                    availableUpdateAt = null
-                                }
-                            ) {
-                                Text("Download")
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(
-                                onClick = {
-                                    val next = settings.copy(dismissedUpdateAt = ts)
-                                    settings = next
-                                    store.saveSettings(next)
-                                    availableUpdateAt = null
-                                }
-                            ) {
-                                Text("Later")
-                            }
+                            updateDownloadId = null
+                            updatePhase = UpdatePhase.Offer
                         }
                     )
                 }

@@ -191,6 +191,33 @@ class ScreenScreenshotTest {
         }
     }
 
+    /** The in-app update prompt: the download moving, then ready to install. */
+    @Test
+    fun updateDialogDownloading() {
+        render("update-downloading") {
+            UpdateDialog(
+                phase = UpdatePhase.Downloading(0.42f),
+                onDownload = {},
+                onInstall = {},
+                onGrantPermission = {},
+                onLater = {}
+            )
+        }
+    }
+
+    @Test
+    fun updateDialogReady() {
+        render("update-ready") {
+            UpdateDialog(
+                phase = UpdatePhase.Ready,
+                onDownload = {},
+                onInstall = {},
+                onGrantPermission = {},
+                onLater = {}
+            )
+        }
+    }
+
     /**
      * A workout day, at his own plan's numbers. The plan's 2,279 kcal is the workout figure and a
      * rest day takes 12% off it to 2,006; before this was fixed the workout day read 2,552, a third
