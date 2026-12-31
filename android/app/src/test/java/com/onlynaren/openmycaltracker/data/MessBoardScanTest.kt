@@ -57,6 +57,40 @@ class MessBoardScanTest {
     }
 
     @Test
+    fun aScannedDishTakesItsFiguresFromTheFoodItMatches() {
+        val foods = listOf(
+            FoodItem(
+                id = "f1", name = "Idli", aliases = listOf("idly"), unitLabel = "1 idli (50g)",
+                gramsPerUnit = 50.0, kcal = 58, protein = 2.0, carbs = 12.0, fat = 0.3,
+                category = "south_breakfast"
+            )
+        )
+        val parsed = parseBoardResponse("""{"days":[{"day":"Mon","meals":{"breakfast":["Idli","Mystery cutlet"]}}]}""")
+        val week = boardToWeek(parsed, foods, stamp = 0L)
+        val dishes = week[0]?.get("breakfast")?.dishes ?: emptyList()
+        val idli = dishes.first { it.name == "Idli" }
+        assertEquals(58, idli.kcal)
+        assertEquals(2.0, idli.protein, 0.001)
+        assertEquals(12.0, idli.carbs, 0.001)
+        assertEquals(0.3, idli.fat, 0.001)
+        assertEquals(0, dishes.first { it.name == "Mystery cutlet" }.kcal)
+    }
+
+    @Test
+    fun aPrintedFigureBeatsTheFoodList() {
+        val foods = listOf(
+            FoodItem(
+                id = "f1", name = "Rice", aliases = emptyList(), unitLabel = "1 plate",
+                gramsPerUnit = 200.0, kcal = 250, protein = 5.0, carbs = 55.0, fat = 1.0,
+                category = "rice_meals"
+            )
+        )
+        val parsed = parseBoardResponse("""{"days":[{"day":"Tue","meals":{"lunch":[{"name":"Rice","kcal":300}]}}]}""")
+        val lunch = boardToWeek(parsed, foods, stamp = 0L)[1]?.get("lunch")
+        assertEquals(300, lunch?.rice?.kcal)
+    }
+
+    @Test
     fun proseWithoutJsonIsEmptyRatherThanADishCalledHere() {
         assertTrue(parseBoardResponse("I could not read the board.").isEmpty())
     }

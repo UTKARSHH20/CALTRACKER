@@ -42,6 +42,7 @@ import java.util.UUID
 @Composable
 fun MessBoardScanDialog(
     apiKey: String,
+    foods: List<com.onlynaren.openmycaltracker.data.FoodItem> = emptyList(),
     model: String?,
     onDismiss: () -> Unit,
     onApply: (Map<Int, Map<String, MessMeal>>) -> Unit
@@ -64,7 +65,7 @@ fun MessBoardScanDialog(
                             com.onlynaren.openmycaltracker.data.PhotoScanErrorCode.BAD_RESPONSE,
                             "That photo could not be read. Try another one."
                         )
-                    scanMessBoard(image = image, apiKey = apiKey, model = model)
+                    scanMessBoard(image = image, apiKey = apiKey, foods = foods, model = model)
                 }
             }
             scanning = false
@@ -115,12 +116,18 @@ fun MessBoardScanDialog(
                             style = CalType.sub,
                             color = Cal.text
                         )
-                        if (read.withoutFigure > 0) {
+                        Text(
+                            "${read.matched} matched a food in your list and took its kcal and macros.",
+                            style = CalType.caption,
+                            color = Cal.secondaryText
+                        )
+                        if (read.unmatched.isNotEmpty()) {
                             Text(
-                                "${read.withoutFigure} of them had no kcal printed and come in at 0. " +
-                                    "Edit the ones that matter, or leave them: nothing is guessed.",
+                                "${read.unmatched.size} did not match anything and came in at 0: " +
+                                    read.unmatched.take(6).joinToString(", ") +
+                                    if (read.unmatched.size > 6) " and ${read.unmatched.size - 6} more." else ".",
                                 style = CalType.caption,
-                                color = Cal.secondaryText
+                                color = Cal.extras.textMuted
                             )
                         }
                         Text(

@@ -133,6 +133,7 @@ fun MessScreen(
             item {
                 MessBoardScanDialog(
                     apiKey = photoScanKey,
+                    foods = foods,
                     model = settings.photoScanModel,
                     onDismiss = { scanOpen = false },
                     onApply = { week ->

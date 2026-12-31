@@ -496,6 +496,32 @@ object MessMenu {
      */
     private val TRAILING_KCAL = Regex("(?i)[\\s,\\-–—]*(\\d{2,4})\\s*(?:kcal|cal)?\\s*$")
 
+    /**
+     * The food this dish name refers to, if the app already knows one: exact name first, then an
+     * alias, then a loose contains either way. One matcher, so a pasted dish and a scanned dish
+     * resolve the same way.
+     */
+    fun matchFood(name: String, foods: List<FoodItem>): FoodItem? {
+        val wanted = name.trim()
+        if (wanted.isEmpty()) return null
+        return foods.firstOrNull { it.name.equals(wanted, ignoreCase = true) }
+            ?: foods.firstOrNull { f -> f.aliases.any { it.equals(wanted, ignoreCase = true) } }
+            ?: foods.firstOrNull { f ->
+                f.name.contains(wanted, ignoreCase = true) || wanted.contains(f.name, ignoreCase = true)
+            }
+    }
+
+    /** A dish built from a food the app knows, so it carries that food's own macros. */
+    fun dishFromFood(food: FoodItem, name: String, stamp: Long): MessDish = MessDish(
+        id = "mess:food-${slug(name)}-$stamp",
+        name = name,
+        kcal = food.kcal,
+        protein = food.protein,
+        carbs = food.carbs,
+        fat = food.fat,
+        unit = food.unitLabel.ifBlank { "1 serving" }
+    )
+
     fun parseDishLines(text: String, foods: List<FoodItem>, stamp: Long): List<MessDish> {
         val out = mutableListOf<MessDish>()
         text.lineSequence().forEachIndexed { index, rawLine ->
@@ -506,14 +532,17 @@ object MessMenu {
             val name = (if (match != null) line.substring(0, match.range.first) else line)
                 .trim().trim('-', '–', '—', ',').trim()
             if (name.isEmpty()) return@forEachIndexed
-            val food = foods.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                ?: foods.firstOrNull { f -> f.aliases.any { it.equals(name, ignoreCase = true) } }
-                ?: foods.firstOrNull { f ->
-                    f.name.contains(name, ignoreCase = true) || name.contains(f.name, ignoreCase = true)
-                }
-            val kcal = explicit ?: food?.kcal ?: 0
-            val unit = food?.unitLabel?.takeIf { it.isNotBlank() } ?: "1 serving"
-            out += customDish(name = name, kcal = kcal, stamp = stamp + index, unit = unit)
+            val food = matchFood(name, foods)
+            out += if (explicit == null && food != null) {
+                dishFromFood(food, name, stamp + index)
+            } else {
+                customDish(
+                    name = name,
+                    kcal = explicit ?: food?.kcal ?: 0,
+                    stamp = stamp + index,
+                    unit = food?.unitLabel?.takeIf { it.isNotBlank() } ?: "1 serving"
+                )
+            }
         }
         return out
     }

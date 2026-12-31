@@ -33,7 +33,9 @@ data class BoardDish(val name: String, val kcal: Int?)
 data class BoardScanResult(
     val week: Map<Int, Map<String, MessMeal>>,
     val dishCount: Int,
-    val withoutFigure: Int,
+    /** Dishes the food list could not place, which came in at 0 for him to fill. */
+    val unmatched: List<String>,
+    val matched: Int,
     val daysRead: Int
 )
 
@@ -111,6 +113,7 @@ fun parseBoardResponse(text: String): Map<Int, Map<String, List<BoardDish>>> {
 /** The parsed board as the week the app stores, one meal per key, dishes with the figures printed. */
 fun boardToWeek(
     parsed: Map<Int, Map<String, List<BoardDish>>>,
+    foods: List<FoodItem> = emptyList(),
     stamp: Long = System.currentTimeMillis()
 ): Map<Int, Map<String, MessMeal>> {
     val out = mutableMapOf<Int, Map<String, MessMeal>>()
@@ -125,12 +128,20 @@ fun boardToWeek(
             val rest = mutableListOf<MessDish>()
             dishes.forEach { dish ->
                 seq += 1
-                val built = MessMenu.customDish(
-                    name = dish.name,
-                    kcal = dish.kcal ?: 0,
-                    stamp = stamp + seq,
-                    unit = "1 serving"
-                )
+                // A figure printed on the board is the board's word and is kept. Without one, the
+                // dish is looked up in the food list - name, then alias - and takes that food's own
+                // kcal and macros. A dish nothing knows stays at 0 and is reported as unmatched.
+                val food = if (dish.kcal == null) MessMenu.matchFood(dish.name, foods) else null
+                val built = if (food != null) {
+                    MessMenu.dishFromFood(food, dish.name, stamp + seq)
+                } else {
+                    MessMenu.customDish(
+                        name = dish.name,
+                        kcal = dish.kcal ?: 0,
+                        stamp = stamp + seq,
+                        unit = "1 serving"
+                    )
+                }
                 when {
                     dish.name.equals("rice", ignoreCase = true) -> rice = built
                     dish.name.equals("roti", ignoreCase = true) ||
@@ -149,6 +160,7 @@ fun boardToWeek(
 fun scanMessBoard(
     image: VisionImage,
     apiKey: String,
+    foods: List<FoodItem> = emptyList(),
     model: String? = null,
     provider: VisionProvider = GemmaVisionProvider,
     transport: PhotoScanTransport = HttpUrlConnectionTransport()
@@ -190,12 +202,17 @@ fun scanMessBoard(
             "No menu could be read in that photo. Get the whole board in frame, straight on, and try again."
         )
     }
-    val week = boardToWeek(parsed)
+    val week = boardToWeek(parsed, foods)
     val dishes = parsed.values.flatMap { it.values }.flatten()
+    val unmatched = dishes
+        .filter { it.kcal == null && MessMenu.matchFood(it.name, foods) == null }
+        .map { it.name }
+        .distinct()
     return BoardScanResult(
         week = week,
         dishCount = dishes.size,
-        withoutFigure = dishes.count { it.kcal == null },
+        unmatched = unmatched,
+        matched = dishes.size - unmatched.size,
         daysRead = week.size
     )
 }
