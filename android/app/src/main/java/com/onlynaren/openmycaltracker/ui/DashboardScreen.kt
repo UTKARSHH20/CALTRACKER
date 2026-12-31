@@ -102,6 +102,10 @@ fun DashboardScreen(
     healthSourceLabel: String? = null,
     // Flipping the day between a rest day and a workout day, the way the web build does.
     onSetDayType: (String) -> Unit = {},
+    // The streak pill under the header, and the badge sheet it opens. Both derived from the log.
+    streakDays: Int = 0,
+    longestStreak: Int = 0,
+    onOpenBadges: () -> Unit = {},
     // The day the screen shows. Injectable so a render can pin a date the calendar has not
     // reached yet; the app always passes nothing and gets today.
     today: LocalDate = LocalDate.now()
@@ -249,6 +253,10 @@ fun DashboardScreen(
                 },
                 onAddFood = onAddFood
             )
+        }
+
+        item {
+            StreakPill(current = streakDays, longest = longestStreak, onClick = onOpenBadges)
         }
 
         item {
@@ -936,5 +944,45 @@ private fun DayTypeToggle(dayType: String, targets: DayTargets, onSet: (String) 
             Spacer(Modifier.width(6.dp))
             Text("${targets.kcal} kcal", style = CalType.caption, color = Cal.extras.textMuted)
         }
+    }
+}
+
+/**
+ * The one-line streak on the dashboard. Quiet on purpose: it reads as another line of the app, and
+ * opens the badge sheet when tapped.
+ */
+@Composable
+private fun StreakPill(current: Int, longest: Int, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, Cal.extras.border, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(10.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(if (current > 0) Cal.accent else Cal.extras.border)
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (current == 0) "No streak yet" else "$current day streak",
+                style = CalType.headline,
+                color = Cal.text
+            )
+            Text(
+                if (longest <= 0) "Log something today to start one"
+                else "Longest $longest · see your badges",
+                style = CalType.sub,
+                color = Cal.extras.textMuted
+            )
+        }
+        Text("›", style = CalType.title, color = Cal.extras.textMuted)
     }
 }

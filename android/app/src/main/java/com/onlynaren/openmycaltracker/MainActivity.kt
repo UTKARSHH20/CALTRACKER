@@ -127,6 +127,23 @@ class MainActivity : ComponentActivity() {
             var showEditProfile by remember { mutableStateOf(false) }
             var messStartOnToday by remember { mutableStateOf(false) }
             var availableUpdateAt by remember { mutableStateOf<String?>(null) }
+            var showBadges by remember { mutableStateOf(false) }
+            val loggedDates = remember(logs) { com.onlynaren.openmycaltracker.engine.loggedDates(logs) }
+            val streaks = remember(loggedDates) {
+                com.onlynaren.openmycaltracker.engine.computeStreaks(loggedDates, LocalDate.now())
+            }
+            val badges = remember(logs, dayMeta, plan, settings) {
+                com.onlynaren.openmycaltracker.engine.computeBadges(
+                    logs = logs,
+                    dayMeta = dayMeta,
+                    plan = plan,
+                    scans = com.onlynaren.openmycaltracker.engine.ScanEvents(
+                        photoScan = settings.photoScanUsed,
+                        barcodeScan = settings.barcodeScanUsed
+                    ),
+                    today = LocalDate.now()
+                )
+            }
 
             val navController = rememberNavController()
             val snackbarHostState = remember { SnackbarHostState() }
@@ -350,6 +367,18 @@ class MainActivity : ComponentActivity() {
                 themeMode = settings.themeMode,
                 accentColor = settings.accentColor
             ) {
+                if (showBadges) {
+                    val lastSeven = (6 downTo 0).map { back ->
+                        loggedDates.contains(LocalDate.now().minusDays(back.toLong()).toString())
+                    }
+                    com.onlynaren.openmycaltracker.ui.BadgesSheet(
+                        streaks = streaks,
+                        badges = badges,
+                        lastSevenDays = lastSeven,
+                        onDismiss = { showBadges = false }
+                    )
+                }
+
                 if (availableUpdateAt != null) {
                     val ts = availableUpdateAt!!
                     AlertDialog(
@@ -513,6 +542,9 @@ class MainActivity : ComponentActivity() {
                         composable("dashboard") {
                             DashboardScreen(
                                 onAddFood = { quickLogHour = LocalTime.now().hour },
+                                streakDays = streaks.current,
+                                longestStreak = streaks.longest,
+                                onOpenBadges = { showBadges = true },
                                 onSetDayType = { type -> setDayType(selectedDate, type) },
                                 logs = logs,
                                 dayMeta = dayMeta,
@@ -718,7 +750,13 @@ class MainActivity : ComponentActivity() {
                             store.saveCustomFoods(updated)
                         },
                         onDeleteRecipe = { id -> deleteRecipe(id) },
-                        onOpenPhotoScan = { photoScanOpen = true }
+                        onOpenPhotoScan = { photoScanOpen = true },
+                        onBarcodeScan = {
+                            if (!settings.barcodeScanUsed) {
+                                settings = settings.copy(barcodeScanUsed = true)
+                                store.saveSettings(settings)
+                            }
+                        }
                     )
                 }
 
@@ -732,6 +770,12 @@ class MainActivity : ComponentActivity() {
                         onLogEntries = { entries ->
                             logs = logs + entries
                             store.saveLogs(logs)
+                            // The scan badge is about the act, not the result: a scan that found
+                            // nothing still counts as having scanned once.
+                            if (!settings.photoScanUsed) {
+                                settings = settings.copy(photoScanUsed = true)
+                                store.saveSettings(settings)
+                            }
                         },
                         onDismiss = { photoScanOpen = false }
                     )

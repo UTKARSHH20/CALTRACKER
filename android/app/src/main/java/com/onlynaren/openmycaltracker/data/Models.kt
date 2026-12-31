@@ -105,7 +105,11 @@ data class AppSettings(
     // One reminder a day to log, off until he turns it on. Minutes from midnight, so the time
     // survives a timezone change as the time he chose rather than an instant that moved.
     val reminderEnabled: Boolean = false,
-    val reminderMinuteOfDay: Int = 20 * 60
+    val reminderMinuteOfDay: Int = 20 * 60,
+    // The two events a log cannot prove: a scan that found nothing is still a scan the person did,
+    // so the badge for it is recorded when it happens rather than inferred later.
+    val photoScanUsed: Boolean = false,
+    val barcodeScanUsed: Boolean = false
 )
 
 const val MESS_MENU_INDEX_VERSION = 2
