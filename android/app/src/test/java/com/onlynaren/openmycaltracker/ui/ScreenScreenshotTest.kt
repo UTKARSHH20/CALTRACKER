@@ -1059,25 +1059,45 @@ class ScreenScreenshotTest {
 
     @Test
     fun photoScanReview() {
+        // Rendered the way the dialog lays itself out, at phone width, so the confirm action at the
+        // bottom of the sheet is visible in the image and not cut off at the edge.
         val items = listOf(
             ScanItem(
-                key = "scan_0", name = "2 idli", grams = 100.0, source = ScanSource.LIBRARY,
-                foodId = "si_idli", displayName = "Idli (Steamed)",
-                macros = PhotoMacros(156, 4.0, 24.0, 0.6, 0.0), confidence = 0.9
+                key = "scan_0", name = "chocolate milkshake", grams = 350.0,
+                source = ScanSource.ESTIMATE, displayName = "chocolate milkshake",
+                macros = PhotoMacros(385, 9.0, 58.0, 13.0, 1.0), confidence = 0.6
             ),
             ScanItem(
-                key = "scan_1", name = "sambar", grams = 150.0, source = ScanSource.LIBRARY,
-                foodId = "ss_tiffin_sambar", displayName = "Tiffin Sambar",
-                macros = PhotoMacros(96, 6.0, 14.0, 4.0, 2.0), confidence = 0.7
+                key = "scan_1", name = "strawberry milkshake", grams = 350.0,
+                source = ScanSource.ESTIMATE, displayName = "strawberry milkshake",
+                macros = PhotoMacros(342, 8.0, 52.0, 12.0, 1.0), confidence = 0.6
             ),
             ScanItem(
-                key = "scan_2", name = "mithai", grams = 60.0, source = ScanSource.ESTIMATE,
-                displayName = "mithai",
-                macros = PhotoMacros(250, 4.0, 30.0, 12.0, 0.0), confidence = 0.4, included = false
+                key = "scan_2", name = "3 pizza toast", grams = 200.0,
+                source = ScanSource.LIBRARY, foodId = "pizza_toast", displayName = "Pizza Toast",
+                macros = PhotoMacros(296, 11.0, 38.0, 10.0, 2.0), confidence = 0.8
             )
         )
         render("photo-scan-review") {
-            Column(Modifier.fillMaxSize().padding(16.dp)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        CalEyebrow("Photo scan")
+                        Text("Check the list", style = CalType.title, color = Cal.text)
+                    }
+                    Text("x", style = CalType.title, color = Cal.muted)
+                }
+                Spacer(Modifier.height(14.dp))
                 ReviewStage(
                     items = items,
                     onToggle = {},

@@ -51,17 +51,16 @@ class PhotoScanDedupeTest {
 class PhotoScanMatchingTest {
 
     private fun food(name: String, aliases: List<String> = emptyList()) = FoodItem(
-        id = name.lowercase(),
+        id = name.lowercase().replace(' ', '_'),
         name = name,
         aliases = aliases,
-        calories = 200.0,
+        category = "test",
+        unitLabel = "1 serving",
+        gramsPerUnit = 100.0,
+        kcal = 200,
         protein = 5.0,
         carbs = 20.0,
-        fat = 8.0,
-        fiber = 1.0,
-        gramsPerUnit = 100.0,
-        unit = "g",
-        isCustom = false
+        fat = 8.0
     )
 
     private val foods = listOf(
