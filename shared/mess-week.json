@@ -1,0 +1,1304 @@
+{
+  "0": {
+    "breakfast": {
+      "dishes": [
+        {
+          "name": "Chole Bhature",
+          "kcal": 480,
+          "protein": 12.0,
+          "carbs": 57.6,
+          "fat": 22.4,
+          "unit": "1 plate"
+        },
+        {
+          "name": "Cornflakes with Milk",
+          "kcal": 180,
+          "protein": 7.2,
+          "carbs": 22.5,
+          "fat": 6.8,
+          "unit": "1 bowl"
+        },
+        {
+          "name": "Banana",
+          "kcal": 105,
+          "protein": 1.3,
+          "carbs": 24.4,
+          "fat": 0.2,
+          "unit": "1 pc"
+        },
+        {
+          "name": "Tea",
+          "kcal": 60,
+          "protein": 1.2,
+          "carbs": 9.0,
+          "fat": 2.1,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "lunch": {
+      "dishes": [
+        {
+          "name": "Arhar Dal Fry",
+          "kcal": 180,
+          "protein": 11.7,
+          "carbs": 23.4,
+          "fat": 4.4,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Rajma",
+          "kcal": 200,
+          "protein": 13.0,
+          "carbs": 26.0,
+          "fat": 4.9,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Aloo Bhujiya",
+          "kcal": 160,
+          "protein": 6.0,
+          "carbs": 18.0,
+          "fat": 7.1,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Papad",
+          "kcal": 60,
+          "protein": 1.5,
+          "carbs": 8.2,
+          "fat": 2.3,
+          "unit": "1 pc"
+        },
+        {
+          "name": "Mix Boiled Vegetables",
+          "kcal": 90,
+          "protein": 3.4,
+          "carbs": 10.1,
+          "fat": 4.0,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Rice",
+        "kcal": 250,
+        "protein": 5.0,
+        "carbs": 55.0,
+        "fat": 1.1,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    },
+    "snacks": {
+      "dishes": [
+        {
+          "name": "Aloo Sandwich",
+          "kcal": 250,
+          "protein": 6.2,
+          "carbs": 34.4,
+          "fat": 9.7,
+          "unit": "1 sandwich"
+        },
+        {
+          "name": "Green Chutney",
+          "kcal": 20,
+          "protein": 0.8,
+          "carbs": 3.0,
+          "fat": 0.6,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Tea",
+          "kcal": 60,
+          "protein": 1.2,
+          "carbs": 9.0,
+          "fat": 2.1,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "dinner": {
+      "dishes": [
+        {
+          "name": "Dal",
+          "kcal": 150,
+          "protein": 9.8,
+          "carbs": 19.5,
+          "fat": 3.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Dry Manchuriyan",
+          "kcal": 260,
+          "protein": 6.5,
+          "carbs": 31.2,
+          "fat": 12.1,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Green Chutney",
+          "kcal": 20,
+          "protein": 0.8,
+          "carbs": 3.0,
+          "fat": 0.6,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Mix Boiled Vegetables",
+          "kcal": 90,
+          "protein": 3.4,
+          "carbs": 10.1,
+          "fat": 4.0,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Rice",
+        "kcal": 250,
+        "protein": 5.0,
+        "carbs": 55.0,
+        "fat": 1.1,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    }
+  },
+  "1": {
+    "breakfast": {
+      "dishes": [
+        {
+          "name": "Vada",
+          "kcal": 180,
+          "protein": 4.5,
+          "carbs": 21.6,
+          "fat": 8.4,
+          "unit": "2 pc"
+        },
+        {
+          "name": "Ghuguni",
+          "kcal": 160,
+          "protein": 10.4,
+          "carbs": 20.8,
+          "fat": 3.9,
+          "unit": "1 bowl"
+        },
+        {
+          "name": "Bread",
+          "kcal": 70,
+          "protein": 2.1,
+          "carbs": 12.2,
+          "fat": 1.4,
+          "unit": "2 slice"
+        },
+        {
+          "name": "Butter",
+          "kcal": 50,
+          "protein": 2.0,
+          "carbs": 6.2,
+          "fat": 1.9,
+          "unit": "1 tsp"
+        },
+        {
+          "name": "Jam",
+          "kcal": 40,
+          "protein": 1.0,
+          "carbs": 5.5,
+          "fat": 1.6,
+          "unit": "1 tsp"
+        },
+        {
+          "name": "Tea",
+          "kcal": 60,
+          "protein": 1.2,
+          "carbs": 9.0,
+          "fat": 2.1,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "lunch": {
+      "dishes": [
+        {
+          "name": "Dal",
+          "kcal": 150,
+          "protein": 9.8,
+          "carbs": 19.5,
+          "fat": 3.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Egg Curry",
+          "kcal": 180,
+          "protein": 13.5,
+          "carbs": 3.6,
+          "fat": 12.4,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Aloo Cauliflower Green Peas Curry",
+          "kcal": 170,
+          "protein": 6.4,
+          "carbs": 19.1,
+          "fat": 7.6,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Plain Curd",
+          "kcal": 60,
+          "protein": 4.5,
+          "carbs": 6.0,
+          "fat": 2.0,
+          "unit": "1 bowl"
+        },
+        {
+          "name": "Nali",
+          "kcal": 60,
+          "protein": 2.2,
+          "carbs": 6.8,
+          "fat": 2.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Mix Boiled Vegetables",
+          "kcal": 90,
+          "protein": 3.4,
+          "carbs": 10.1,
+          "fat": 4.0,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Rice",
+        "kcal": 250,
+        "protein": 5.0,
+        "carbs": 55.0,
+        "fat": 1.1,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    },
+    "snacks": {
+      "dishes": [
+        {
+          "name": "Papdi Chat",
+          "kcal": 220,
+          "protein": 5.5,
+          "carbs": 30.3,
+          "fat": 8.6,
+          "unit": "1 plate"
+        },
+        {
+          "name": "Tea",
+          "kcal": 60,
+          "protein": 1.2,
+          "carbs": 9.0,
+          "fat": 2.1,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "dinner": {
+      "dishes": [
+        {
+          "name": "Dal Fry",
+          "kcal": 170,
+          "protein": 11.0,
+          "carbs": 22.1,
+          "fat": 4.2,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Mix Bhaji",
+          "kcal": 130,
+          "protein": 4.9,
+          "carbs": 14.6,
+          "fat": 5.8,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Green Peas Paneer",
+          "kcal": 240,
+          "protein": 12.0,
+          "carbs": 10.8,
+          "fat": 16.5,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Mix Boiled Vegetables",
+          "kcal": 90,
+          "protein": 3.4,
+          "carbs": 10.1,
+          "fat": 4.0,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Rice",
+        "kcal": 250,
+        "protein": 5.0,
+        "carbs": 55.0,
+        "fat": 1.1,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    }
+  },
+  "2": {
+    "breakfast": {
+      "dishes": [
+        {
+          "name": "Bread",
+          "kcal": 70,
+          "protein": 2.1,
+          "carbs": 12.2,
+          "fat": 1.4,
+          "unit": "2 slice"
+        },
+        {
+          "name": "Butter",
+          "kcal": 50,
+          "protein": 2.0,
+          "carbs": 6.2,
+          "fat": 1.9,
+          "unit": "1 tsp"
+        },
+        {
+          "name": "Jam",
+          "kcal": 40,
+          "protein": 1.0,
+          "carbs": 5.5,
+          "fat": 1.6,
+          "unit": "1 tsp"
+        },
+        {
+          "name": "Boiled Egg",
+          "kcal": 78,
+          "protein": 5.8,
+          "carbs": 1.6,
+          "fat": 5.4,
+          "unit": "1 pc"
+        },
+        {
+          "name": "Veg Cutlet",
+          "kcal": 150,
+          "protein": 3.8,
+          "carbs": 18.0,
+          "fat": 7.0,
+          "unit": "1 pc"
+        },
+        {
+          "name": "Chutney",
+          "kcal": 20,
+          "protein": 0.8,
+          "carbs": 3.0,
+          "fat": 0.6,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Tea",
+          "kcal": 60,
+          "protein": 1.2,
+          "carbs": 9.0,
+          "fat": 2.1,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "lunch": {
+      "dishes": [
+        {
+          "name": "Moong Masur Mix Dal",
+          "kcal": 160,
+          "protein": 10.4,
+          "carbs": 20.8,
+          "fat": 3.9,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Fish Curry",
+          "kcal": 220,
+          "protein": 19.2,
+          "carbs": 8.2,
+          "fat": 12.2,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Paneer Kofta White Gravy",
+          "kcal": 300,
+          "protein": 15.0,
+          "carbs": 13.5,
+          "fat": 20.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Salad",
+          "kcal": 40,
+          "protein": 1.5,
+          "carbs": 6.0,
+          "fat": 1.1,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Mix Boiled Vegetables",
+          "kcal": 90,
+          "protein": 3.4,
+          "carbs": 10.1,
+          "fat": 4.0,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Rice",
+        "kcal": 250,
+        "protein": 5.0,
+        "carbs": 55.0,
+        "fat": 1.1,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    },
+    "snacks": {
+      "dishes": [
+        {
+          "name": "Sprout Chat",
+          "kcal": 150,
+          "protein": 3.8,
+          "carbs": 20.6,
+          "fat": 5.8,
+          "unit": "1 plate"
+        },
+        {
+          "name": "Elaichi Tea",
+          "kcal": 60,
+          "protein": 1.2,
+          "carbs": 9.0,
+          "fat": 2.1,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "dinner": {
+      "dishes": [
+        {
+          "name": "Dal",
+          "kcal": 150,
+          "protein": 9.8,
+          "carbs": 19.5,
+          "fat": 3.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Chicken Curry",
+          "kcal": 250,
+          "protein": 23.8,
+          "carbs": 6.2,
+          "fat": 14.4,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Paneer Bhurji",
+          "kcal": 260,
+          "protein": 13.0,
+          "carbs": 11.7,
+          "fat": 17.9,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Mix Boiled Vegetables",
+          "kcal": 90,
+          "protein": 3.4,
+          "carbs": 10.1,
+          "fat": 4.0,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Jeera Rice",
+        "kcal": 260,
+        "protein": 5.2,
+        "carbs": 57.2,
+        "fat": 1.2,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    }
+  },
+  "3": {
+    "breakfast": {
+      "dishes": [
+        {
+          "name": "Puri",
+          "kcal": 240,
+          "protein": 6.0,
+          "carbs": 28.8,
+          "fat": 11.2,
+          "unit": "2 pc"
+        },
+        {
+          "name": "Aludum",
+          "kcal": 180,
+          "protein": 6.8,
+          "carbs": 20.2,
+          "fat": 8.0,
+          "unit": "1 bowl"
+        },
+        {
+          "name": "Cornflakes with Milk",
+          "kcal": 180,
+          "protein": 7.2,
+          "carbs": 22.5,
+          "fat": 6.8,
+          "unit": "1 bowl"
+        },
+        {
+          "name": "Banana",
+          "kcal": 105,
+          "protein": 1.3,
+          "carbs": 24.4,
+          "fat": 0.2,
+          "unit": "1 pc"
+        },
+        {
+          "name": "Tea",
+          "kcal": 60,
+          "protein": 1.2,
+          "carbs": 9.0,
+          "fat": 2.1,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "lunch": {
+      "dishes": [
+        {
+          "name": "Dal",
+          "kcal": 150,
+          "protein": 9.8,
+          "carbs": 19.5,
+          "fat": 3.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Alu Pakudi Curry",
+          "kcal": 200,
+          "protein": 7.5,
+          "carbs": 22.5,
+          "fat": 8.9,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Alu Finger Chips",
+          "kcal": 220,
+          "protein": 5.5,
+          "carbs": 26.4,
+          "fat": 10.3,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Dahi Bundi",
+          "kcal": 150,
+          "protein": 11.2,
+          "carbs": 15.0,
+          "fat": 5.0,
+          "unit": "1 bowl"
+        },
+        {
+          "name": "Mix Boiled Vegetables",
+          "kcal": 90,
+          "protein": 3.4,
+          "carbs": 10.1,
+          "fat": 4.0,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Rice",
+        "kcal": 250,
+        "protein": 5.0,
+        "carbs": 55.0,
+        "fat": 1.1,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    },
+    "snacks": {
+      "dishes": [
+        {
+          "name": "Alu Chop",
+          "kcal": 170,
+          "protein": 4.2,
+          "carbs": 20.4,
+          "fat": 7.9,
+          "unit": "2 pc"
+        },
+        {
+          "name": "Green Chatni",
+          "kcal": 20,
+          "protein": 0.8,
+          "carbs": 3.0,
+          "fat": 0.6,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Tea",
+          "kcal": 60,
+          "protein": 1.2,
+          "carbs": 9.0,
+          "fat": 2.1,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "dinner": {
+      "dishes": [
+        {
+          "name": "Dal",
+          "kcal": 150,
+          "protein": 9.8,
+          "carbs": 19.5,
+          "fat": 3.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Veg Tadka",
+          "kcal": 140,
+          "protein": 5.2,
+          "carbs": 15.8,
+          "fat": 6.2,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Alu Bhaja",
+          "kcal": 180,
+          "protein": 4.5,
+          "carbs": 21.6,
+          "fat": 8.4,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Mix Achar",
+          "kcal": 40,
+          "protein": 1.0,
+          "carbs": 5.5,
+          "fat": 1.6,
+          "unit": "1 tsp"
+        },
+        {
+          "name": "Mix Boiled Vegetables",
+          "kcal": 90,
+          "protein": 3.4,
+          "carbs": 10.1,
+          "fat": 4.0,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Rice",
+        "kcal": 250,
+        "protein": 5.0,
+        "carbs": 55.0,
+        "fat": 1.1,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    }
+  },
+  "4": {
+    "breakfast": {
+      "dishes": [
+        {
+          "name": "Veg Pasta",
+          "kcal": 260,
+          "protein": 9.8,
+          "carbs": 29.2,
+          "fat": 11.6,
+          "unit": "1 bowl"
+        },
+        {
+          "name": "Bread",
+          "kcal": 70,
+          "protein": 2.1,
+          "carbs": 12.2,
+          "fat": 1.4,
+          "unit": "2 slice"
+        },
+        {
+          "name": "Butter",
+          "kcal": 50,
+          "protein": 2.0,
+          "carbs": 6.2,
+          "fat": 1.9,
+          "unit": "1 tsp"
+        },
+        {
+          "name": "Jam",
+          "kcal": 40,
+          "protein": 1.0,
+          "carbs": 5.5,
+          "fat": 1.6,
+          "unit": "1 tsp"
+        },
+        {
+          "name": "Boiled Egg",
+          "kcal": 156,
+          "protein": 11.7,
+          "carbs": 3.1,
+          "fat": 10.7,
+          "unit": "2 pc"
+        },
+        {
+          "name": "Coffee",
+          "kcal": 60,
+          "protein": 1.2,
+          "carbs": 9.0,
+          "fat": 2.1,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "lunch": {
+      "dishes": [
+        {
+          "name": "Dal",
+          "kcal": 150,
+          "protein": 9.8,
+          "carbs": 19.5,
+          "fat": 3.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Fish Besar (Potato)",
+          "kcal": 220,
+          "protein": 19.2,
+          "carbs": 8.2,
+          "fat": 12.2,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Paneer Tikka",
+          "kcal": 240,
+          "protein": 12.0,
+          "carbs": 10.8,
+          "fat": 16.5,
+          "unit": "3 pc"
+        },
+        {
+          "name": "Fryums",
+          "kcal": 120,
+          "protein": 3.0,
+          "carbs": 16.5,
+          "fat": 4.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Green Salad",
+          "kcal": 40,
+          "protein": 1.5,
+          "carbs": 6.0,
+          "fat": 1.1,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Mix Boiled Vegetables",
+          "kcal": 90,
+          "protein": 3.4,
+          "carbs": 10.1,
+          "fat": 4.0,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Rice",
+        "kcal": 250,
+        "protein": 5.0,
+        "carbs": 55.0,
+        "fat": 1.1,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    },
+    "snacks": {
+      "dishes": [
+        {
+          "name": "Happy Happy Biscuits",
+          "kcal": 150,
+          "protein": 3.8,
+          "carbs": 20.6,
+          "fat": 5.8,
+          "unit": "1 pkt"
+        },
+        {
+          "name": "Masala Tea",
+          "kcal": 70,
+          "protein": 1.4,
+          "carbs": 10.5,
+          "fat": 2.5,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "dinner": {
+      "dishes": [
+        {
+          "name": "Veg Biriyani",
+          "kcal": 380,
+          "protein": 15.2,
+          "carbs": 52.3,
+          "fat": 12.2,
+          "unit": "1 plate"
+        },
+        {
+          "name": "Chicken Biriyani",
+          "kcal": 450,
+          "protein": 18.0,
+          "carbs": 61.9,
+          "fat": 14.5,
+          "unit": "1 plate"
+        },
+        {
+          "name": "Paneer Batar Masala",
+          "kcal": 300,
+          "protein": 15.0,
+          "carbs": 13.5,
+          "fat": 20.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Jaljeera",
+          "kcal": 50,
+          "protein": 0.2,
+          "carbs": 11.6,
+          "fat": 0.3,
+          "unit": "1 glass"
+        }
+      ]
+    }
+  },
+  "5": {
+    "breakfast": {
+      "dishes": [
+        {
+          "name": "Idli",
+          "kcal": 160,
+          "protein": 3.2,
+          "carbs": 35.2,
+          "fat": 0.7,
+          "unit": "3 pc"
+        },
+        {
+          "name": "Sambar",
+          "kcal": 120,
+          "protein": 7.8,
+          "carbs": 15.6,
+          "fat": 2.9,
+          "unit": "1 bowl"
+        },
+        {
+          "name": "Chatni",
+          "kcal": 40,
+          "protein": 1.5,
+          "carbs": 6.0,
+          "fat": 1.1,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Cornflakes with Milk",
+          "kcal": 180,
+          "protein": 7.2,
+          "carbs": 22.5,
+          "fat": 6.8,
+          "unit": "1 bowl"
+        },
+        {
+          "name": "Banana",
+          "kcal": 105,
+          "protein": 1.3,
+          "carbs": 24.4,
+          "fat": 0.2,
+          "unit": "1 pc"
+        },
+        {
+          "name": "Tea",
+          "kcal": 60,
+          "protein": 1.2,
+          "carbs": 9.0,
+          "fat": 2.1,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "lunch": {
+      "dishes": [
+        {
+          "name": "Channa Dal",
+          "kcal": 170,
+          "protein": 11.0,
+          "carbs": 22.1,
+          "fat": 4.2,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Dahi Kadi (Onion Pakudi)",
+          "kcal": 200,
+          "protein": 15.0,
+          "carbs": 20.0,
+          "fat": 6.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Alu Chokha",
+          "kcal": 150,
+          "protein": 5.6,
+          "carbs": 16.9,
+          "fat": 6.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Kala Chana Curry",
+          "kcal": 190,
+          "protein": 12.4,
+          "carbs": 24.7,
+          "fat": 4.6,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Mix Boiled Vegetables",
+          "kcal": 90,
+          "protein": 3.4,
+          "carbs": 10.1,
+          "fat": 4.0,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Rice",
+        "kcal": 250,
+        "protein": 5.0,
+        "carbs": 55.0,
+        "fat": 1.1,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    },
+    "snacks": {
+      "dishes": [
+        {
+          "name": "Pani Puri",
+          "kcal": 200,
+          "protein": 5.0,
+          "carbs": 27.5,
+          "fat": 7.8,
+          "unit": "5 pc"
+        },
+        {
+          "name": "Coffee",
+          "kcal": 60,
+          "protein": 1.2,
+          "carbs": 9.0,
+          "fat": 2.1,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "dinner": {
+      "dishes": [
+        {
+          "name": "Dal",
+          "kcal": 150,
+          "protein": 9.8,
+          "carbs": 19.5,
+          "fat": 3.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Chicken Muglai",
+          "kcal": 280,
+          "protein": 26.6,
+          "carbs": 7.0,
+          "fat": 16.2,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Kadhai Paneer",
+          "kcal": 300,
+          "protein": 15.0,
+          "carbs": 13.5,
+          "fat": 20.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Mix Boiled Vegetables",
+          "kcal": 90,
+          "protein": 3.4,
+          "carbs": 10.1,
+          "fat": 4.0,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Rice",
+        "kcal": 250,
+        "protein": 5.0,
+        "carbs": 55.0,
+        "fat": 1.1,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    }
+  },
+  "6": {
+    "breakfast": {
+      "dishes": [
+        {
+          "name": "Dosa",
+          "kcal": 180,
+          "protein": 3.6,
+          "carbs": 39.6,
+          "fat": 0.8,
+          "unit": "1 pc"
+        },
+        {
+          "name": "Sambar",
+          "kcal": 120,
+          "protein": 7.8,
+          "carbs": 15.6,
+          "fat": 2.9,
+          "unit": "1 bowl"
+        },
+        {
+          "name": "Chatni",
+          "kcal": 40,
+          "protein": 1.5,
+          "carbs": 6.0,
+          "fat": 1.1,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Bread Butter",
+          "kcal": 110,
+          "protein": 3.3,
+          "carbs": 19.2,
+          "fat": 2.2,
+          "unit": "1 slice"
+        },
+        {
+          "name": "Jam",
+          "kcal": 40,
+          "protein": 1.0,
+          "carbs": 5.5,
+          "fat": 1.6,
+          "unit": "1 tsp"
+        }
+      ]
+    },
+    "lunch": {
+      "dishes": [
+        {
+          "name": "Dal Fry",
+          "kcal": 170,
+          "protein": 11.0,
+          "carbs": 22.1,
+          "fat": 4.2,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Egg Curry",
+          "kcal": 180,
+          "protein": 13.5,
+          "carbs": 3.6,
+          "fat": 12.4,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Manchurian",
+          "kcal": 240,
+          "protein": 6.0,
+          "carbs": 28.8,
+          "fat": 11.2,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Tomato Chatni",
+          "kcal": 30,
+          "protein": 1.1,
+          "carbs": 4.5,
+          "fat": 0.8,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Green Peas Palau",
+        "kcal": 300,
+        "protein": 6.0,
+        "carbs": 66.0,
+        "fat": 1.3,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    },
+    "snacks": {
+      "dishes": [
+        {
+          "name": "Pakodi",
+          "kcal": 220,
+          "protein": 5.5,
+          "carbs": 26.4,
+          "fat": 10.3,
+          "unit": "1 plate"
+        },
+        {
+          "name": "Masala Tea",
+          "kcal": 70,
+          "protein": 1.4,
+          "carbs": 10.5,
+          "fat": 2.5,
+          "unit": "1 cup"
+        }
+      ]
+    },
+    "dinner": {
+      "dishes": [
+        {
+          "name": "Dal",
+          "kcal": 150,
+          "protein": 9.8,
+          "carbs": 19.5,
+          "fat": 3.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Chilli Chicken",
+          "kcal": 260,
+          "protein": 24.7,
+          "carbs": 6.5,
+          "fat": 15.0,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Chilli Paneer",
+          "kcal": 280,
+          "protein": 14.0,
+          "carbs": 12.6,
+          "fat": 19.3,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Fryums",
+          "kcal": 120,
+          "protein": 3.0,
+          "carbs": 16.5,
+          "fat": 4.7,
+          "unit": "1 serving"
+        },
+        {
+          "name": "Mix Boiled Vegetables",
+          "kcal": 90,
+          "protein": 3.4,
+          "carbs": 10.1,
+          "fat": 4.0,
+          "unit": "1 serving"
+        }
+      ],
+      "rice": {
+        "name": "Rice",
+        "kcal": 250,
+        "protein": 5.0,
+        "carbs": 55.0,
+        "fat": 1.1,
+        "unit": "1 plate"
+      },
+      "roti": {
+        "name": "Roti",
+        "kcal": 120,
+        "protein": 3.6,
+        "carbs": 22.8,
+        "fat": 1.6,
+        "unit": "2 roti"
+      }
+    }
+  }
+}
