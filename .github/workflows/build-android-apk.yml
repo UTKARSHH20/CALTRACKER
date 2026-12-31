@@ -70,7 +70,10 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest --no-daemon
+          # Record mode also writes the Compose render of every screen to build/screenshots,
+          # which the next step keeps as an artifact. Without the property the render tests are
+          # a no-op on CI and the PNGs only exist on a developer's machine.
+          ./gradlew :app:testDebugUnitTest --no-daemon -Proborazzi.test.record=true
 
       - name: Upload unit test report
         if: failure()
@@ -88,8 +91,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-screenshots
-          path: android/app/build/screenshots
+          path: android/**/build/screenshots
           retention-days: 14
+          if-no-files-found: warn
 
       - name: Decode release keystore
         env:
