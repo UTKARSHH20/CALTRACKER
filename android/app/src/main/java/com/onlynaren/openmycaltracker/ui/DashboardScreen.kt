@@ -228,70 +228,18 @@ fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            CalScreenTitle(
+            DashHeader(
                 eyebrow = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
                 title = "${today.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${today.dayOfMonth}",
-                action = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Today's log used to take a whole row under the intake card. It sits on
-                        // the title line now: same count, same tap target, no extra height.
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(CalTokens.radiusControl))
-                                .clickable(onClick = onOpenLog)
-                                .minTouchTarget()
-                                .padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (todayLogs.isEmpty()) "Nothing logged"
-                                else "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"}",
-                                style = CalType.caption,
-                                color = Cal.secondaryText
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                "Open log ›",
-                                style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
-                                color = Cal.accent
-                            )
-                        }
-                        Spacer(Modifier.width(4.dp))
-                        CalButton(
-                            label = if (showWeighIn) "Cancel" else "Log weight",
-                            onClick = {
-                                weightError = null
-                                showWeighIn = !showWeighIn
-                            },
-                            variant = CalButtonVariant.Secondary,
-                            small = true
-                        )
-                        // The add-food button, at the top where it costs no scroll space. Same one
-                        // tap, same sheet the floating button opened.
-                        Box(
-                            modifier = Modifier
-                                .minTouchTarget()
-                                .clip(CircleShape)
-                                .clickable(onClick = onAddFood),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(Cal.extras.accentSoft),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Add,
-                                    contentDescription = "Add food",
-                                    tint = Cal.accent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+                entriesLabel = if (todayLogs.isEmpty()) "Nothing logged"
+                else "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"}",
+                weighInLabel = if (showWeighIn) "Cancel" else "Log weight",
+                onOpenLog = onOpenLog,
+                onToggleWeighIn = {
+                    weightError = null
+                    showWeighIn = !showWeighIn
+                },
+                onAddFood = onAddFood
             )
         }
 

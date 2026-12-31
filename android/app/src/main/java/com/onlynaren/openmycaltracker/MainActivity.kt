@@ -64,6 +64,8 @@ import com.onlynaren.openmycaltracker.data.LogEntry
 import com.onlynaren.openmycaltracker.data.LocalStore
 import com.onlynaren.openmycaltracker.data.SavedRecipe
 import com.onlynaren.openmycaltracker.data.SavedRecipeItem
+import com.onlynaren.openmycaltracker.ui.CalBottomNav
+import com.onlynaren.openmycaltracker.ui.CalNavDestination
 import com.onlynaren.openmycaltracker.data.WeightEntry
 import com.onlynaren.openmycaltracker.engine.computeAdaptiveExpenditure
 import com.onlynaren.openmycaltracker.engine.computeMacroTargets
@@ -428,42 +430,26 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     bottomBar = {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 0.dp
-                        ) {
-                            val tabs = listOf(
-                                Triple("dashboard", "Dashboard", Icons.Outlined.Dashboard),
-                                Triple("log", "Log", Icons.Outlined.FormatListBulleted),
-                                Triple("mess", "Mess", Icons.Outlined.Restaurant),
-                                Triple("plan", "Plan", Icons.Outlined.TrackChanges),
-                                Triple("settings", "Settings", Icons.Outlined.Settings)
-                            )
-                            tabs.forEach { (route, label, icon) ->
-                                NavigationBarItem(
-                                    selected = currentRoute == route,
-                                    onClick = {
-                                        if (route == "mess") messStartOnToday = false
-                                        navController.navigate(route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    },
-                                    icon = { Icon(icon, contentDescription = label) },
-                                    label = { Text(label, style = com.onlynaren.openmycaltracker.ui.CalType.caption) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = com.onlynaren.openmycaltracker.ui.Cal.extras.accentSoft,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                )
+                        CalBottomNav(
+                            currentRoute = currentRoute,
+                            destinations = listOf(
+                                CalNavDestination("dashboard", "Dashboard", Icons.Outlined.Dashboard),
+                                CalNavDestination("log", "Log", Icons.Outlined.FormatListBulleted),
+                                CalNavDestination("mess", "Mess", Icons.Outlined.Restaurant),
+                                CalNavDestination("plan", "Plan", Icons.Outlined.TrackChanges),
+                                CalNavDestination("settings", "Settings", Icons.Outlined.Settings)
+                            ),
+                            onSelect = { route ->
+                                if (route == "mess") messStartOnToday = false
+                                navController.navigate(route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             }
-                        }
+                        )
                     }
                 ) { innerPadding ->
                     NavHost(

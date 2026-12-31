@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -426,5 +430,101 @@ private fun DashStatCell(
         Text(value, style = CalType.stat, color = valueColor, maxLines = 1)
         Spacer(Modifier.height(3.dp))
         Text(hint, style = CalType.caption, color = Cal.extras.textMuted, maxLines = 2)
+    }
+}
+
+/**
+ * The title row. On a 411dp phone the count carries its "Open log" hint; below 380dp the hint goes
+ * and the count alone is the tap target, so the date never has to break across two lines. The date
+ * itself is set to one line in both layouts: a title that wraps mid-word reads as a bug, not a
+ * design.
+ */
+@Composable
+fun DashHeader(
+    eyebrow: String,
+    title: String,
+    entriesLabel: String,
+    weighInLabel: String,
+    onOpenLog: () -> Unit,
+    onToggleWeighIn: () -> Unit,
+    onAddFood: () -> Unit
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // maxWidth here is the content width: 379dp on a 411dp phone, 328dp on a 360dp one.
+        val compact = maxWidth < 350.dp
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Column(modifier = Modifier.weight(1f, fill = false)) {
+                CalEyebrow(eyebrow)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = title,
+                    style = CalType.title,
+                    color = Cal.text,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(CalTokens.radiusControl))
+                        .clickable(onClickLabel = "Open today's log", onClick = onOpenLog)
+                        .minTouchTarget()
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = entriesLabel,
+                        style = CalType.caption,
+                        color = Cal.secondaryText,
+                        maxLines = 1
+                    )
+                    if (!compact) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Open log ›",
+                            style = CalType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                            color = Cal.accent,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
+                CalButton(
+                    label = weighInLabel,
+                    onClick = onToggleWeighIn,
+                    variant = CalButtonVariant.Secondary,
+                    small = true
+                )
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    modifier = Modifier
+                        .minTouchTarget()
+                        .clip(CircleShape)
+                        .clickable(onClick = onAddFood),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Cal.extras.accentSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = "Add food",
+                            tint = Cal.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }

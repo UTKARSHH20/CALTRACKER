@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.FormatListBulleted
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
@@ -190,19 +198,11 @@ class ScreenScreenshotTest {
                     // title row, and this render proves the band it reserved is gone.
                     floatingActionButton = {},
                     bottomBar = {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 0.dp
-                        ) {
-                            listOf("Dashboard", "Log", "Mess", "Plan", "Settings").forEach { label ->
-                                NavigationBarItem(
-                                    selected = label == "Dashboard",
-                                    onClick = {},
-                                    icon = { Icon(Icons.Outlined.Add, contentDescription = label) },
-                                    label = { Text(label, style = CalType.caption) }
-                                )
-                            }
-                        }
+                        CalBottomNav(
+                            currentRoute = "dashboard",
+                            destinations = navDestinations(),
+                            onSelect = {}
+                        )
                     }
                 ) { innerPadding ->
                     Box(
@@ -377,6 +377,186 @@ class ScreenScreenshotTest {
             }
         }
         composeRule.onRoot().captureRoboImage("build/screenshots/dashboard-light.png")
+    }
+
+    private fun navDestinations() = listOf(
+        CalNavDestination("dashboard", "Dashboard", Icons.Outlined.Dashboard),
+        CalNavDestination("log", "Log", Icons.Outlined.FormatListBulleted),
+        CalNavDestination("mess", "Mess", Icons.Outlined.Restaurant),
+        CalNavDestination("plan", "Plan", Icons.Outlined.TrackChanges),
+        CalNavDestination("settings", "Settings", Icons.Outlined.Settings)
+    )
+
+    @Composable
+    private fun screenFor(route: String) {
+        when (route) {
+            "log" -> LogScreen(
+                selectedDate = today,
+                onSelectDate = {},
+                logs = logs,
+                dayMeta = dayMeta,
+                plan = plan,
+                settings = settings,
+                onDeleteLog = {},
+                onDeleteGroup = {},
+                onAddWater = { _, _ -> },
+                onSetDayStatus = { _, _ -> },
+                onToggleFast = {},
+                onOpenQuickLog = {},
+                onSaveRecipe = { _, _ -> }
+            )
+            "mess" -> MessScreen(
+                settings = AppSettings(profileCompletedAt = 1L),
+                onUpdateSettings = {},
+                onLogEntries = {},
+                startOnToday = true,
+                today = messDay
+            )
+            "plan" -> PlanScreen(plan = plan, weights = weights, onUpdatePlan = {}, onRunCheckIn = {})
+            "settings" -> SettingsScreen(
+                settings = settings,
+                plan = plan,
+                customFoods = emptyList(),
+                onAddCustomFood = {},
+                onDeleteCustomFood = {},
+                onUpdateSettings = {},
+                onUpdatePlan = {},
+                onEditProfile = {},
+                onExportJson = { "" },
+                onExportCsv = { "" },
+                onImportJson = { _, _ -> "" }
+            )
+            else -> DashboardScreen(
+                logs = logs,
+                dayMeta = dayMeta,
+                weights = weights,
+                foods = listOf(idli, sambar, dosa),
+                plan = plan,
+                settings = settings,
+                onSaveWeight = {},
+                onSaveActivity = { _, _, _ -> },
+                onSyncHealthConnect = {},
+                healthStatusText = null,
+                onRunCheckIn = {},
+                onOpenLog = {},
+                onOpenMess = {},
+                onOpenSettings = {},
+                healthSourceLabel = "Google Health"
+            )
+        }
+    }
+
+    /** The whole app shell with the real bar, once per destination. */
+    @Test
+    fun navEveryTab() {
+        var route by mutableStateOf("dashboard")
+        composeRule.setContent {
+            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") {
+                Scaffold(
+                    bottomBar = {
+                        CalBottomNav(
+                            currentRoute = route,
+                            destinations = navDestinations(),
+                            onSelect = { route = it }
+                        )
+                    }
+                ) { innerPadding ->
+                    Box(Modifier.padding(innerPadding)) { screenFor(route) }
+                }
+            }
+        }
+        for (r in listOf("dashboard", "log", "mess", "plan", "settings")) {
+            route = r
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage("build/screenshots/nav-$r.png")
+        }
+    }
+
+    /**
+     * The morph itself, caught in the two beats the reel describes: the pill widening first, then
+     * growing in height 120ms later. A settled screenshot cannot show either beat.
+     */
+    @Test
+    fun navMidMorph() {
+        var route by mutableStateOf("dashboard")
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") {
+                Scaffold(
+                    bottomBar = {
+                        CalBottomNav(
+                            currentRoute = route,
+                            destinations = navDestinations(),
+                            onSelect = { route = it }
+                        )
+                    }
+                ) { innerPadding ->
+                    Box(Modifier.padding(innerPadding)) { screenFor(route) }
+                }
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(600)
+        composeRule.onNodeWithContentDescription("Plan").performClick()
+        composeRule.mainClock.advanceTimeBy(260)
+        composeRule.onRoot().captureRoboImage("build/screenshots/nav-morph-260ms.png")
+        composeRule.mainClock.advanceTimeBy(200)
+        composeRule.onRoot().captureRoboImage("build/screenshots/nav-morph-460ms.png")
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("build/screenshots/nav-morph-settled.png")
+    }
+
+    /** The same bar in the light theme. */
+    @Test
+    fun navLight() {
+        var route by mutableStateOf("mess")
+        composeRule.setContent {
+            OpenMyCalTrackerTheme(themeMode = "light", accentColor = "amber") {
+                Scaffold(
+                    bottomBar = {
+                        CalBottomNav(
+                            currentRoute = route,
+                            destinations = navDestinations(),
+                            onSelect = { route = it }
+                        )
+                    }
+                ) { innerPadding ->
+                    Box(Modifier.padding(innerPadding)) { screenFor(route) }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("build/screenshots/nav-light.png")
+    }
+
+    /**
+     * A 360dp phone, the narrowest the bar has to hold five destinations with the chosen one
+     * spelled out. This is where the widest label and the tightest width meet.
+     */
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun navNarrowPhone() {
+        var route by mutableStateOf("dashboard")
+        composeRule.setContent {
+            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") {
+                Scaffold(
+                    bottomBar = {
+                        CalBottomNav(
+                            currentRoute = route,
+                            destinations = navDestinations(),
+                            onSelect = { route = it }
+                        )
+                    }
+                ) { innerPadding ->
+                    Box(Modifier.padding(innerPadding)) { screenFor(route) }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("build/screenshots/nav-narrow.png")
+        route = "settings"
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("build/screenshots/nav-narrow-settings.png")
     }
 
     @Composable
