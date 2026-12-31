@@ -1,0 +1,60 @@
+name: Food correction
+description: A food entry has the wrong calories, macros or portion
+title: "Food: "
+labels: ["food-data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for checking a number. Food corrections are the most useful thing this project gets.
+
+        A correction without a source cannot be merged, so please fill in the source field.
+  - type: input
+    id: food-name
+    attributes:
+      label: Food name
+      description: The name exactly as it appears in the app, so it can be found.
+      placeholder: Plain Dosa (Sada Dosai)
+    validations:
+      required: true
+  - type: input
+    id: portion
+    attributes:
+      label: Portion you are correcting
+      description: The unit as the app serves it. Leave blank if the per-100g figures are what is wrong.
+      placeholder: 1 dosa (90g)
+    validations:
+      required: false
+  - type: textarea
+    id: current
+    attributes:
+      label: What it says now
+      description: Calories and any macros that are wrong.
+      placeholder: |
+        168 kcal, 3.9 g protein, 29.0 g carbs, 4.0 g fat
+    validations:
+      required: true
+  - type: textarea
+    id: correct
+    attributes:
+      label: What it should say
+      description: The corrected figures, for the same portion.
+      placeholder: |
+        133 kcal, 2.9 g protein, 26.0 g carbs, 1.9 g fat
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: A link to a label photo, manufacturer page, USDA FoodData Central, Open Food Facts, or a published composition table.
+      placeholder: https://fdc.nal.usda.gov/food-details/...
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Home versus restaurant versions, regional variation, or why the current figure is wrong.
+    validations:
+      required: false
