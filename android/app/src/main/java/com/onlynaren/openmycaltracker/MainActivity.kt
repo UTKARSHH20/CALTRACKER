@@ -64,6 +64,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.onlynaren.openmycaltracker.data.ApkUpdater
 import com.onlynaren.openmycaltracker.data.DayMeta
+import com.onlynaren.openmycaltracker.data.FoodItem
 import com.onlynaren.openmycaltracker.data.CsvExport
 import com.onlynaren.openmycaltracker.data.HealthConnectManager
 import com.onlynaren.openmycaltracker.data.LogEntry
@@ -110,9 +111,21 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val store = LocalStore(applicationContext)
-        val builtinFoods = store.loadFoods()
 
         setContent {
+            // The food table is 4,887 rows of JSON parsed out of the APK: 58-63 ms on a desktop JVM
+            // and several times that on a phone. It used to be parsed here in onCreate, before the
+            // first frame, so every launch waited for a table nobody was looking at yet. It now
+            // arrives off the main thread and the first frame draws without it.
+            //
+            // Nothing on the first screen needs it: a log entry carries its own food name and
+            // macros, so the dashboard and the log render from the entry, not from the table. The
+            // search and the mess matcher are the first things that need it, and they cannot be
+            // reached faster than the parse finishes.
+            var builtinFoods by remember { mutableStateOf<List<FoodItem>>(emptyList()) }
+            LaunchedEffect(Unit) {
+                builtinFoods = withContext(Dispatchers.IO) { store.loadFoods() }
+            }
             var logs by remember { mutableStateOf(store.loadLogs()) }
             var dayMeta by remember { mutableStateOf(store.loadDayMeta()) }
             var weights by remember { mutableStateOf(store.loadWeights()) }
