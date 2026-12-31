@@ -106,6 +106,58 @@ private val LABEL_TRAILING = 16.dp
 private val LABEL_FADE_SLACK = 16.dp
 
 @Composable
+fun CalBottomNav(
+    currentRoute: String?,
+    destinations: List<CalNavDestination>,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = Cal.extras.isDark
+    val shape = RoundedCornerShape(30.dp)
+    val fillTop = if (isDark) Color(0xF5121110) else Color(0xF7FFFFFF)
+    val fillBottom = if (isDark) Color(0xF20B0B0A) else Color(0xF2F7F4EE)
+    val edge = if (isDark) Color(0x1FFFFFFF) else Color(0x14181816)
+    val sheen = if (isDark) Color(0x14FFFFFF) else Color(0xF2FFFFFF)
+    val reduce = rememberReduceMotion()
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+                .shadow(
+                    elevation = 24.dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.60f else 0.18f),
+                    spotColor = Color.Black.copy(alpha = if (isDark) 0.60f else 0.18f)
+                )
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(fillTop, fillBottom)))
+                .border(1.dp, edge, shape)
+                .padding(horizontal = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            destinations.forEach { destination ->
+                CalNavItem(
+                    destination = destination,
+                    selected = currentRoute == destination.route,
+                    reduceMotion = reduce,
+                    sheen = sheen,
+                    onClick = { onSelect(destination.route) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun CalNavItem(
     destination: CalNavDestination,
     selected: Boolean,
