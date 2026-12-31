@@ -369,9 +369,24 @@ private fun compareScores(a: List<Int>, b: List<Int>): Int {
  * deliberate: a wrong match would put the wrong macros in the log with no warning on the row, and
  * the review screen lets the person point the row at the right table entry in one tap.
  */
+/**
+ * The name the model gives a dish, ready to be looked up: "3 pizza toast" and "2 milkshakes"
+ * are the same dish as "pizza toast" and "milkshake".
+ */
+internal fun normalizeDishName(raw: String): String {
+    var text = normaliseText(raw)
+    text = text.replace(Regex("^\\d+\\s*(x|nos?\\.?)?\\s*"), "")
+    val stop = setOf("a", "an", "the", "of", "with", "and", "some", "one", "two", "three", "four")
+    val kept = text.split(' ')
+        .filter { it.isNotEmpty() && it !in stop }
+        .map { word -> if (word.length > 3 && word.endsWith("s")) word.dropLast(1) else word }
+    return kept.joinToString(" ")
+}
+
 fun findFoodForName(name: String, foods: List<FoodItem>): FoodItem? {
-    val full = normaliseText(name)
-    val nameTokens = tokens(name)
+    val cleaned = normalizeDishName(name)
+    val full = normaliseText(cleaned)
+    val nameTokens = tokens(cleaned)
     if (full.isEmpty() || nameTokens.isEmpty()) return null
 
     var exact: FoodItem? = null
@@ -410,7 +425,22 @@ fun findFoodForName(name: String, foods: List<FoodItem>): FoodItem? {
         }
         if (best != null) scored.add(food to best)
     }
-    if (scored.isEmpty()) return null
+    if (scored.isEmpty()) {
+        // Last resort: the dish name contains a food's own name ("pizza" inside "pizza toast").
+        // The longest such name wins, and it has to be a real word, not a fragment.
+        var best: FoodItem? = null
+        var bestLength = 0
+        for (food in foods) {
+            for (key in foodKeys(food)) {
+                if (key.length < 4 || key.length <= bestLength) continue
+                if (Regex("(^| )" + Regex.escape(key) + "( |$)").containsMatchIn(full)) {
+                    best = food
+                    bestLength = key.length
+                }
+            }
+        }
+        return best
+    }
     scored.sortWith { a, b -> compareScores(a.second, b.second) }
     if (scored.size > 1 && compareScores(scored[0].second, scored[1].second) == 0) return null
     return scored[0].first
@@ -423,16 +453,51 @@ private fun macrosForGrams(food: FoodItem, grams: Double): PhotoMacros {
 }
 
 /**
+ * Figures for the dishes nothing matched.
+ *
+ * The recognition prompt names foods and portions, it does not price them, so an unmatched dish
+ * used to arrive at 0 kcal with the word "estimate" over it - an estimate of nothing. This asks the
+ * model for the figures of those dishes only, from their names and a normal portion, and the
+ * result is still marked [ScanSource.ESTIMATE] wherever it shows.
+ */
+fun estimateDishMacros(
+    names: List<String>,
+    image: VisionImage,
+    apiKey: String,
+    model: String? = null,
+    provider: VisionProvider = GemmaVisionProvider,
+    transport: PhotoScanTransport = HttpUrlConnectionTransport()
+): Map<String, EstimatedMacros> {
+    val wanted = names.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    val key = apiKey.trim()
+    if (wanted.isEmpty() || key.isEmpty()) return emptyMap()
+    val chosenModel = model?.trim()?.takeIf { it.isNotEmpty() } ?: provider.defaultModel
+    val prompt = MESS_ESTIMATE_PROMPT + wanted.joinToString("; ")
+    val request = runCatching { provider.buildRequest(chosenModel, image, prompt, key) }
+        .getOrNull() ?: return emptyMap()
+    val response = runCatching { transport.post(request.url, request.headers, request.body) }.getOrNull()
+        ?: return emptyMap()
+    if (response.status !in 200..299) return emptyMap()
+    return parseEstimateResponse(provider.textFromResponse(response.body))
+}
+
+/**
  * Builds the review list. A matched food's numbers come from the table, always; the model's own
  * numbers are only used for items nothing matched, and those are marked [ScanSource.ESTIMATE].
  */
 fun matchRecognisedFoods(recognised: List<RecognisedFood>, foods: List<FoodItem>): List<ScanItem> =
-    recognised.mapIndexed { index, item ->
+    // The model can name the same dish twice in one photo. Two identical rows in a review list is
+    // a bug he has to fix by hand, so a repeated name is merged into the first one.
+    recognised
+        .distinctBy { it.name.trim().lowercase().replace(Regex("[^a-z0-9 ]"), "") }
+        .mapIndexed { index, item ->
         val food = findFoodForName(item.name, foods)
         val base = ScanItem(
             key = "scan_$index",
             name = item.name,
-            grams = item.grams,
+            // A portion the model guessed at 30 g for every dish is not a portion. Below 40 g the
+            // field starts at 100 g, which he can change in one tap.
+            grams = if (item.grams >= 40.0) item.grams else 100.0,
             source = ScanSource.ESTIMATE,
             displayName = item.name,
             macros = item.modelMacros ?: PhotoMacros.ZERO,

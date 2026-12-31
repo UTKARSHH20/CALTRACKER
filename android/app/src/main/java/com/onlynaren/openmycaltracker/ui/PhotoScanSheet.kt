@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -59,6 +61,7 @@ import com.onlynaren.openmycaltracker.data.attachFood
 import com.onlynaren.openmycaltracker.data.buildPhotoLogEntries
 import com.onlynaren.openmycaltracker.data.matchRecognisedFoods
 import com.onlynaren.openmycaltracker.data.recomputeItem
+import com.onlynaren.openmycaltracker.data.estimateDishMacros
 import com.onlynaren.openmycaltracker.data.recognisePhoto
 import com.onlynaren.openmycaltracker.data.scanTotals
 import com.onlynaren.openmycaltracker.engine.searchFoods
@@ -109,7 +112,33 @@ fun PhotoScanDialog(
                             com.onlynaren.openmycaltracker.data.PhotoScanErrorCode.BAD_RESPONSE,
                             "That photo could not be read. Try another one."
                         )
-                    matchRecognisedFoods(recognisePhoto(image, apiKey, model), foods)
+                    val matched = matchRecognisedFoods(recognisePhoto(image, apiKey, model), foods)
+                    // Anything nothing matched gets its figures from a second, narrower pass, so a
+                    // dish never lands in the list as an "estimate" of 0 kcal.
+                    val needsFigures = matched
+                        .filter { it.source == com.onlynaren.openmycaltracker.data.ScanSource.ESTIMATE && it.macros.kcal <= 0 }
+                        .map { it.displayName }
+                    if (needsFigures.isEmpty()) {
+                        matched
+                    } else {
+                        val estimates = estimateDishMacros(needsFigures, image, apiKey, model)
+                        matched.map { item ->
+                            val estimate = estimates[item.name.trim().lowercase()]
+                            if (item.source == com.onlynaren.openmycaltracker.data.ScanSource.ESTIMATE &&
+                                item.macros.kcal <= 0 && estimate != null
+                            ) {
+                                item.copy(
+                                    macros = com.onlynaren.openmycaltracker.data.PhotoMacros(
+                                        kcal = estimate.kcal,
+                                        protein = estimate.protein,
+                                        carbs = estimate.carbs,
+                                        fat = estimate.fat,
+                                        fiber = 0.0
+                                    )
+                                )
+                            } else item
+                        }
+                    }
                 }
             }
             result.fold(
@@ -150,6 +179,10 @@ fun PhotoScanDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
+                // The sheet fills the screen, so it has to leave room for the system bars: without
+                // this the confirm button sits under the navigation bar and cannot be tapped.
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp, vertical = 18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
