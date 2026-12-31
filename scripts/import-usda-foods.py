@@ -71,6 +71,24 @@ BLOCK = [
     (173158, "Protein Bar", ["protein bar", "energy bar"], "snacks_beverages", 100, "100 g"),
 ]
 
+# Block 2: meat and chicken, cut by cut, from the same dataset. Cooked cuts, per 100 g, because
+# that is how a cut is weighed on a plate; the Indian preps that use them are dishes of their own.
+MEAT_BLOCK = [
+    (172380, "Chicken Leg, Cooked", ["chicken leg piece", "chicken leg"], "staples_protein", 100, "100 g"),
+    (172392, "Chicken Wing, Cooked", ["chicken wings", "wing"], "staples_protein", 100, "100 g"),
+    (172376, "Chicken Drumstick, Cooked", ["drumstick", "chicken drumstick"], "staples_protein", 100, "100 g"),
+    (171117, "Chicken Mince, Cooked", ["minced chicken", "chicken keema"], "staples_protein", 100, "100 g"),
+    (171061, "Chicken Liver, Cooked", ["chicken liver", "kaleji"], "staples_protein", 100, "100 g"),
+    (175304, "Mutton / Goat, Roasted", ["goat meat", "mutton", "goat"], "staples_protein", 100, "100 g"),
+    (174314, "Lamb Leg, Cooked", ["lamb leg", "leg of lamb"], "staples_protein", 100, "100 g"),
+    (174327, "Lamb Shoulder, Cooked", ["lamb shoulder", "shoulder of lamb"], "staples_protein", 100, "100 g"),
+    (172544, "Lamb Mince, Cooked", ["keema", "mutton keema", "minced lamb"], "staples_protein", 100, "100 g"),
+    (168313, "Pork Tenderloin, Cooked", ["pork loin", "pork"], "staples_protein", 100, "100 g"),
+    (167903, "Pork Mince, Cooked", ["minced pork", "pork keema"], "staples_protein", 100, "100 g"),
+    (170236, "Beef Top Round, Cooked", ["beef steak", "beef"], "staples_protein", 100, "100 g"),
+    (169469, "Beef Brisket, Cooked", ["brisket"], "staples_protein", 100, "100 g"),
+]
+
 SOURCE = "USDA FoodData Central, SR Legacy (public domain)"
 TARGETS = ["android/app/src/main/assets/indianFoods.json", "src/data/indianFoods.json"]
 
@@ -89,6 +107,7 @@ def main(data_dir: str) -> None:
                 except ValueError:
                     pass
 
+    table = MEAT_BLOCK if "--meats" in sys.argv else BLOCK
     for target in TARGETS:
         path = Path(target)
         with path.open(encoding="utf-8", newline="") as fh:
@@ -98,7 +117,7 @@ def main(data_dir: str) -> None:
         known = {f["id"] for f in foods}
         known_names = {f["name"].strip().lower() for f in foods}
         added = 0
-        for fdc_id, name, aliases, category, grams, label in BLOCK:
+        for fdc_id, name, aliases, category, grams, label in table:
             food_id = "us_" + name.lower().replace(",", "").replace(" ", "_").replace("(", "").replace(")", "").replace("%", "")
             if food_id in known or name.lower() in known_names:
                 continue

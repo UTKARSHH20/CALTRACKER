@@ -33,7 +33,9 @@ class FoodListTest {
         val arr = read()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            assertTrue("${o.getString("name")} has no kcal", o.getInt("kcal") > 0)
+            val name = o.getString("name")
+            val zeroAllowed = Regex("zero|diet|sugar ?free", RegexOption.IGNORE_CASE).containsMatchIn(name)
+            assertTrue("$name has no kcal", o.getInt("kcal") > 0 || zeroAllowed)
             assertTrue("${o.getString("name")} has no portion", o.optDouble("gramsPerUnit", 0.0) > 0.0)
             assertTrue("${o.getString("name")} has no unit label", o.getString("unitLabel").isNotBlank())
         }

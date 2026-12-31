@@ -370,8 +370,8 @@ class PhotoScanTest {
 
     @Test
     fun theRealTableHasEveryFoodIncludingTheImportedBlocks() {
-        // 269 hand-written Indian dishes plus the imported blocks (USDA, then McDonald's India).
-        assertEquals(339, realFoods.size)
+        // 269 hand-written Indian dishes plus the imported blocks (USDA, then the brands).
+        assertEquals(4887, realFoods.size)
     }
 
     @Test

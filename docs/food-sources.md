@@ -46,3 +46,69 @@ Each entry's `source` field reads `USDA FoodData Central, SR Legacy (public doma
 - Left out on purpose: Desi Dragon Burger. The booklet prints 323.72 kcal beside macros that add up to
   249 kcal, a 30% gap, and the repo's own validator rejects a row that disagrees with itself. Nothing
   was adjusted to make it pass.
+
+## Block 4 - USDA meat and chicken cuts (13 foods, staged 2026-12-31)
+
+- Same dataset and licence as block 1: USDA FoodData Central, SR Legacy, public domain.
+- Chicken leg, wing, drumstick, mince and liver; goat, lamb leg, lamb shoulder, lamb mince (keema);
+  pork tenderloin and mince; beef top round and brisket. Cooked, per 100 g.
+- Indian preps built on these (tandoori, tikka, keema, biryani cuts) are separate dishes and are not
+  derived here, so a cut's figure is never presented as a dish's.
+- Reproduce: `python3 scripts/import-usda-foods.py <SR Legacy CSVs> --meats`.
+
+## Block 5 - Amul dairy, from Amul's own product pages (6 foods, staged 2026-12-31)
+
+- Source: each product's information page on amul.com, at the serving the page states.
+  - Amul High Protein Paneer, per 100 g: 170 kcal, 25 g protein - <http://www.amul.com/products/amul-HP-tin-paneer-info.php>
+  - Amul Malai Paneer (tin), per 100 g: 234 kcal, 12 g protein - <https://amul.com/products/amul-tinpaneer-info.php>
+  - Amul Fresh Paneer, per 100 g: 296 kcal, 20 g protein - <http://www.amul.com/products/amul-freshpaneer-info.php>
+  - Amul Protein Lassi (plain), per 200 ml bottle: 107 kcal, 15 g protein - <http://www.amul.com/products/amul-protein-lassi-plain-info.php>
+  - Amul Gold full cream milk, per 100 ml: 87 kcal - <https://amul.com/products/amul-gold-special-info.php>
+  - Amul Taaza full cream milk, per 200 ml glass: 130 kcal - <https://www.amul.com/products/amul-taazafullcream-milk-info.php>
+- Stored at the serving the page publishes, so no figure is derived by arithmetic.
+- Reproduce: `python3 scripts/import-amul-dairy.py`.
+
+## Block 6 - Protein supplements sold in India (4 foods, staged 2026-12-31)
+
+Per scoop, from the brand's own published panel:
+- MuscleBlaze Biozyme Performance Whey (Rich Chocolate), 36 g scoop: 140.94 kcal, 25 g protein, 5.58 g carbs, 1.98 g fat - <https://biozyme.muscleblaze.com/labdoor/>
+- Nakpro Perform Whey Concentrate, 37 g scoop: unflavoured 146 kcal / 26 g protein / 6.18 g carbs / 1.96 g fat; flavoured 144 kcal / 24 g protein / 7.71 g carbs / 1.92 g fat - <https://nakpro.com/products/nakpro-whey-protein-powder-perform>
+- Big Muscles Premium Gold Whey, 37 g scoop: 136.2 kcal, 25 g protein, 5 g carbs, 1.8 g fat - <https://www.bigmusclesnutrition.com/products/premium-gold-whey-protein-1>
+
+Left out, because the brand does not publish a usable panel:
+- AS-IT-IS ONE Whey Concentrate: page gives the 35 g scoop size but no macros ("see the pack").
+- Optimum Nutrition Gold Standard 100% Whey: page gives 24 g protein per serving but no energy, carbs or fat.
+- Avvatar: nutrition is published only as images, no text figures.
+
+## Block 7 - Open Food Facts, Indian packaged products (4,525 foods, staged 2026-12-31)
+
+- Source: Open Food Facts, PackSense India release (25,894 rows), via
+  `scripts/import-openfoodfacts.py --all`.
+- Licence: Open Food Facts data is offered under the Open Database License (ODbL) v1.0 for the
+  database and the Database Contents License (DbCL) v1.0 for the contents. Attribution: "Food data
+  from Open Food Facts (openfoodfacts.org), ODbL 1.0". Any redistribution of this data, including in
+  this app, must keep that attribution and the ODbL notice.
+- It is crowd-sourced, so nothing is imported wholesale. A row is kept only when it has a brand, a
+  name of at least two words, energy plus protein, carbohydrate and fat per 100 g or 100 ml, values
+  that are physically possible, energy that agrees with its own macros within the repo validator's
+  tolerance, energy above zero unless the product is a "zero"/"diet" one, and no more than 2 g of
+  carbohydrate on a "zero"/"diet" product. Duplicates by name and by product family (singularised)
+  are dropped, and anything already in the list is skipped.
+- Counts from this run: kept 4,525; rejected 21,369 - 7,444 incomplete macros, 5,149 rows with no
+  brand field, 3,399 no usable name, 2,558 not per 100 g/ml, 1,872 duplicates, 207 energy disagreeing
+  with macros, 109 impossible values, 61 already in the list, 52 "zero" products carrying sugar,
+  33 junk names, and the single-word names and zero-energy rows dropped by the last two rules.
+- Kept by category, largest first: biscuits and cakes 394, cereals 227, sweetened beverages 178,
+  milk and yogurt 152, sweets 133, appetisers 130, breakfast cereals 116, bread 108, sauces 88,
+  legumes 87, ice cream 80, chocolate 80, potatoes and chips 75, nuts 68, fats 62, artificially
+  sweetened drinks 51, dried fruit 47, tea and coffee 47, cheese 36, fruit 35, plus 2,172 the file
+  leaves uncategorised.
+- Each entry's `source` carries the barcode it came from, so a figure can be checked on Open Food
+  Facts directly: `Open Food Facts (ODbL), India pack data, barcode 8901063162914`.
+- Accuracy spot check against rows that also exist as brand-label entries: Nutrela Soya Granules
+  agreed exactly (345 kcal, 52 vs 53 g protein per 100 g); Amul Protein Blueberry Shake had matching
+  macros but an energy figure 18% low, which the import's energy check rejects. Pumpkin seeds across
+  four Open Food Facts rows ranged 490-618 kcal, which is why crowd rows are not trusted where a
+  brand label exists.
+- Cost: the asset goes from 24 KB to 233 KB gzipped, so about 0.2 MB on the APK. Parsing takes 1.8 ms
+  and a linear search over the full list 0.38 ms in the web build.
