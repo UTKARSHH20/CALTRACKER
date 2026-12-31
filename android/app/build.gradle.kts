@@ -174,6 +174,9 @@ tasks.withType<Test>().configureEach {
     )
     testLogging {
         events("passed", "failed", "skipped")
+        // The perf tests measure and print rather than assert, so their numbers have to reach the
+        // CI log; without this they are only in the HTML report, which the run does not keep.
+        showStandardStreams = true
     }
     // Roborazzi only records when the test JVM sees the property, so forward the
     // Gradle one: ./gradlew :app:testDebugUnitTest -Proborazzi.test.record=true
