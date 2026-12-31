@@ -48,13 +48,20 @@ fun BadgesSheet(
     streaks: com.onlynaren.openmycaltracker.engine.Streaks,
     badges: List<Badge>,
     lastSevenDays: List<DayMark>,
+    todayLogged: Boolean,
     onDismiss: () -> Unit
 ) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        BadgesContent(streaks = streaks, badges = badges, lastSevenDays = lastSevenDays, onDismiss = onDismiss)
+        BadgesContent(
+            streaks = streaks,
+            badges = badges,
+            lastSevenDays = lastSevenDays,
+            todayLogged = todayLogged,
+            onDismiss = onDismiss
+        )
     }
 }
 
@@ -67,6 +74,7 @@ internal fun BadgesContent(
     streaks: com.onlynaren.openmycaltracker.engine.Streaks,
     badges: List<Badge>,
     lastSevenDays: List<DayMark>,
+    todayLogged: Boolean,
     onDismiss: () -> Unit
 ) {
     val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -108,8 +116,11 @@ internal fun BadgesContent(
                             )
                         }
                         Text(
-                            if (streaks.current == 0) "Log anything today to start one"
-                            else "Longest run ${streaks.longest} · ${streaks.loggedDays} days logged",
+                            when {
+                                streaks.current == 0 -> "Log anything today to start one"
+                                !todayLogged -> "Today is still open · ${streaks.loggedDays} days logged"
+                                else -> "Longest run ${streaks.longest} · ${streaks.loggedDays} days logged"
+                            },
                             style = CalType.sub,
                             color = Cal.secondaryText
                         )
@@ -122,7 +133,7 @@ internal fun BadgesContent(
 
             Spacer(Modifier.height(10.dp))
             Text(
-                "One log a day keeps the run going; a missed day starts it again. Longest ${streaks.longest}, ${streaks.loggedDays} days logged in all.",
+                "One log a day keeps the run going; a missed day starts it again. The ring is how close this run is to your best.",
                 style = CalType.sub,
                 color = Cal.extras.textMuted
             )
@@ -200,7 +211,10 @@ private fun StreakRing(current: Int, longest: Int) {
                 style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
             )
         }
-        Text("${longest}", style = CalType.stat, color = Cal.text)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("best", style = CalType.caption, color = Cal.extras.textMuted)
+            Text("$longest", style = CalType.stat, color = Cal.text)
+        }
     }
 }
 

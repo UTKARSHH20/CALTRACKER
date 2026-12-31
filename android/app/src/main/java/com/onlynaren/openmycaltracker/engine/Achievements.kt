@@ -67,6 +67,15 @@ fun computeStreaks(dates: Collection<String>, today: LocalDate = LocalDate.now()
     return Streaks(current, longest, days.size)
 }
 
+/**
+ * The last seven days, oldest first, as logged or not.
+ *
+ * Kept next to [computeStreaks] on purpose: the strip and the streak come from the same set of days,
+ * so a run of seven or more always fills the strip and the screen cannot contradict itself.
+ */
+fun lastSevenDays(dates: Collection<String>, today: LocalDate = LocalDate.now()): List<Boolean> =
+    (6 downTo 0).map { back -> dates.contains(today.minusDays(back.toLong()).toString()) }
+
 private fun mealOf(hour: Int): Int = when {
     hour < 11 -> 0 // breakfast
     hour < 16 -> 1 // lunch

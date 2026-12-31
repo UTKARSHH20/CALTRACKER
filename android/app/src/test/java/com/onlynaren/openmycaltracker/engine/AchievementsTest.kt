@@ -52,6 +52,21 @@ class AchievementsTest {
     }
 
     @Test
+    fun aRunOfSevenFillsTheStripAndAShorterRunDoesNot() {
+        // The strip and the streak come from the same days, so the screen cannot show a live streak
+        // beside a blank day inside it.
+        val twelve = (0..11).map { today.minusDays(it.toLong()).toString() }
+        assertEquals(12, computeStreaks(twelve, today).current)
+        assertTrue(lastSevenDays(twelve, today).all { it })
+
+        val gap = listOf("2026-12-31", "2026-12-30", "2026-12-28")
+        val strip = lastSevenDays(gap, today)
+        assertEquals(7, strip.size)
+        // 25-31 Dec: the 28th, 30th and 31st are logged, the rest are not.
+        assertEquals(listOf(false, false, false, true, false, true, true), strip)
+    }
+
+    @Test
     fun theFirstLogBadgeArrivesWithTheFirstEntry() {
         val none = computeBadges(emptyList(), emptyList(), PlanConfig(), ScanEvents(), today)
         assertFalse(none.first { it.id == BadgeId.FIRST_LOG }.earned)

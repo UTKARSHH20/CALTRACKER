@@ -1126,10 +1126,13 @@ class ScreenScreenshotTest {
             BadgesContent(
                 streaks = streaks,
                 badges = badges,
+                // A twelve-day run means all seven of these days are logged: a blank dot here
+                // would contradict the streak beside it.
                 lastSevenDays = listOf(
-                    DayMark("F", true), DayMark("S", true), DayMark("S", false),
+                    DayMark("F", true), DayMark("S", true), DayMark("S", true),
                     DayMark("M", true), DayMark("T", true), DayMark("W", true), DayMark("T", true)
                 ),
+                todayLogged = true,
                 onDismiss = {}
             )
         }

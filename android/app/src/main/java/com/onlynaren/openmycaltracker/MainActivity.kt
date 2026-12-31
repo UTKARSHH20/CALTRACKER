@@ -368,17 +368,22 @@ class MainActivity : ComponentActivity() {
                 accentColor = settings.accentColor
             ) {
                 if (showBadges) {
-                    val lastSeven = (6 downTo 0).map { back ->
-                        val day = LocalDate.now().minusDays(back.toLong())
-                        com.onlynaren.openmycaltracker.ui.DayMark(
-                            initial = day.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()),
-                            logged = loggedDates.contains(day.toString())
-                        )
-                    }
+                    val lastSeven = com.onlynaren.openmycaltracker.engine.lastSevenDays(loggedDates, LocalDate.now())
+                        .mapIndexed { index, logged ->
+                            val day = LocalDate.now().minusDays((6 - index).toLong())
+                            com.onlynaren.openmycaltracker.ui.DayMark(
+                                initial = day.dayOfWeek.getDisplayName(
+                                    java.time.format.TextStyle.NARROW,
+                                    java.util.Locale.getDefault()
+                                ),
+                                logged = logged
+                            )
+                        }
                     com.onlynaren.openmycaltracker.ui.BadgesSheet(
                         streaks = streaks,
                         badges = badges,
                         lastSevenDays = lastSeven,
+                        todayLogged = loggedDates.contains(LocalDate.now().toString()),
                         onDismiss = { showBadges = false }
                     )
                 }
