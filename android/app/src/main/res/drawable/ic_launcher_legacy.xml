@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pre-Android-8 launchers get the same mark with its own ground, since they apply no mask. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M22,0 H78 Q100,0 100,22 V78 Q100,100 78,100 H22 Q0,100 0,78 V22 Q0,0 22,0 Z"
+        android:fillColor="@color/ic_launcher_background" />
+    <path
+        android:pathData="M58.6,72.9 A18.5,18.5 0 1 1 68.3,54.1"
+        android:strokeColor="@color/ic_launcher_accent"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round" />
+</vector>
