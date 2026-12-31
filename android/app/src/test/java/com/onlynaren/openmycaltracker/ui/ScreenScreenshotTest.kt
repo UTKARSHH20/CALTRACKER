@@ -777,7 +777,9 @@ class ScreenScreenshotTest {
         composeRule.waitForIdle()
         // Plan is chosen, then Settings is tapped: Plan has to lose its label immediately.
         composeRule.onNodeWithContentDescription("Settings").performClick()
-        val captureAt = listOf(0, 6, 12, 20, 30, 42)
+        // About 16ms a frame: 0, 48, 96, 160, 224, 320 and 416ms. The move now settles at
+        // 340ms and the label finishes at 400ms, so the strip has to reach past both.
+        val captureAt = listOf(0, 3, 6, 10, 14, 20, 26)
         var frame = 0
         captureAt.forEach { target ->
             while (frame < target) {

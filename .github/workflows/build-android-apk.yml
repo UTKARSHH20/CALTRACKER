@@ -80,6 +80,17 @@ jobs:
           path: android/app/build/reports/tests
           retention-days: 14
 
+      # The JVM render tests write a PNG of every screen, and the nav's transition frame by frame.
+      # They are recorded rather than asserted, so they are for eyes: this keeps them retrievable
+      # from the run instead of only existing on the machine that built it.
+      - name: Upload rendered screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-screenshots
+          path: android/app/build/screenshots
+          retention-days: 14
+
       - name: Decode release keystore
         env:
           KEYSTORE_B64: ${{ secrets.CALTRACKER_KEYSTORE_BASE64 }}

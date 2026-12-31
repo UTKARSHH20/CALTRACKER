@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -34,9 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,10 +82,20 @@ private val WidthEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private val HeightEasing = CubicBezierEasing(0.3f, 0.65f, 0.05f, 1f)
 private val LinkEasing = CubicBezierEasing(0.19f, 1f, 0.22f, 1f)
 
-private const val WIDTH_MS = 650
-private const val HEIGHT_MS = 650
-private const val HEIGHT_DELAY_MS = 120
-private const val LINK_MS = 700
+// The move is still two beats - the pill widens, then it grows taller, then its label arrives -
+// but the whole of it is over in about 400ms instead of 920ms. A bar tapped dozens of times a day
+// has to be finished before the next tap; the content transition behind it is 220ms, and a pill
+// still morphing after the screen has settled reads as lag, not as polish.
+private const val WIDTH_MS = 340
+private const val HEIGHT_MS = 240
+private const val HEIGHT_DELAY_MS = 60
+// The label waits for the pill to be wide enough to hold it: fading it in while the pill is still
+// 60% wide clips the first and last letters off it, which is the same defect as the stray "Pl",
+// only arriving instead of leaving.
+private const val LINK_MS = 150
+private const val LINK_DELAY_MS = 250
+private const val ICON_MS = 200
+private const val PRESS_MS = 90
 private val ITEM_WIDTH = 48.dp
 private val SELECTED_WIDTH = 138.dp
 
@@ -160,7 +173,7 @@ private fun CalNavItem(
     val labelAlpha by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
-        else tween(LINK_MS, delayMillis = 220, easing = LinkEasing),
+        else tween(LINK_MS, delayMillis = LINK_DELAY_MS, easing = LinkEasing),
         label = "navLabelAlpha"
     )
     val iconAlpha by animateFloatAsState(
@@ -179,6 +192,25 @@ private fun CalNavItem(
         else tween(WIDTH_MS, easing = WidthEasing),
         label = "navItemWidth"
     )
+
+    // The icon shrank by a dp the instant the pill started moving. On a 20dp glyph that reads as a
+    // pop on the first frame of the tap; it is animated with the pill now.
+    val iconSize by animateDpAsState(
+        targetValue = if (selected) 21.dp else 22.dp,
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
+        else tween(ICON_MS, easing = WidthEasing),
+        label = "navIconSize"
+    )
+
+    // A tap has to be acknowledged on the frame it happens. The pill takes 340ms to arrive, so
+    // without this the bar looks deaf until the animation starts.
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) 0.94f else 1f,
+        animationSpec = tween(PRESS_MS),
+        label = "navPressScale"
+    )
+    val view = LocalView.current
 
     val shape = CircleShape
     val rowModifier = if (selected) {
@@ -202,10 +234,19 @@ private fun CalNavItem(
 
     Row(
         modifier = rowModifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    // The same tick the rest of the app uses for a confirmed action, so switching
+                    // a tab feels like the other taps rather than a silent one.
+                    performActionHaptic(view)
+                    onClick()
+                }
             ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -214,7 +255,7 @@ private fun CalNavItem(
             imageVector = destination.icon,
             contentDescription = destination.label,
             tint = if (selected) accent else muted.copy(alpha = iconAlpha),
-            modifier = Modifier.size(if (selected) 21.dp else 22.dp)
+            modifier = Modifier.size(iconSize)
         )
         // Only the chosen destination ever has a label. It fades in on arrival; on the way out it
         // goes at once, so a collapsing pill can never show a clipped fragment of the label it is
