@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  In-app brand gauge: the full three-arc mark, for the header and splash where it is drawn large
+  enough for three arcs to read. The launcher uses the two-arc small-size form instead
+  (drawable/ic_launcher_foreground.xml).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M54.00,28.00 A26.00,26.00 0 1 1 29.57,62.89"
+        android:strokeColor="@color/brand_macro_protein"
+        android:strokeWidth="7"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M67.02,43.07 A17.00,17.00 0 1 1 38.03,59.81"
+        android:strokeColor="@color/brand_macro_carbs"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M61.88,55.39 A8.00,8.00 0 0 1 46.48,56.74"
+        android:strokeColor="@color/brand_macro_fat"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round" />
+</vector>

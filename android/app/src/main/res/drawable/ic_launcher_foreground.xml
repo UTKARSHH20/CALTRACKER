@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The mark: the app's calorie ring, open at the top right, drawn inside the adaptive icon's safe
-  zone (the middle 66 of 108 units) so a round, squircle or teardrop mask never crops it.
-  Generated geometry from scripts/generate-icon.py.
+  Launcher mark: the gauge in its small-size form. Two arcs only, thicker strokes and wider gaps
+  than the in-app gauge (drawable/ic_brand_gauge.xml), so the mark still reads as a gauge at 48dp.
+  Both arcs sit inside the adaptive icon's safe zone (the middle 66 of 108 units), so a round,
+  squircle or teardrop mask never crops them. Generated geometry from scripts/generate-icon.py.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -10,8 +11,11 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M63.39,71.66 A20,20 0 1 1 73.81,51.22"
+        android:pathData="M54.00,29.00 A25.00,25.00 0 1 1 29.38,58.34"
         android:strokeColor="@color/ic_launcher_accent"
-        android:strokeWidth="7"
-        android:strokeLineCap="round" />
+        android:strokeWidth="10" />
+    <path
+        android:pathData="M66.22,58.45 A13.00,13.00 0 1 1 49.55,41.78"
+        android:strokeColor="@color/ic_launcher_carbs"
+        android:strokeWidth="7" />
 </vector>

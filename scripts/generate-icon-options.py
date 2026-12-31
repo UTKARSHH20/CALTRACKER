@@ -60,7 +60,26 @@ def draw_bold(d, cx, cy, u):
     d.pieslice([cx + 12 * u, cy - 26 * u, cx + 34 * u, cy - 4 * u], 200, 290, fill=GROUND + (255,))
 
 
-VARIANTS = {"gauge": draw_gauge, "ring-bowl": draw_ring_bowl, "bold": draw_bold}
+def draw_gauge_two(d, cx, cy, u):
+    """Launcher gauge, candidate A: two arcs, thick, wide gaps, so it survives 48 px."""
+    ring(d, cx, cy, 25 * u, 10 * u, PROTEIN, -90, 160)
+    ring(d, cx, cy, 11 * u, 10 * u, CARBS, 30, 250)
+
+
+def draw_gauge_three(d, cx, cy, u):
+    """Launcher gauge, candidate B: three arcs, thicker and further apart than the in-app mark."""
+    ring(d, cx, cy, 27 * u, 8 * u, PROTEIN, -90, 170)
+    ring(d, cx, cy, 16.5 * u, 8 * u, CARBS, 20, 300)
+    ring(d, cx, cy, 6 * u, 8 * u, FAT, -70, 150)
+
+
+VARIANTS = {
+    "gauge": draw_gauge,
+    "ring-bowl": draw_ring_bowl,
+    "bold": draw_bold,
+    "gauge-launcher-two": draw_gauge_two,
+    "gauge-launcher-three": draw_gauge_three,
+}
 
 
 def render(variant, size):
