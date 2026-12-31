@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -119,20 +120,20 @@ private fun CalNavItem(
 
     val width by animateDpAsState(
         targetValue = if (selected) SELECTED_WIDTH else ITEM_WIDTH,
-        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap<Dp>()
         else if (selected) ExpandSpring else CollapseSpring,
         label = "navItemWidth"
     )
     val height by animateDpAsState(
         targetValue = if (selected) SELECTED_HEIGHT else ITEM_HEIGHT,
-        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else HeightSpring,
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap<Dp>() else HeightSpring,
         label = "navItemHeight"
     )
     // The icon is drawn at one layout size and scaled, so selecting a destination never triggers a
     // re-measure of the row - only a draw-time transform.
     val iconScale by animateFloatAsState(
         targetValue = if (selected) 1f else (ICON_BOX.value - 1f) / ICON_BOX.value,
-        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else IconSpring,
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap<Float>() else IconSpring,
         label = "navIconScale"
     )
 
