@@ -630,6 +630,7 @@ class MainActivity : ComponentActivity() {
                         composable("mess") {
                             MessScreen(
                                 settings = settings,
+                                foods = allFoods,
                                 onUpdateSettings = { next ->
                                     settings = next
                                     store.saveSettings(next)

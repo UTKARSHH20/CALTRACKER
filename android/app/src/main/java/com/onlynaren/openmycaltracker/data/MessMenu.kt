@@ -485,6 +485,39 @@ object MessMenu {
     }
 
     /** A dish he adds himself: same estimate treatment, macros from the vegetable split. */
+    /**
+     * A meal typed or pasted as text, the way a new menu actually reaches him: the mess posts a
+     * list, he copies it, and the app turns it into dishes.
+     *
+     * One dish a line. A number on the line is its kcal ("Poha 180", "Poha - 180 kcal"). Without a
+     * number the dish is looked up in the food list by name or alias and takes that figure; a dish
+     * that matches nothing comes in at 0, so a missing figure is visible instead of quietly guessed.
+     * A line starting with # is a comment, and blank lines are skipped.
+     */
+    private val TRAILING_KCAL = Regex("(?i)[\\s,\\-–—]*(\\d{2,4})\\s*(?:kcal|cal)?\\s*$")
+
+    fun parseDishLines(text: String, foods: List<FoodItem>, stamp: Long): List<MessDish> {
+        val out = mutableListOf<MessDish>()
+        text.lineSequence().forEachIndexed { index, rawLine ->
+            val line = rawLine.trim()
+            if (line.isEmpty() || line.startsWith("#")) return@forEachIndexed
+            val match = TRAILING_KCAL.find(line)
+            val explicit = match?.groupValues?.get(1)?.toIntOrNull()
+            val name = (if (match != null) line.substring(0, match.range.first) else line)
+                .trim().trim('-', '–', '—', ',').trim()
+            if (name.isEmpty()) return@forEachIndexed
+            val food = foods.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                ?: foods.firstOrNull { f -> f.aliases.any { it.equals(name, ignoreCase = true) } }
+                ?: foods.firstOrNull { f ->
+                    f.name.contains(name, ignoreCase = true) || name.contains(f.name, ignoreCase = true)
+                }
+            val kcal = explicit ?: food?.kcal ?: 0
+            val unit = food?.unitLabel?.takeIf { it.isNotBlank() } ?: "1 serving"
+            out += customDish(name = name, kcal = kcal, stamp = stamp + index, unit = unit)
+        }
+        return out
+    }
+
     fun customDish(name: String, kcal: Int, stamp: Long, unit: String = "1 serving"): MessDish =
         dish("custom-$stamp", name, kcal, "veg", unit)
 

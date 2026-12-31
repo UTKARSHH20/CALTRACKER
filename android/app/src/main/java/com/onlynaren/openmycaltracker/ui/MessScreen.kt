@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -21,7 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.onlynaren.openmycaltracker.data.AppSettings
+import com.onlynaren.openmycaltracker.data.FoodItem
 import com.onlynaren.openmycaltracker.data.LogEntry
+import com.onlynaren.openmycaltracker.data.MessDish
+import com.onlynaren.openmycaltracker.data.MessMeal
 import com.onlynaren.openmycaltracker.data.MessMenu
 import java.time.LocalDate
 
@@ -36,11 +42,14 @@ fun MessScreen(
     onUpdateSettings: (AppSettings) -> Unit,
     onLogEntries: (List<LogEntry>) -> Unit,
     startOnToday: Boolean = false,
-    today: LocalDate = LocalDate.now()
+    today: LocalDate = LocalDate.now(),
+    // The food list, so a pasted dish can take its kcal from a food the app already knows.
+    foods: List<FoodItem> = emptyList()
 ) {
     val week = remember(settings.messWeekJson) { MessMenu.week(settings) }
     val todayWeekday = today.dayOfWeek.value - 1
     var selectedDay by remember(startOnToday) { mutableIntStateOf(todayWeekday) }
+    var pasteOpen by remember { mutableStateOf(false) }
     val meals = week[selectedDay].orEmpty()
     val dayKcal = meals.values.sumOf { it.kcalFor(true) }
 
@@ -90,6 +99,27 @@ fun MessScreen(
         }
 
         item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CalButton(
+                    label = "Replace a meal",
+                    onClick = { pasteOpen = true },
+                    variant = CalButtonVariant.Ghost,
+                    small = true
+                )
+                CalButton(
+                    label = "Reset the week",
+                    onClick = { onUpdateSettings(settings.copy(messWeekJson = "")) },
+                    variant = CalButtonVariant.Ghost,
+                    small = true
+                )
+            }
+        }
+
+        item {
             MessDayMeals(
                 dayIndex = selectedDay,
                 meals = meals,
@@ -101,6 +131,23 @@ fun MessScreen(
                     onUpdateSettings(settings.copy(messWeekJson = MessMenu.encode(nextWeek)))
                 }
             )
+        }
+
+        if (pasteOpen) {
+            item {
+                PasteMealDialog(
+                    foods = foods,
+                    initialMeal = MessMenu.MEAL_KEYS.first(),
+                    onDismiss = { pasteOpen = false },
+                    onReplace = { mealKey, dishes ->
+                        val nextWeek = MessMenu.copyMeal(
+                            week, selectedDay, mealKey, MessMeal(dishes = dishes)
+                        )
+                        onUpdateSettings(settings.copy(messWeekJson = MessMenu.encode(nextWeek)))
+                        pasteOpen = false
+                    }
+                )
+            }
         }
 
         item {
@@ -119,4 +166,56 @@ fun MessScreen(
             }
         }
     }
+}
+
+/** Paste a meal as text: the way a new menu reaches him is a list, not a form. */
+@Composable
+private fun PasteMealDialog(
+    foods: List<FoodItem>,
+    initialMeal: String,
+    onDismiss: () -> Unit,
+    onReplace: (mealKey: String, dishes: List<MessDish>) -> Unit
+) {
+    var mealKey by remember { mutableStateOf(initialMeal) }
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Replace a meal") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CalSegmented(
+                    options = MessMenu.MEAL_KEYS.map { it to MessMenu.label(it) },
+                    value = mealKey,
+                    onSelect = { mealKey = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("One dish a line") },
+                    placeholder = { Text("Poha 180\nIdli 70\nSambar 90") },
+                    minLines = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "A number on a line is its kcal. Without one, the dish takes the figure from the food list if the name matches, and 0 if it does not.",
+                    style = CalType.caption,
+                    color = Cal.extras.textMuted
+                )
+            }
+        },
+        confirmButton = {
+            CalButton(
+                label = "Replace",
+                onClick = {
+                    val dishes = MessMenu.parseDishLines(text, foods, System.currentTimeMillis())
+                    if (dishes.isNotEmpty()) onReplace(mealKey, dishes)
+                },
+                small = true
+            )
+        },
+        dismissButton = {
+            CalButton(label = "Cancel", variant = CalButtonVariant.Ghost, onClick = onDismiss, small = true)
+        }
+    )
 }
