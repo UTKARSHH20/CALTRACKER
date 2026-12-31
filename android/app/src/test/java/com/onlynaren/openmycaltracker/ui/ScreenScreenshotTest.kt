@@ -1109,36 +1109,6 @@ class ScreenScreenshotTest {
     }
 
     @Test
-    fun badgesSheet() {
-        val streaks = com.onlynaren.openmycaltracker.engine.Streaks(current = 12, longest = 23, loggedDays = 61)
-        val badges = listOf(
-            com.onlynaren.openmycaltracker.engine.Badge(com.onlynaren.openmycaltracker.engine.BadgeId.FIRST_LOG, 1),
-            com.onlynaren.openmycaltracker.engine.Badge(com.onlynaren.openmycaltracker.engine.BadgeId.STREAK_7, 12),
-            com.onlynaren.openmycaltracker.engine.Badge(com.onlynaren.openmycaltracker.engine.BadgeId.STREAK_30, 12),
-            com.onlynaren.openmycaltracker.engine.Badge(com.onlynaren.openmycaltracker.engine.BadgeId.STREAK_100, 12),
-            com.onlynaren.openmycaltracker.engine.Badge(com.onlynaren.openmycaltracker.engine.BadgeId.PROTEIN_7, 9),
-            com.onlynaren.openmycaltracker.engine.Badge(com.onlynaren.openmycaltracker.engine.BadgeId.FULL_WEEK, 3),
-            com.onlynaren.openmycaltracker.engine.Badge(com.onlynaren.openmycaltracker.engine.BadgeId.REST_TAKEN, 5),
-            com.onlynaren.openmycaltracker.engine.Badge(com.onlynaren.openmycaltracker.engine.BadgeId.FIRST_PHOTO, 1),
-            com.onlynaren.openmycaltracker.engine.Badge(com.onlynaren.openmycaltracker.engine.BadgeId.FIRST_BARCODE, 0)
-        )
-        render("badges") {
-            BadgesContent(
-                streaks = streaks,
-                badges = badges,
-                // A twelve-day run means all seven of these days are logged: a blank dot here
-                // would contradict the streak beside it.
-                lastSevenDays = listOf(
-                    DayMark("F", true), DayMark("S", true), DayMark("S", true),
-                    DayMark("M", true), DayMark("T", true), DayMark("W", true), DayMark("T", true)
-                ),
-                todayLogged = true,
-                onDismiss = {}
-            )
-        }
-    }
-
-    @Test
     fun photoScanIdle() {
         // The dialog itself renders in its own window, which this harness cannot capture, so the
         // idle stage is rendered where the clipping was: the description card, full width.

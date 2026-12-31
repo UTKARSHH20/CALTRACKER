@@ -84,10 +84,7 @@ fun QuickLogSheet(
     onDeleteRecipe: (String) -> Unit,
     // Opens the photo scanner over the sheet. Null keeps the sheet usable without it, which is
     // what the screenshot tests render.
-    onOpenPhotoScan: (() -> Unit)? = null,
-    // A barcode scan the person actually did, so the badge for it is recorded even when the product
-    // turns out to be something they do not log.
-    onBarcodeScan: () -> Unit = {}
+    onOpenPhotoScan: (() -> Unit)? = null
 ) {
     val view = LocalView.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -216,7 +213,6 @@ fun QuickLogSheet(
             onDismiss = { scannerOpen = false },
             onPicked = { scanned ->
                 scannerOpen = false
-                onBarcodeScan()
                 pick(scanned)
             }
         )
