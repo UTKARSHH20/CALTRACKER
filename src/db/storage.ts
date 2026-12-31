@@ -1,3 +1,4 @@
+import { validateBackupPayload } from './backupValidation';
 import type {
   AppSettings,
   BackupPayload,
@@ -227,27 +228,9 @@ export const db = {
   },
 
   importBackup: async (payload: BackupPayload): Promise<void> => {
-    const isObj = (v: unknown): v is Record<string, unknown> =>
-      typeof v === 'object' && v !== null && !Array.isArray(v);
-    const hasStringKey = (items: unknown, key: string): boolean =>
-      items === undefined ||
-      (Array.isArray(items) &&
-        items.every((item) => isObj(item) && typeof item[key] === 'string' && item[key].length > 0));
-
-    if (
-      !isObj(payload) ||
-      payload.version !== 1 ||
-      !Array.isArray(payload.logs) ||
-      !hasStringKey(payload.logs, 'id') ||
-      !hasStringKey(payload.dayMeta, 'date') ||
-      !hasStringKey(payload.weights, 'date') ||
-      !hasStringKey(payload.customFoods, 'id') ||
-      !hasStringKey(payload.recipes, 'id') ||
-      (payload.plan !== undefined && !isObj(payload.plan)) ||
-      (payload.settings !== undefined && !isObj(payload.settings))
-    ) {
-      throw new Error('Invalid backup format');
-    }
+    // The contract lives in its own module so it can be tested without IndexedDB, and so the
+    // fixture the phone reads pins the same rules. See shared/backup-parity.json.
+    validateBackupPayload(payload);
     const importedSettings = payload.settings ?? {};
     const settings = migrateMessMenuIndex(importedSettings) ?? importedSettings;
     const idb = await openDb();
