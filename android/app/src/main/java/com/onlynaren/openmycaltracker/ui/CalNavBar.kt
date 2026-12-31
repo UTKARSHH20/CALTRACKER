@@ -216,7 +216,10 @@ private fun CalNavItem(
             tint = if (selected) accent else muted.copy(alpha = iconAlpha),
             modifier = Modifier.size(if (selected) 21.dp else 22.dp)
         )
-        if (selected || labelAlpha > 0.01f) {
+        // Only the chosen destination ever has a label. It fades in on arrival; on the way out it
+        // goes at once, so a collapsing pill can never show a clipped fragment of the label it is
+        // leaving behind ("Pl" sitting where Plan's icon should be).
+        if (selected) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(8.dp))
                 Text(

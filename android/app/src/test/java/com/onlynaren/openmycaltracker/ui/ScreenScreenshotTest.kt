@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -739,6 +740,51 @@ class ScreenScreenshotTest {
                 healthSourceLabel = "Google Health",
                 today = day
             )
+        }
+    }
+
+    /**
+     * The nav transition, frame by frame: the bar captured at points through the move, so a label
+     * that outlives its pill would show up here instead of only on the phone.
+     */
+    @Test
+    fun navTransitionFrames() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") {
+                var route by remember { mutableStateOf("plan") }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.layout.Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom
+                    ) {
+                        CalBottomNav(
+                            currentRoute = route,
+                            destinations = listOf(
+                                CalNavDestination("dashboard", "Dashboard", Icons.Outlined.Dashboard),
+                                CalNavDestination("log", "Log", Icons.Outlined.FormatListBulleted),
+                                CalNavDestination("mess", "Mess", Icons.Outlined.Restaurant),
+                                CalNavDestination("plan", "Plan", Icons.Outlined.TrackChanges),
+                                CalNavDestination("settings", "Settings", Icons.Outlined.Settings)
+                            ),
+                            onSelect = { route = it }
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
+        // Plan is chosen, then Settings is tapped: Plan has to lose its label immediately.
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        val captureAt = listOf(0, 6, 12, 20, 30, 42)
+        var frame = 0
+        captureAt.forEach { target ->
+            while (frame < target) {
+                composeRule.mainClock.advanceTimeByFrame()
+                frame++
+            }
+            composeRule.onRoot().captureRoboImage("build/screenshots/nav-frame-$target.png")
         }
     }
 
