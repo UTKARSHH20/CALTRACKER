@@ -1,0 +1,756 @@
+diff --git a/android/app/src/main/java/com/onlynaren/openmycaltracker/MainActivity.kt b/android/app/src/main/java/com/onlynaren/openmycaltracker/MainActivity.kt
+index b797af8..1548c4c 100644
+--- a/android/app/src/main/java/com/onlynaren/openmycaltracker/MainActivity.kt
++++ b/android/app/src/main/java/com/onlynaren/openmycaltracker/MainActivity.kt
+@@ -64,6 +64,8 @@ import com.onlynaren.openmycaltracker.data.LogEntry
+ import com.onlynaren.openmycaltracker.data.LocalStore
+ import com.onlynaren.openmycaltracker.data.SavedRecipe
+ import com.onlynaren.openmycaltracker.data.SavedRecipeItem
++import com.onlynaren.openmycaltracker.ui.CalBottomNav
++import com.onlynaren.openmycaltracker.ui.CalNavDestination
+ import com.onlynaren.openmycaltracker.data.WeightEntry
+ import com.onlynaren.openmycaltracker.engine.computeAdaptiveExpenditure
+ import com.onlynaren.openmycaltracker.engine.computeMacroTargets
+@@ -428,42 +430,26 @@ class MainActivity : ComponentActivity() {
+                         }
+                     },
+                     bottomBar = {
+-                        NavigationBar(
+-                            containerColor = MaterialTheme.colorScheme.surface,
+-                            tonalElevation = 0.dp
+-                        ) {
+-                            val tabs = listOf(
+-                                Triple("dashboard", "Dashboard", Icons.Outlined.Dashboard),
+-                                Triple("log", "Log", Icons.Outlined.FormatListBulleted),
+-                                Triple("mess", "Mess", Icons.Outlined.Restaurant),
+-                                Triple("plan", "Plan", Icons.Outlined.TrackChanges),
+-                                Triple("settings", "Settings", Icons.Outlined.Settings)
+-                            )
+-                            tabs.forEach { (route, label, icon) ->
+-                                NavigationBarItem(
+-                                    selected = currentRoute == route,
+-                                    onClick = {
+-                                        if (route == "mess") messStartOnToday = false
+-                                        navController.navigate(route) {
+-                                            popUpTo(navController.graph.findStartDestination().id) {
+-                                                saveState = true
+-                                            }
+-                                            launchSingleTop = true
+-                                            restoreState = true
+-                                        }
+-                                    },
+-                                    icon = { Icon(icon, contentDescription = label) },
+-                                    label = { Text(label, style = com.onlynaren.openmycaltracker.ui.CalType.caption) },
+-                                    colors = NavigationBarItemDefaults.colors(
+-                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+-                                        indicatorColor = com.onlynaren.openmycaltracker.ui.Cal.extras.accentSoft,
+-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+-                                    )
+-                                )
++                        CalBottomNav(
++                            currentRoute = currentRoute,
++                            destinations = listOf(
++                                CalNavDestination("dashboard", "Dashboard", Icons.Outlined.Dashboard),
++                                CalNavDestination("log", "Log", Icons.Outlined.FormatListBulleted),
++                                CalNavDestination("mess", "Mess", Icons.Outlined.Restaurant),
++                                CalNavDestination("plan", "Plan", Icons.Outlined.TrackChanges),
++                                CalNavDestination("settings", "Settings", Icons.Outlined.Settings)
++                            ),
++                            onSelect = { route ->
++                                if (route == "mess") messStartOnToday = false
++                                navController.navigate(route) {
++                                    popUpTo(navController.graph.findStartDestination().id) {
++                                        saveState = true
++                                    }
++                                    launchSingleTop = true
++                                    restoreState = true
++                                }
+                             }
+-                        }
++                        )
+                     }
+                 ) { innerPadding ->
+                     NavHost(
+diff --git a/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/CalNavBar.kt b/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/CalNavBar.kt
+new file mode 100644
+index 0000000..5659e4b
+--- /dev/null
++++ b/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/CalNavBar.kt
+@@ -0,0 +1,230 @@
++package com.onlynaren.openmycaltracker.ui
++
++import androidx.compose.animation.AnimatedVisibility
++import androidx.compose.animation.animateContentSize
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.CubicBezierEasing
++import androidx.compose.animation.core.animateDpAsState
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.tween
++import androidx.compose.animation.fadeIn
++import androidx.compose.animation.fadeOut
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.navigationBarsPadding
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Icon
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.draw.shadow
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++
++/**
++ * The bottom bar, rebuilt from the nine steps in the navigation reel.
++ *
++ * The reel is a website: one floating pill that morphs into a frosted panel of very large links.
++ * A phone bar cannot open a panel - five destinations get tapped dozens of times a day, so the
++ * bar has to navigate on the first tap. What carries over is the *idea* of the morph: one object
++ * that grows around the thing you chose instead of a static row with an indicator sliding under it.
++ *
++ * Step by step:
++ *  1. Declutter - no indicator pill, no ripple, no labels on destinations you are not on.
++ *  2. Icons stay (see below).
++ *  3. Bar and panel are one object: the bar is the panel, and the chosen destination becomes a
++ *     pill inside it rather than a separate highlight behind it.
++ *  4. Type with character: the active label is 14sp semibold, up from Material's 12sp medium.
++ *  5. Padding: the bar floats 16dp in from the sides and 10dp up, with real air inside.
++ *  6. Corners: 30dp on the bar, a full pill on the active item.
++ *  7. Frosted glass in the dashboard's own language - warm near-black, one hairline, one shadow.
++ *  8. The opening is two beats, with the reel's own easings: the pill widens first, then grows in
++ *     height 120ms later.
++ *  9. The other destinations dim while one is chosen, the way the reel fades its other links.
++ *
++ * Why the icons stay: the reel can drop icons because four links get a whole panel and 44px type.
++ * Five destinations in a 358dp bar cannot. Without icons the labels would have to shrink to fit,
++ * which is the opposite of step 4, and a bar of five tiny words is slower to read at a glance than
++ * five glyphs. So the icon is what stays legible when a destination is not the chosen one, and the
++ * label appears, large, on the one that is.
++ */
++data class CalNavDestination(
++    val route: String,
++    val label: String,
++    val icon: ImageVector
++)
++
++// The reel's easings, unchanged.
++private val WidthEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
++private val HeightEasing = CubicBezierEasing(0.3f, 0.65f, 0.05f, 1f)
++private val LinkEasing = CubicBezierEasing(0.19f, 1f, 0.22f, 1f)
++
++private const val WIDTH_MS = 650
++private const val HEIGHT_MS = 650
++private const val HEIGHT_DELAY_MS = 120
++private const val LINK_MS = 700
++
++@Composable
++fun CalBottomNav(
++    currentRoute: String?,
++    destinations: List<CalNavDestination>,
++    onSelect: (String) -> Unit,
++    modifier: Modifier = Modifier
++) {
++    val isDark = Cal.extras.isDark
++    val shape = RoundedCornerShape(30.dp)
++    val fillTop = if (isDark) Color(0xF5121110) else Color(0xF7FFFFFF)
++    val fillBottom = if (isDark) Color(0xF20B0B0A) else Color(0xF2F7F4EE)
++    val edge = if (isDark) Color(0x1FFFFFFF) else Color(0x14181816)
++    val sheen = if (isDark) Color(0x14FFFFFF) else Color(0xF2FFFFFF)
++    val reduce = rememberReduceMotion()
++
++    Box(
++        modifier = modifier
++            .fillMaxWidth()
++            .navigationBarsPadding()
++            .padding(horizontal = 16.dp, vertical = 10.dp)
++    ) {
++        Row(
++            modifier = Modifier
++                .fillMaxWidth()
++                .height(58.dp)
++                .shadow(
++                    elevation = 24.dp,
++                    shape = shape,
++                    clip = false,
++                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.60f else 0.18f),
++                    spotColor = Color.Black.copy(alpha = if (isDark) 0.60f else 0.18f)
++                )
++                .clip(shape)
++                .background(Brush.verticalGradient(listOf(fillTop, fillBottom)))
++                .border(1.dp, edge, shape)
++                .padding(horizontal = 7.dp),
++            verticalAlignment = Alignment.CenterVertically,
++            horizontalArrangement = Arrangement.SpaceBetween
++        ) {
++            destinations.forEach { destination ->
++                CalNavItem(
++                    destination = destination,
++                    selected = currentRoute == destination.route,
++                    reduceMotion = reduce,
++                    sheen = sheen,
++                    onClick = { onSelect(destination.route) }
++                )
++            }
++        }
++    }
++}
++
++@Composable
++private fun CalNavItem(
++    destination: CalNavDestination,
++    selected: Boolean,
++    reduceMotion: Boolean,
++    sheen: Color,
++    onClick: () -> Unit
++) {
++    val accent = Cal.accent
++    val muted = Cal.extras.textMuted
++    val interaction = remember { MutableInteractionSource() }
++
++    // Beat one: width. Beat two: height, 120ms behind it. Under reduced motion both are snaps.
++    val height by animateDpAsState(
++        targetValue = if (selected) 46.dp else 40.dp,
++        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
++        else tween(HEIGHT_MS, delayMillis = HEIGHT_DELAY_MS, easing = HeightEasing),
++        label = "navItemHeight"
++    )
++    val labelAlpha by animateFloatAsState(
++        targetValue = if (selected) 1f else 0f,
++        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
++        else tween(LINK_MS, delayMillis = 220, easing = LinkEasing),
++        label = "navLabelAlpha"
++    )
++    val iconAlpha by animateFloatAsState(
++        targetValue = if (selected) 1f else 0.62f,
++        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
++        else tween(LINK_MS, easing = LinkEasing),
++        label = "navIconAlpha"
++    )
++
++    val shape = CircleShape
++    val rowModifier = if (selected) {
++        Modifier
++            .height(height)
++            .animateContentSize(
++                animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
++                else tween(WIDTH_MS, easing = WidthEasing)
++            )
++            .clip(shape)
++            .background(
++                Brush.verticalGradient(
++                    listOf(accent.copy(alpha = 0.22f), accent.copy(alpha = 0.13f))
++                )
++            )
++            .border(1.dp, accent.copy(alpha = 0.35f), shape)
++            .padding(start = 14.dp, end = 16.dp)
++    } else {
++        Modifier
++            .height(height)
++            .width(48.dp)
++            .clip(shape)
++    }
++
++    Row(
++        modifier = rowModifier
++            .clickable(
++                interactionSource = interaction,
++                indication = null,
++                onClick = onClick
++            ),
++        verticalAlignment = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.Center
++    ) {
++        Icon(
++            imageVector = destination.icon,
++            contentDescription = destination.label,
++            tint = if (selected) accent else muted.copy(alpha = iconAlpha),
++            modifier = Modifier.size(if (selected) 21.dp else 22.dp)
++        )
++        AnimatedVisibility(
++            visible = selected,
++            enter = fadeIn(tween(LINK_MS, delayMillis = 220, easing = LinkEasing)),
++            exit = fadeOut(tween(120))
++        ) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                Spacer(Modifier.width(8.dp))
++                Text(
++                    text = destination.label,
++                    style = CalType.caption.copy(
++                        fontSize = 14.sp,
++                        lineHeight = 18.sp,
++                        fontWeight = FontWeight.SemiBold
++                    ),
++                    color = accent.copy(alpha = labelAlpha),
++                    maxLines = 1
++                )
++            }
++        }
++    }
++}
+diff --git a/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardPremium.kt b/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardPremium.kt
+index 4d1c91a..74604e4 100644
+--- a/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardPremium.kt
++++ b/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardPremium.kt
+@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
+ import androidx.compose.foundation.border
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.BoxWithConstraints
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.ColumnScope
+ import androidx.compose.foundation.layout.Row
+@@ -25,6 +26,9 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.outlined.Add
++import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+@@ -428,3 +432,99 @@ private fun DashStatCell(
+         Text(hint, style = CalType.caption, color = Cal.extras.textMuted, maxLines = 2)
+     }
+ }
++
++/**
++ * The title row. On a 411dp phone the count carries its "Open log" hint; below 380dp the hint goes
++ * and the count alone is the tap target, so the date never has to break across two lines. The date
++ * itself is set to one line in both layouts: a title that wraps mid-word reads as a bug, not a
++ * design.
++ */
++@Composable
++fun DashHeader(
++    eyebrow: String,
++    title: String,
++    entriesLabel: String,
++    weighInLabel: String,
++    onOpenLog: () -> Unit,
++    onToggleWeighIn: () -> Unit,
++    onAddFood: () -> Unit
++) {
++    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
++        // maxWidth here is the content width: 379dp on a 411dp phone, 328dp on a 360dp one.
++        val compact = maxWidth < 350.dp
++        Row(
++            modifier = Modifier.fillMaxWidth(),
++            horizontalArrangement = Arrangement.SpaceBetween,
++            verticalAlignment = Alignment.Bottom
++        ) {
++            Column(modifier = Modifier.weight(1f, fill = false)) {
++                CalEyebrow(eyebrow)
++                Spacer(Modifier.height(4.dp))
++                Text(
++                    text = title,
++                    style = CalType.title,
++                    color = Cal.text,
++                    maxLines = 1,
++                    softWrap = false
++                )
++            }
++            Spacer(Modifier.width(10.dp))
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                Row(
++                    modifier = Modifier
++                        .clip(RoundedCornerShape(CalTokens.radiusControl))
++                        .clickable(onClickLabel = "Open today's log", onClick = onOpenLog)
++                        .minTouchTarget()
++                        .padding(horizontal = 6.dp),
++                    verticalAlignment = Alignment.CenterVertically
++                ) {
++                    Text(
++                        text = entriesLabel,
++                        style = CalType.caption,
++                        color = Cal.secondaryText,
++                        maxLines = 1
++                    )
++                    if (!compact) {
++                        Spacer(Modifier.width(6.dp))
++                        Text(
++                            text = "Open log ›",
++                            style = CalType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
++                            color = Cal.accent,
++                            maxLines = 1
++                        )
++                    }
++                }
++                Spacer(Modifier.width(4.dp))
++                CalButton(
++                    label = weighInLabel,
++                    onClick = onToggleWeighIn,
++                    variant = CalButtonVariant.Secondary,
++                    small = true
++                )
++                Spacer(Modifier.width(4.dp))
++                Box(
++                    modifier = Modifier
++                        .minTouchTarget()
++                        .clip(CircleShape)
++                        .clickable(onClick = onAddFood),
++                    contentAlignment = Alignment.Center
++                ) {
++                    Box(
++                        modifier = Modifier
++                            .size(38.dp)
++                            .clip(CircleShape)
++                            .background(Cal.extras.accentSoft),
++                        contentAlignment = Alignment.Center
++                    ) {
++                        Icon(
++                            imageVector = Icons.Outlined.Add,
++                            contentDescription = "Add food",
++                            tint = Cal.accent,
++                            modifier = Modifier.size(20.dp)
++                        )
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardScreen.kt b/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardScreen.kt
+index 8810c5a..5fd6322 100644
+--- a/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardScreen.kt
++++ b/android/app/src/main/java/com/onlynaren/openmycaltracker/ui/DashboardScreen.kt
+@@ -228,70 +228,18 @@ fun DashboardScreen(
+         verticalArrangement = Arrangement.spacedBy(12.dp)
+     ) {
+         item {
+-            CalScreenTitle(
++            DashHeader(
+                 eyebrow = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                 title = "${today.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())} ${today.dayOfMonth}",
+-                action = {
+-                    Row(verticalAlignment = Alignment.CenterVertically) {
+-                        // Today's log used to take a whole row under the intake card. It sits on
+-                        // the title line now: same count, same tap target, no extra height.
+-                        Row(
+-                            modifier = Modifier
+-                                .clip(RoundedCornerShape(CalTokens.radiusControl))
+-                                .clickable(onClick = onOpenLog)
+-                                .minTouchTarget()
+-                                .padding(horizontal = 8.dp),
+-                            verticalAlignment = Alignment.CenterVertically
+-                        ) {
+-                            Text(
+-                                text = if (todayLogs.isEmpty()) "Nothing logged"
+-                                else "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"}",
+-                                style = CalType.caption,
+-                                color = Cal.secondaryText
+-                            )
+-                            Spacer(Modifier.width(6.dp))
+-                            Text(
+-                                "Open log ›",
+-                                style = CalType.caption.copy(fontWeight = FontWeight.SemiBold),
+-                                color = Cal.accent
+-                            )
+-                        }
+-                        Spacer(Modifier.width(4.dp))
+-                        CalButton(
+-                            label = if (showWeighIn) "Cancel" else "Log weight",
+-                            onClick = {
+-                                weightError = null
+-                                showWeighIn = !showWeighIn
+-                            },
+-                            variant = CalButtonVariant.Secondary,
+-                            small = true
+-                        )
+-                        // The add-food button, at the top where it costs no scroll space. Same one
+-                        // tap, same sheet the floating button opened.
+-                        Box(
+-                            modifier = Modifier
+-                                .minTouchTarget()
+-                                .clip(CircleShape)
+-                                .clickable(onClick = onAddFood),
+-                            contentAlignment = Alignment.Center
+-                        ) {
+-                            Box(
+-                                modifier = Modifier
+-                                    .size(38.dp)
+-                                    .clip(CircleShape)
+-                                    .background(Cal.extras.accentSoft),
+-                                contentAlignment = Alignment.Center
+-                            ) {
+-                                Icon(
+-                                    Icons.Outlined.Add,
+-                                    contentDescription = "Add food",
+-                                    tint = Cal.accent,
+-                                    modifier = Modifier.size(20.dp)
+-                                )
+-                            }
+-                        }
+-                    }
+-                }
++                entriesLabel = if (todayLogs.isEmpty()) "Nothing logged"
++                else "${todayLogs.size} ${if (todayLogs.size == 1) "entry" else "entries"}",
++                weighInLabel = if (showWeighIn) "Cancel" else "Log weight",
++                onOpenLog = onOpenLog,
++                onToggleWeighIn = {
++                    weightError = null
++                    showWeighIn = !showWeighIn
++                },
++                onAddFood = onAddFood
+             )
+         }
+ 
+diff --git a/android/app/src/test/java/com/onlynaren/openmycaltracker/ui/ScreenScreenshotTest.kt b/android/app/src/test/java/com/onlynaren/openmycaltracker/ui/ScreenScreenshotTest.kt
+index f3613ad..376654f 100644
+--- a/android/app/src/test/java/com/onlynaren/openmycaltracker/ui/ScreenScreenshotTest.kt
++++ b/android/app/src/test/java/com/onlynaren/openmycaltracker/ui/ScreenScreenshotTest.kt
+@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.outlined.Add
++import androidx.compose.material.icons.outlined.Dashboard
++import androidx.compose.material.icons.outlined.FormatListBulleted
++import androidx.compose.material.icons.outlined.Restaurant
++import androidx.compose.material.icons.outlined.Settings
++import androidx.compose.material.icons.outlined.TrackChanges
+ import androidx.compose.material3.FloatingActionButton
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+@@ -16,6 +21,9 @@ import androidx.compose.material3.Text
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.geometry.Offset
+ import androidx.compose.ui.unit.dp
+@@ -190,19 +198,11 @@ class ScreenScreenshotTest {
+                     // title row, and this render proves the band it reserved is gone.
+                     floatingActionButton = {},
+                     bottomBar = {
+-                        NavigationBar(
+-                            containerColor = MaterialTheme.colorScheme.surface,
+-                            tonalElevation = 0.dp
+-                        ) {
+-                            listOf("Dashboard", "Log", "Mess", "Plan", "Settings").forEach { label ->
+-                                NavigationBarItem(
+-                                    selected = label == "Dashboard",
+-                                    onClick = {},
+-                                    icon = { Icon(Icons.Outlined.Add, contentDescription = label) },
+-                                    label = { Text(label, style = CalType.caption) }
+-                                )
+-                            }
+-                        }
++                        CalBottomNav(
++                            currentRoute = "dashboard",
++                            destinations = navDestinations(),
++                            onSelect = {}
++                        )
+                     }
+                 ) { innerPadding ->
+                     Box(
+@@ -379,6 +379,186 @@ class ScreenScreenshotTest {
+         composeRule.onRoot().captureRoboImage("build/screenshots/dashboard-light.png")
+     }
+ 
++    private fun navDestinations() = listOf(
++        CalNavDestination("dashboard", "Dashboard", Icons.Outlined.Dashboard),
++        CalNavDestination("log", "Log", Icons.Outlined.FormatListBulleted),
++        CalNavDestination("mess", "Mess", Icons.Outlined.Restaurant),
++        CalNavDestination("plan", "Plan", Icons.Outlined.TrackChanges),
++        CalNavDestination("settings", "Settings", Icons.Outlined.Settings)
++    )
++
++    @Composable
++    private fun screenFor(route: String) {
++        when (route) {
++            "log" -> LogScreen(
++                selectedDate = today,
++                onSelectDate = {},
++                logs = logs,
++                dayMeta = dayMeta,
++                plan = plan,
++                settings = settings,
++                onDeleteLog = {},
++                onDeleteGroup = {},
++                onAddWater = { _, _ -> },
++                onSetDayStatus = { _, _ -> },
++                onToggleFast = {},
++                onOpenQuickLog = {},
++                onSaveRecipe = { _, _ -> }
++            )
++            "mess" -> MessScreen(
++                settings = AppSettings(profileCompletedAt = 1L),
++                onUpdateSettings = {},
++                onLogEntries = {},
++                startOnToday = true,
++                today = messDay
++            )
++            "plan" -> PlanScreen(plan = plan, weights = weights, onUpdatePlan = {}, onRunCheckIn = {})
++            "settings" -> SettingsScreen(
++                settings = settings,
++                plan = plan,
++                customFoods = emptyList(),
++                onAddCustomFood = {},
++                onDeleteCustomFood = {},
++                onUpdateSettings = {},
++                onUpdatePlan = {},
++                onEditProfile = {},
++                onExportJson = { "" },
++                onExportCsv = { "" },
++                onImportJson = { _, _ -> "" }
++            )
++            else -> DashboardScreen(
++                logs = logs,
++                dayMeta = dayMeta,
++                weights = weights,
++                foods = listOf(idli, sambar, dosa),
++                plan = plan,
++                settings = settings,
++                onSaveWeight = {},
++                onSaveActivity = { _, _, _ -> },
++                onSyncHealthConnect = {},
++                healthStatusText = null,
++                onRunCheckIn = {},
++                onOpenLog = {},
++                onOpenMess = {},
++                onOpenSettings = {},
++                healthSourceLabel = "Google Health"
++            )
++        }
++    }
++
++    /** The whole app shell with the real bar, once per destination. */
++    @Test
++    fun navEveryTab() {
++        var route by mutableStateOf("dashboard")
++        composeRule.setContent {
++            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") {
++                Scaffold(
++                    bottomBar = {
++                        CalBottomNav(
++                            currentRoute = route,
++                            destinations = navDestinations(),
++                            onSelect = { route = it }
++                        )
++                    }
++                ) { innerPadding ->
++                    Box(Modifier.padding(innerPadding)) { screenFor(route) }
++                }
++            }
++        }
++        for (r in listOf("dashboard", "log", "mess", "plan", "settings")) {
++            route = r
++            composeRule.waitForIdle()
++            composeRule.onRoot().captureRoboImage("build/screenshots/nav-$r.png")
++        }
++    }
++
++    /**
++     * The morph itself, caught in the two beats the reel describes: the pill widening first, then
++     * growing in height 120ms later. A settled screenshot cannot show either beat.
++     */
++    @Test
++    fun navMidMorph() {
++        var route by mutableStateOf("dashboard")
++        composeRule.mainClock.autoAdvance = false
++        composeRule.setContent {
++            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") {
++                Scaffold(
++                    bottomBar = {
++                        CalBottomNav(
++                            currentRoute = route,
++                            destinations = navDestinations(),
++                            onSelect = { route = it }
++                        )
++                    }
++                ) { innerPadding ->
++                    Box(Modifier.padding(innerPadding)) { screenFor(route) }
++                }
++            }
++        }
++        composeRule.mainClock.advanceTimeBy(600)
++        composeRule.onNodeWithContentDescription("Plan").performClick()
++        composeRule.mainClock.advanceTimeBy(260)
++        composeRule.onRoot().captureRoboImage("build/screenshots/nav-morph-260ms.png")
++        composeRule.mainClock.advanceTimeBy(200)
++        composeRule.onRoot().captureRoboImage("build/screenshots/nav-morph-460ms.png")
++        composeRule.mainClock.autoAdvance = true
++        composeRule.waitForIdle()
++        composeRule.onRoot().captureRoboImage("build/screenshots/nav-morph-settled.png")
++    }
++
++    /** The same bar in the light theme. */
++    @Test
++    fun navLight() {
++        var route by mutableStateOf("mess")
++        composeRule.setContent {
++            OpenMyCalTrackerTheme(themeMode = "light", accentColor = "amber") {
++                Scaffold(
++                    bottomBar = {
++                        CalBottomNav(
++                            currentRoute = route,
++                            destinations = navDestinations(),
++                            onSelect = { route = it }
++                        )
++                    }
++                ) { innerPadding ->
++                    Box(Modifier.padding(innerPadding)) { screenFor(route) }
++                }
++            }
++        }
++        composeRule.waitForIdle()
++        composeRule.onRoot().captureRoboImage("build/screenshots/nav-light.png")
++    }
++
++    /**
++     * A 360dp phone, the narrowest the bar has to hold five destinations with the chosen one
++     * spelled out. This is where the widest label and the tightest width meet.
++     */
++    @Test
++    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
++    fun navNarrowPhone() {
++        var route by mutableStateOf("dashboard")
++        composeRule.setContent {
++            OpenMyCalTrackerTheme(themeMode = "dark", accentColor = "amber") {
++                Scaffold(
++                    bottomBar = {
++                        CalBottomNav(
++                            currentRoute = route,
++                            destinations = navDestinations(),
++                            onSelect = { route = it }
++                        )
++                    }
++                ) { innerPadding ->
++                    Box(Modifier.padding(innerPadding)) { screenFor(route) }
++                }
++            }
++        }
++        composeRule.waitForIdle()
++        composeRule.onRoot().captureRoboImage("build/screenshots/nav-narrow.png")
++        route = "settings"
++        composeRule.waitForIdle()
++        composeRule.onRoot().captureRoboImage("build/screenshots/nav-narrow-settings.png")
++    }
++
+     @Composable
+     private fun logScreenContent() {
+         LogScreen(
