@@ -754,11 +754,11 @@ class ScreenScreenshotTest {
                     CalBottomNav(
                         currentRoute = "dashboard",
                         destinations = listOf(
-                            CalNavDestination("dashboard", "Dashboard", Icons.Outlined.Add),
-                            CalNavDestination("log", "Log", Icons.Outlined.Add),
-                            CalNavDestination("mess", "Mess", Icons.Outlined.Add),
-                            CalNavDestination("plan", "Plan", Icons.Outlined.Add),
-                            CalNavDestination("settings", "Settings", Icons.Outlined.Add)
+                            CalNavDestination("dashboard", "Dashboard", Icons.Outlined.Dashboard),
+                            CalNavDestination("log", "Log", Icons.Outlined.FormatListBulleted),
+                            CalNavDestination("mess", "Mess", Icons.Outlined.Restaurant),
+                            CalNavDestination("plan", "Plan", Icons.Outlined.TrackChanges),
+                            CalNavDestination("settings", "Settings", Icons.Outlined.Settings)
                         ),
                         onSelect = {}
                     )
