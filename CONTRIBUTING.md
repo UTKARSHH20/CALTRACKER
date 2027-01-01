@@ -10,6 +10,12 @@ A nutrition figure needs a link or a citation in the same pull request: a label 
 
 This is not bureaucracy. The whole point of the app is that the numbers can be traced, and `docs/food-sources.md` is the file that proves it.
 
+## Getting an issue assigned
+
+Before asking for an issue, star the repo. It is how we tell who is serious about the project, and it is what brings more issues like these in.
+
+Then say which issue you want in a comment on that issue. First person to ask gets it, and an issue already assigned to someone is theirs until they say otherwise.
+
 ## Before you open a pull request
 
 ```sh
