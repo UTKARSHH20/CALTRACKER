@@ -114,9 +114,9 @@ Left out, because the brand does not publish a usable panel:
 
 ## Block 8 - Indian Nutrient Databank (1 food, added 2027-01-01)
 
-- - Thepla: Indian Nutrient Databank (INDB), "Methi thepla", code OSR104 -
-  <https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB->
-  (same figures shown at <https://www.anuvaad.org.in/nutrition-fact/methi-thepla/>)
+- Source: Indian Nutrient Databank (INDB), "Methi thepla", code OSR104, from
+  <https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB->. Serving figures shown at
+  <https://www.anuvaad.org.in/nutrition-fact/methi-thepla/>.
 - Per thepla: 126 kcal, 3.3 g protein, 15.1 g carbs, 5.8 g fat, 2.8 g fibre.
 - The 36 g weight is derived from INDB's per-serving and per-100 g energy. INDB marks the serving
   unit as guessed.
