@@ -1,6 +1,6 @@
 # Where the food figures come from
 
-Every entry in `indianFoods.json` (both the Android asset and the web copy) traces to a real source. The 4,525 packaged products carry their Open Food Facts barcode and ODbL attribution in the `source` field. The 362 hand-curated entries - Indian dishes, Indian packaged labels and USDA cuts - are built from the sources documented below, block by block.
+Every entry in `indianFoods.json` (both the Android asset and the web copy) traces to a real source. The 4,525 packaged products carry their Open Food Facts barcode and ODbL attribution in the `source` field. The 363 hand-curated entries - Indian dishes, Indian packaged labels and USDA cuts - are built from the sources documented below, block by block.
 
 ## Block 1 - USDA FoodData Central, SR Legacy (44 foods, added 2026-12-31)
 
