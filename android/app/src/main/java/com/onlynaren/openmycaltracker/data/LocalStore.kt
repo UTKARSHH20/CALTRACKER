@@ -19,11 +19,11 @@ class LocalStore(private val context: Context) {
     /**
      * The food table.
      *
-     * It used to be read and parsed on every call: 4,887 foods through org.json, 58 ms of work on a
+     * It used to be read and parsed on every call: 4,888 foods through org.json, 58 ms of work on a
      * desktop JVM and several times that on a phone, paid at launch for a table that cannot change
      * while the app is running - it ships in the APK. Two things changed:
      *
-     *  - the parse streams the asset through [android.util.JsonReader] instead of building 4,887
+     *  - the parse streams the asset through [android.util.JsonReader] instead of building 4,888
      *    intermediate JSONObjects, which is where most of the 58 ms went;
      *  - the result is kept for the life of the process, so the second call is free.
      *
