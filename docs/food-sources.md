@@ -120,3 +120,17 @@ Left out, because the brand does not publish a usable panel:
 - Per thepla: 126 kcal, 3.3 g protein, 15.1 g carbs, 5.8 g fat, 2.8 g fibre.
 - The 36 g weight is derived from INDB's per-serving and per-100 g energy. INDB marks the serving
   unit as guessed.
+
+## Block 9 - Fibre for seven earlier entries (added 2027-01-01)
+
+These entries had no `fiber` field. Values are per stored portion.
+
+| Entry | Fibre | Source |
+| --- | ---: | --- |
+| Myprotein Impact Whey Concentrate (Mango) | 0 g | The [Indian panel](https://www.myprotein.co.in/p/sports-nutrition/impact-whey-protein/11654605/?variation=15017314) has no fibre line. Ingredients are whey with lecithin, flavouring, colour and sweetener. The [US label](https://us.myprotein.com/p/sports-nutrition/impact-whey-protein/10852500/) for the same range prints 0 g. |
+| Myprotein Whey Isolate (Unflavoured) | 0 g | The [Indian panel](https://www.myprotein.co.in/p/sports-nutrition/impact-whey-isolate/11654647/?variation=15083545) has no fibre line. The [US label](https://us.myprotein.com/p/sports-nutrition/impact-whey-isolate/10852482/) prints 0 g. |
+| Myprotein Micellar Casein (Unflavoured) | 0 g | The [Indian panel](https://www.myprotein.co.in/p/sports-nutrition/micellar-casein/11654639/) has no fibre line. The [UK panel](https://www.myprotein.com/p/sports-nutrition/impact-casein-powder/10798909/) prints 0.01 g per 100 g, 0 g per 30 g. |
+| Amul Processed Cheese Cube | 0 g | [Pack label photo](https://world.openfoodfacts.org/product/8901262020039) on Open Food Facts (ODbL). It has no fibre line, but its 1.5 g of carbohydrate per 100 g is all sugars. |
+| Myprotein Mass Gainer (Chocolate Smooth) | 3.8 g | The [Indian panel](https://www.myprotein.co.in/p/sports-nutrition/weight-mass-gainer-blend/11654745/?variation=11654746) has no fibre line, but the mix is 63% ground oats. The [UK panel](https://www.myprotein.com/p/sports-nutrition/impact-weight-gainer/10529988/) for the same recipe prints 3.8 g per 100 g, with the same energy, carbohydrate, sugars and fat. |
+| Paneer (IFCT 2017) | 0 g | [IFCT 2017](https://nin.res.in/ebooks/IFCT2017_16122024.pdf), Table 1, L003. The fibre columns are blank, which IFCT defines as below the detectable limit. |
+| MuscleBlaze 100% Micellar Casein | 0.35 g | [MuscleBlaze panel](https://www.muscleblaze.com/sv/muscleblaze-100-micellar-casein/SP-38554?navKey=VRNT-72353): 1 g per 100 g, 0.35 g per 35 g scoop. |
