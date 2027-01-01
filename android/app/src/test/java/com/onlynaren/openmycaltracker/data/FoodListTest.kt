@@ -43,7 +43,7 @@ class FoodListTest {
 
     @Test
     fun importedFoodsSayWhereTheyCameFrom() {
-        // The hand-written 269 carry short tags of their own ("Label", "IFCT 2017", "Estimate").
+        // The hand-written entries carry short tags of their own ("Label", "IFCT 2017", "Estimate").
         // The imported blocks are the ones that must name a published source.
         val arr = read()
         var imported = 0
