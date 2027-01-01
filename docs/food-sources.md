@@ -111,3 +111,11 @@ Left out, because the brand does not publish a usable panel:
   brand label exists.
 - Cost: the asset goes from 24 KB to 233 KB gzipped, so about 0.2 MB on the APK. Parsing takes 1.8 ms
   and a linear search over the full list 0.38 ms in the web build.
+
+## Block 8 - Indian Nutrient Databank (1 food, added 2027-01-01)
+
+- Thepla: Indian Nutrient Databank (INDB), "Methi thepla", code OSR104 -
+  <https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB->
+- Per thepla: 126 kcal, 3.3 g protein, 15.1 g carbs, 5.8 g fat, 2.8 g fibre.
+- The 36 g weight is derived from INDB's per-serving and per-100 g energy. INDB marks the serving
+  unit as guessed.
