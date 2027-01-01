@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://utkarshh20.github.io/CALTRACKER/"><img alt="Open the web app" src="https://img.shields.io/badge/open_the_web_app-live-4E9F76?style=flat-square" /></a>
   <a href="https://github.com/UTKARSHH20/CALTRACKER/releases/latest"><img alt="Download the APK" src="https://img.shields.io/badge/download-Android_APK-7F52FF?style=flat-square&logo=android&logoColor=white" /></a>
-  <a href="#screenshots"><img alt="Screenshots" src="https://img.shields.io/badge/screenshots-4-4E9F76?style=flat-square" /></a>
+  <a href="#screenshots"><img alt="Screenshots" src="https://img.shields.io/badge/screenshots-8-4E9F76?style=flat-square" /></a>
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@ Most trackers assume packaged food and a barcode. This one assumes a katori of s
 
 | | |
 | --- | --- |
-| **4,887 foods** | 362 hand-curated dishes, portions and cuts, plus 4,525 barcoded Indian packaged products from Open Food Facts. Alias search: `sada dosai` finds Plain Dosa. |
+| **4,888 foods** | 363 hand-curated dishes, portions and cuts, plus 4,525 barcoded Indian packaged products from Open Food Facts. Alias search: `sada dosai` finds Plain Dosa. |
 | **Portion logging** | Log by the unit it is served in (`1 idli (50g)`, `1 katori (150ml)`) or by grams. |
 | **Prep-aware scaling** | Home, standard and restaurant variants; `+1 tsp ghee` adjusts the entry in place. |
 | **6 one-tap combos** | Whole plates logged at once: idli-vada, masala dosa, pongal, South lunch, North dinner. |
