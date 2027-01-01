@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
         val store = LocalStore(applicationContext)
 
         setContent {
-            // The food table is 4,887 rows of JSON parsed out of the APK: 58-63 ms on a desktop JVM
+            // The food table is 4,888 rows of JSON parsed out of the APK: 58-63 ms on a desktop JVM
             // and several times that on a phone. It used to be parsed here in onCreate, before the
             // first frame, so every launch waited for a table nobody was looking at yet. It now
             // arrives off the main thread and the first frame draws without it.
