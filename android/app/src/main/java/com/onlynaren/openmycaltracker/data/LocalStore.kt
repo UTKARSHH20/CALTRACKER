@@ -13,106 +13,35 @@ class LocalStore(private val context: Context) {
     // is never carried off the device by the platform, which the app's own export never did either.
     private val secretPrefs = context.getSharedPreferences(SECRET_PREFS, Context.MODE_PRIVATE)
     private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
-    // The food table is read once per process; see loadFoods.
-    private var cachedFoods: List<FoodItem>? = null
-
-    /**
-     * The food table.
-     *
-     * It used to be read and parsed on every call: 4,888 foods through org.json, 58 ms of work on a
-     * desktop JVM and several times that on a phone, paid at launch for a table that cannot change
-     * while the app is running - it ships in the APK. Two things changed:
-     *
-     *  - the parse streams the asset through [android.util.JsonReader] instead of building 4,888
-     *    intermediate JSONObjects, which is where most of the 58 ms went;
-     *  - the result is kept for the life of the process, so the second call is free.
-     *
-     * [invalidateFoodCache] exists for the tests and for any future import that replaces the asset;
-     * nothing in the app calls it today.
-     */
     fun loadFoods(): List<FoodItem> {
-        cachedFoods?.let { return it }
         val text = context.assets.open("indianFoods.json").bufferedReader().use { it.readText() }
-        val parsed = parseFoods(text)
-        cachedFoods = parsed
-        return parsed
-    }
-
-    private fun parseFoods(text: String): List<FoodItem> {
-        val reader = android.util.JsonReader(java.io.StringReader(text))
-        val out = ArrayList<FoodItem>(4_900)
-        reader.beginArray()
-        while (reader.hasNext()) {
-            var id = ""
-            var name = ""
-            var category = ""
-            var unitLabel = "100 g"
-            var gramsPerUnit = 100.0
-            var kcal = 0
-            var protein = 0.0
-            var carbs = 0.0
-            var fat = 0.0
-            var fiber = 0.0
-            var prepScalable = false
-            var estimated = false
-            var aliases: List<String> = emptyList()
-            reader.beginObject()
-            while (reader.hasNext()) {
-                when (reader.nextName()) {
-                    "id" -> id = reader.nextString()
-                    "name" -> name = reader.nextString()
-                    "category" -> category = reader.nextString()
-                    "unitLabel" -> unitLabel = reader.nextString()
-                    "gramsPerUnit" -> gramsPerUnit = reader.nextDoubleOr(100.0)
-                    "kcal" -> kcal = reader.nextDoubleOr(0.0).toInt()
-                    "protein" -> protein = reader.nextDoubleOr(0.0)
-                    "carbs" -> carbs = reader.nextDoubleOr(0.0)
-                    "fat" -> fat = reader.nextDoubleOr(0.0)
-                    "fiber" -> fiber = reader.nextDoubleOr(0.0)
-                    "prepScalable" -> prepScalable = reader.nextBooleanOr(false)
-                    "estimated" -> estimated = reader.nextBooleanOr(false)
-                    "aliases" -> {
-                        val list = ArrayList<String>(4)
-                        reader.beginArray()
-                        while (reader.hasNext()) list.add(reader.nextString())
-                        reader.endArray()
-                        aliases = list
-                    }
-                    else -> reader.skipValue()
-                }
-            }
-            reader.endObject()
-            out.add(
-                FoodItem(
-                    id = id,
-                    name = name,
-                    aliases = aliases,
-                    category = category,
-                    unitLabel = unitLabel,
-                    gramsPerUnit = gramsPerUnit,
-                    kcal = kcal,
-                    protein = protein,
-                    carbs = carbs,
-                    fat = fat,
-                    fiber = fiber,
-                    prepScalable = prepScalable,
-                    estimated = estimated
+        val arr = JSONArray(text)
+        return buildList(arr.length()) {
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val aliasesArr = o.optJSONArray("aliases")
+                val aliases = if (aliasesArr != null) {
+                    List(aliasesArr.length()) { idx -> aliasesArr.getString(idx) }
+                } else emptyList()
+                add(
+                    FoodItem(
+                        id = o.getString("id"),
+                        name = o.getString("name"),
+                        aliases = aliases,
+                        category = o.getString("category"),
+                        unitLabel = o.getString("unitLabel"),
+                        gramsPerUnit = o.optDouble("gramsPerUnit", 100.0),
+                        kcal = o.getInt("kcal"),
+                        protein = o.optDouble("protein", 0.0),
+                        carbs = o.optDouble("carbs", 0.0),
+                        fat = o.optDouble("fat", 0.0),
+                        fiber = o.optDouble("fiber", 0.0),
+                        prepScalable = o.optBoolean("prepScalable", false),
+                        estimated = o.optBoolean("estimated", false)
+                    )
                 )
-            )
+            }
         }
-        reader.endArray()
-        return out
-    }
-
-    /** A missing or differently typed field falls back instead of failing the whole table. */
-    private fun android.util.JsonReader.nextDoubleOr(fallback: Double): Double =
-        if (peek() == android.util.JsonToken.NUMBER) nextDouble() else { skipValue(); fallback }
-
-    private fun android.util.JsonReader.nextBooleanOr(fallback: Boolean): Boolean =
-        if (peek() == android.util.JsonToken.BOOLEAN) nextBoolean() else { skipValue(); fallback }
-
-    fun invalidateFoodCache() {
-        cachedFoods = null
     }
 
     fun loadLogs(): List<LogEntry> {
