@@ -341,7 +341,7 @@ class PhotoScanTest {
         assertEquals("idli", items[0].name)
         assertEquals(80.0, items[0].grams, 0.001)
     }
-    // ---- against the real 269-food table, the way the web tests do ----------------------
+    // ---- against the real 4,888-food table, the way the web tests do ----------------------
 
     private val realFoods: List<FoodItem> by lazy {
         val file = java.io.File("src/main/assets/indianFoods.json")
@@ -370,8 +370,8 @@ class PhotoScanTest {
 
     @Test
     fun theRealTableHasEveryFoodIncludingTheImportedBlocks() {
-        // 269 hand-written Indian dishes plus the imported blocks (USDA, then the brands).
-        assertEquals(4887, realFoods.size)
+        // The hand-written Indian dishes plus the imported blocks (USDA, then the brands).
+        assertEquals(4888, realFoods.size)
     }
 
     @Test
