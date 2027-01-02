@@ -134,3 +134,10 @@ These entries had no `fiber` field. Values are per stored portion.
 | Myprotein Mass Gainer (Chocolate Smooth) | 3.8 g | The [Indian panel](https://www.myprotein.co.in/p/sports-nutrition/weight-mass-gainer-blend/11654745/?variation=11654746) has no fibre line, but the mix is 63% ground oats. The [UK panel](https://www.myprotein.com/p/sports-nutrition/impact-weight-gainer/10529988/) for the same recipe prints 3.8 g per 100 g, with the same energy, carbohydrate, sugars and fat. |
 | Paneer (IFCT 2017) | 0 g | [IFCT 2017](https://nin.res.in/ebooks/IFCT2017_16122024.pdf), Table 1, L003. The fibre columns are blank, which IFCT defines as below the detectable limit. |
 | MuscleBlaze 100% Micellar Casein | 0.35 g | [MuscleBlaze panel](https://www.muscleblaze.com/sv/muscleblaze-100-micellar-casein/SP-38554?navKey=VRNT-72353): 1 g per 100 g, 0.35 g per 35 g scoop. |
+
+## Block 10 - Thekua (1 food, added 2027-01-02)
+
+- Source: Savita Kitchen's own product page, nutrition table,
+  <https://savitakitchen.in/product/thekua/>. The page calls the values approximate.
+- Per 35 g piece: 160 kcal, 2.3 g protein, 20.3 g carbs, 7.7 g fat, 2.0 g fibre.
+- This is a whole wheat and jaggery recipe. Homemade thekua will vary.
