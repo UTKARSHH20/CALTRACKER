@@ -341,7 +341,7 @@ class PhotoScanTest {
         assertEquals("idli", items[0].name)
         assertEquals(80.0, items[0].grams, 0.001)
     }
-    // ---- against the real 4,888-food table, the way the web tests do ----------------------
+    // ---- against the real shipped table, the way the web tests do ----------------------
 
     private val realFoods: List<FoodItem> by lazy {
         val file = java.io.File("src/main/assets/indianFoods.json")
@@ -370,8 +370,16 @@ class PhotoScanTest {
 
     @Test
     fun theRealTableHasEveryFoodIncludingTheImportedBlocks() {
-        // The hand-written Indian dishes plus the imported blocks (USDA, then the brands).
-        assertEquals(4888, realFoods.size)
+        // A floor plus named entries, not an exact count. The count here is the file compared to
+        // itself, so it only ever caught a smaller file - and it turned every food contribution
+        // red until the contributor edited a number they had no reason to know about. The named
+        // ids below are the real check: one hand-written dish, the newest hand-written dish, a
+        // brand row and an imported row, so a truncated or swapped asset fails.
+        assertTrue("expected the full table, got ${realFoods.size}", realFoods.size > 4_000)
+        val ids = realFoods.map { it.id }.toSet()
+        for (id in listOf("si_idli", "pi_thepla", "brand_wpc_myprotein_mango", "csv_cheese_slice")) {
+            assertTrue("the shipped table is missing $id", id in ids)
+        }
     }
 
     @Test

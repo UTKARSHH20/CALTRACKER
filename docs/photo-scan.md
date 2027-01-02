@@ -15,7 +15,7 @@ menu sitting in the app. So:
 1. **Recognition.** The model names the foods and estimates the portion in grams. It is told not to
    describe the photo and not to give advice. It may return its own macros, and they are kept as a
    fallback only.
-2. **Matching.** Each name is matched against the 4,888-entry Indian food table plus the user's own
+2. **Matching.** Each name is matched against the full Indian food table plus the user's own
    foods. A match means the macros come from the table, scaled by grams with the same prep rule the
    rest of the app uses.
 3. **Review.** Every row shows whether its numbers came from the table or from the model, and the
