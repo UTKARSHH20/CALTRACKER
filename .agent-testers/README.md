@@ -18,26 +18,24 @@ Three Android personas by default, from the harness's own `personas.json`:
 The harness encrypts every screenshot and report on the runner, so only the holder of the private
 key can read them. This repo is public, so the public half has to be ours, not the template's.
 
-On your machine, once:
+Already done:
 
-```sh
-mkdir -p ~/.mobile-agent-testers
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 \
-  -out ~/.mobile-agent-testers/UTKARSHH20_CALTRACKER.pem
-openssl pkey -in ~/.mobile-agent-testers/UTKARSHH20_CALTRACKER.pem -pubout \
-  -out .agent-testers/results_public.pem
-```
+- `.agent-testers/results_public.pem` is our key, committed. Its private half is in the Instinct
+  vault under the entry **CALTRACKER agent-testers results key**. Save it to
+  `~/.mobile-agent-testers/UTKARSHH20_CALTRACKER.pem` before you decrypt a run, which is the path
+  `scripts/collect.sh` looks for. If the key is ever lost, replace the public key here with a new
+  pair, and old runs stay unreadable.
+- `ARTIFACT_PASSPHRASE` is set. It only carries the built APK between the two jobs.
 
-Commit `results_public.pem`. The private key stays in `~/.mobile-agent-testers/` and is never
-committed. The workflow stops with an error if the file is missing, because a run that encrypts
-to a key nobody holds throws the results away.
-
-Two secrets, in Settings > Secrets and variables > Actions:
+One secret is left, in the repo's Settings > Secrets and variables > Actions > New repository
+secret, under one of these exact names:
 
 | Secret | What it is |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | your Anthropic key, paid per token. Alternatively `CLAUDE_CODE_OAUTH_TOKEN` for a Claude subscription, which spends plan usage instead |
-| `ARTIFACT_PASSPHRASE` | any random string, `openssl rand -hex 32`. It only carries the built APK between the two jobs |
+| `ANTHROPIC_API_KEY` | an Anthropic API key, paid per token |
+| `CLAUDE_CODE_OAUTH_TOKEN` | a Claude subscription token instead, which spends plan usage rather than money |
+
+The workflow reads either. Without one, every persona fails at the first model call.
 
 Optional repository variables, from the harness's [docs/ci.md](https://github.com/pierridotite/mobile-agent-testers/blob/main/docs/ci.md):
 `MAX_BUDGET_USD` (per agent, default 3), `LOOP_LIMIT` (default 12), `FAIL_ON` (leave empty: a run
