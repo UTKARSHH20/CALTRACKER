@@ -1,0 +1,177 @@
+# One manual run of pierridotite/mobile-agent-testers (MIT) against the Android build.
+#
+# Nothing triggers this but a person: no push, no pull_request, no schedule. It is not part of CI
+# and no pull request waits on it. What it needs, what it costs, and how to read the reports:
+# .agent-testers/README.md
+name: Mobile agent testers (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      personas:
+        description: Android personas from the harness personas.json (comma-separated, all = every Android persona)
+        default: "anna,malik,grace"
+      model:
+        description: sonnet, opus, haiku, or a full Claude model id
+        default: "sonnet"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-agent-testers
+  cancel-in-progress: false
+
+env:
+  # Pinned: this is third-party code running on our runner, so a run never picks up a new commit
+  # of the harness on its own. Bump it deliberately, after reading the diff.
+  HARNESS_SHA: 71c2adc1fc20901cacf3e661c69f978d767dfd22
+  APP_ID: com.utkarshh20.caltracker
+  BLOCK_HOSTS: app.posthog.com eu.i.posthog.com us.i.posthog.com graph.facebook.com api.mixpanel.com api2.amplitude.com
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.m.outputs.android }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: pierridotite/mobile-agent-testers
+          ref: 71c2adc1fc20901cacf3e661c69f978d767dfd22
+          persist-credentials: false
+      - id: m
+        name: Personas to phones
+        env:
+          PERSONAS: ${{ inputs.personas }}
+          PLATFORM: android
+        run: python3 scripts/matrix.py >> "$GITHUB_OUTPUT"
+
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        working-directory: android
+        env:
+          CALTRACKER_VERSION_NAME: manual-testers
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon
+      # The APK crosses two jobs on a public repo, so it travels encrypted like the results do.
+      - name: Encrypt APK
+        env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
+        run: |
+          test -n "$ARTIFACT_PASSPHRASE" || {
+            echo "::error::ARTIFACT_PASSPHRASE is not set. Run: gh secret set ARTIFACT_PASSPHRASE -b \"$(openssl rand -hex 32)\""
+            exit 1; }
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk app.apk
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in app.apk -out out/app.apk.enc -pass env:ARTIFACT_PASSPHRASE
+      - uses: actions/upload-artifact@v4
+        with: { name: app-android, path: out/, retention-days: 1 }
+
+  android:
+    needs: [plan, build-android]
+    if: needs.plan.outputs.android != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.android) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: pierridotite/mobile-agent-testers
+          ref: 71c2adc1fc20901cacf3e661c69f978d767dfd22
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with: { path: src, persist-credentials: false }
+      # The harness ships its own public key, whose private half its maintainer holds. Encrypting
+      # to that key would hand our screenshots to someone else, so the run stops unless the key in
+      # this repo is ours.
+      - name: Our results public key
+        run: |
+          test -s src/.agent-testers/results_public.pem || {
+            echo "::error::.agent-testers/results_public.pem is missing: the reports are encrypted with it, so it has to be your key. See .agent-testers/README.md"
+            exit 1; }
+          cp src/.agent-testers/results_public.pem results_public.pem
+      - uses: actions/download-artifact@v4
+        with: { name: app-android }
+      - name: Decrypt APK
+        env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
+        run: openssl enc -d -aes-256-cbc -pbkdf2 -in app.apk.enc -out app.apk -pass env:ARTIFACT_PASSPHRASE
+      - run: pip install -q pillow && npm install -g --silent @anthropic-ai/claude-code
+      # The emulator resolves DNS through the host (-dns-server 127.0.0.1): dnsmasq answers
+      # 0.0.0.0 for blocked hosts, iptables drops their real IPs.
+      - name: Block analytics and ad hosts
+        env: { HOSTS: "${{ env.BLOCK_HOSTS }}" }
+        run: |
+          sudo apt-get install -y -qq dnsmasq dnsutils >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq dnsmasq dnsutils >/dev/null; }
+          { printf 'listen-address=127.0.0.1\nbind-interfaces\nno-resolv\nserver=8.8.8.8\nserver=1.1.1.1\n'
+            for h in $HOSTS; do printf 'address=/%s/0.0.0.0\naddress=/%s/::\n' "$h" "$h"; done; } | sudo tee /etc/dnsmasq.d/block.conf >/dev/null
+          sudo systemctl restart dnsmasq
+          for h in $HOSTS; do for ip in $(dig +short A "$h" @8.8.8.8 | grep -E '^[0-9.]+$'); do sudo iptables -I OUTPUT -d "$ip" -j REJECT; done; done
+      - name: Device profile (fallback to pixel_6)
+        id: profile
+        env: { WANTED: "${{ matrix.profile }}" }
+        run: |
+          if "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list device -c 2>/dev/null | grep -qx "$WANTED"; then echo "profile=$WANTED" >> "$GITHUB_OUTPUT"
+          else echo "profile=pixel_6" >> "$GITHUB_OUTPUT"; echo "Profile $WANTED missing, pixel_6 used" >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emulator + agent
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PERSONA: ${{ matrix.persona }}
+          DEVICE: ${{ matrix.device }}
+          FONT_SCALE: ${{ matrix.font_scale }}
+          THEME: ${{ matrix.theme }}
+          INCREASE_CONTRAST: ${{ matrix.increase_contrast }}
+          COLOR_FILTER: ${{ matrix.color_filter }}
+          NETWORK: ${{ matrix.network }}
+          LOCALE: ${{ matrix.locale }}
+          GEO: ${{ matrix.geo }}
+          APP_ID: ${{ env.APP_ID }}
+          BRIEF: AGENT_BRIEF.md
+          MODEL: ${{ inputs.model }}
+          BLOCK_HOSTS: ${{ env.BLOCK_HOSTS }}
+          # Repository variables, all optional (docs/ci.md of the harness)
+          MAX_BUDGET_USD: ${{ vars.MAX_BUDGET_USD }}
+          LOOP_LIMIT: ${{ vars.LOOP_LIMIT }}
+          APP_SOURCE: ${{ github.repository }}
+          APP_REF: ${{ github.ref_name }}
+          APP_COMMIT: ${{ github.sha }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: ${{ steps.profile.outputs.profile }}
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 127.0.0.1
+          script: bash scripts/android/run_agent.sh
+      # The agent can write in this workspace, and a script by name runs afterwards: put the
+      # harness's scripts back, and put OUR public key back rather than the template's.
+      - name: Restore the harness scripts and our key
+        if: always()
+        run: |
+          git checkout -- scripts
+          cp src/.agent-testers/results_public.pem results_public.pem
+      - name: Encrypt results
+        if: always()
+        run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "results-${{ matrix.persona }}", path: results.enc/, retention-days: 14 }
