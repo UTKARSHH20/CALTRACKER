@@ -117,7 +117,7 @@ Left out, because the brand does not publish a usable panel:
 - Source: Indian Nutrient Databank (INDB), "Methi thepla", code OSR104, from
   <https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB->. Serving figures shown at
   <https://www.anuvaad.org.in/nutrition-fact/methi-thepla/>.
-- Per thepla: 126 kcal, 3.3 g protein, 15.1 g carbs, 5.8 g fat, 2.8 g fibre.
+- Per thepla: 124.6 kcal, 3.2 g protein, 14.9 g carbs, 5.7 g fat, 2.7 g fibre.
 - The 36 g weight is derived from INDB's per-serving and per-100 g energy. INDB marks the serving
   unit as guessed.
 
@@ -141,3 +141,17 @@ These entries had no `fiber` field. Values are per stored portion.
   <https://savitakitchen.in/product/thekua/>. The page calls the values approximate.
 - Per 35 g piece: 160 kcal, 2.3 g protein, 20.3 g carbs, 7.7 g fat, 2.0 g fibre.
 - This is a whole wheat and jaggery recipe. Homemade thekua will vary.
+
+## Block 11 - INDB sources for existing dishes (6 entries, updated 2027-01-02)
+
+Indian Nutrient Databank, <https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB->. Per-100 g
+values scaled to the portion weights already in the app. Values are kcal / protein / carbs / fat / fibre.
+
+| Entry | INDB code | Before | After |
+| --- | --- | --- | --- |
+| Idli (Steamed) | ASC144 | 78 / 2.4 / 16 / 0.4 / 0.8 | 68.8 / 2.3 / 14.1 / 0.2 / 1.2 |
+| Steamed White Rice |	ASC113 |	195 / 4 / 42.5 / 0.5 / 0.6 |	175.8 / 3.9 / 38.6 / 0.3 / 1.9 |
+| Peanut Chutney |	ASC385 |	115 / 4.2 / 5.5 / 8.6 / 1.4 |	116.3 / 5.3 / 4.4 / 8.6 / 2.6 |
+| Egg Bhurji |	ASC059 |	225 / 13.5 / 5 / 16.8 / 0.8 |	202.8 / 13.4 / 1.8 / 15.9 / 0.3 |
+| Home-style Chicken Curry |	ASC240 |	265 / 24 / 7.5 / 15.2 / 1.4 |	232.6 / 21.2 / 6.1 / 13.6 / 2.5 |
+| Thepla |	OSR104 |	126 / 3.3 / 15.1 / 5.8 / 2.8 |	124.6 / 3.2 / 14.9 / 5.7 / 2.7 |
