@@ -16,6 +16,12 @@ Before asking for an issue, star the repo. It is how we tell who is serious abou
 
 Then say which issue you want in a comment on that issue. First person to ask gets it, and an issue already assigned to someone is theirs until they say otherwise.
 
+## Labels on a pull request
+
+Every pull request carries the same two labels as the issue it closes: `SWoC27` and the difficulty label, one of `Easy`, `Medium` or `Hard`. A maintainer adds them as soon as the pull request arrives, and you can add them yourself when you open it, which is quicker.
+
+Name the issue in your pull request description (`Closes #32`) so the label can be matched. If your pull request closes no issue, or the issue it closes has no difficulty label, say so in the description instead of guessing a difficulty. A pull request with the wrong difficulty label is corrected, not rejected.
+
 ## Before you open a pull request
 
 ```sh
